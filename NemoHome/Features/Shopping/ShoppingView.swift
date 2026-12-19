@@ -10,6 +10,10 @@ struct ShoppingView: View {
     @State private var editing: ShoppingItem?
     @State private var openAisles: Set<GroceryCategory> = []
     @State private var confirmAll = false
+    @State private var dictating = false
+    @State private var creating: ShoppingItem?
+    @State private var noting: ShoppingItem?
+    @State private var noteText = ""
     @State private var isWide = false
     @FocusState private var typing: Bool
 
@@ -61,6 +65,18 @@ struct ShoppingView: View {
                 Button("Vše koupeno") { withAnimation { store.markAllBought() } }
             }
             .sheet(item: $editing) { ShoppingItemEditor(item: $0) }
+            .sheet(item: $creating) { ShoppingItemEditor(item: $0, isNew: true) }
+            .sheet(isPresented: $dictating) { ShoppingDictationSheet() }
+            .alert("Poznámka", isPresented: Binding(get: { noting != nil }, set: { if !$0 { noting = nil } })) {
+                TextField("např. 2 ks, bez laktózy", text: $noteText)
+                Button("Uložit") {
+                    if let item = noting { store.setShoppingNote(noteText, for: item) }
+                    noting = nil
+                }
+                Button("Zrušit", role: .cancel) { noting = nil }
+            } message: {
+                Text(noting?.name ?? "")
+            }
             .sensoryFeedback(.success, trigger: store.shopping.filter { !$0.isOnList }.count)
         }
     }
@@ -71,7 +87,7 @@ struct ShoppingView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 Image(systemName: "cart.badge.plus").foregroundStyle(Theme.brand)
-                TextField("Potřebuji…", text: $text)
+                TextField("Potřebuji… (poznámka za čárkou)", text: $text)
                     .focused($typing)
                     .submitLabel(.done)
                     .onSubmit(add)
@@ -80,6 +96,11 @@ struct ShoppingView: View {
                         Image(systemName: "plus.circle.fill").font(.title2).foregroundStyle(Theme.brand)
                     }
                     .accessibilityLabel("Přidat")
+                } else {
+                    Button { typing = false; dictating = true } label: {
+                        Image(systemName: "mic.circle.fill").font(.title2).foregroundStyle(Theme.brand)
+                    }
+                    .accessibilityLabel("Nadiktovat nákup")
                 }
             }
             .padding(12)
@@ -139,7 +160,7 @@ struct ShoppingView: View {
                                     withAnimation(.spring(duration: 0.35)) { store.markBought(item) }
                                     PopSound.play()
                                 }
-                                .contextMenu { menu(for: item) }
+                                .contextMenu { menu(for: item, onList: true) }
                             }
                         }
                     }
@@ -160,7 +181,7 @@ struct ShoppingView: View {
                                      color: Color(hex: item.category.colorHex), isOnList: false) {
                             withAnimation(.spring(duration: 0.35)) { store.putBack(item) }
                         }
-                        .contextMenu { menu(for: item) }
+                        .contextMenu { menu(for: item, onList: false) }
                     }
                 }
             }
@@ -174,8 +195,8 @@ struct ShoppingView: View {
             SectionHeader(title: "Potraviny a další", symbol: "square.grid.2x2", color: Theme.brand)
             let known = Set(store.shopping.filter(\.isOnList).map(\.key))
             ForEach(GroceryCategory.allCases) { category in
-                let entries = GroceryCatalog.entries.filter { $0.category == category }
-                if !entries.isEmpty {
+                let entries = GroceryCatalog.aisle(category, known: store.shopping)
+                Group {
                     DisclosureGroup(isExpanded: Binding(
                         get: { openAisles.contains(category) },
                         set: { if $0 { openAisles.insert(category) } else { openAisles.remove(category) } })) {
@@ -192,7 +213,29 @@ struct ShoppingView: View {
                                         }
                                     }
                                 }
+                                .contextMenu {
+                                    if let item = store.shopping.first(where: { $0.key == ShoppingItem.key(entry.name) }) {
+                                        menu(for: item, onList: onList)
+                                    }
+                                }
                             }
+                            Button {
+                                creating = ShoppingItem(name: "", emoji: category.emoji, category: category, isOnList: true)
+                            } label: {
+                                VStack(spacing: 6) {
+                                    Image(systemName: "plus").font(.system(size: 26, weight: .semibold))
+                                    Text("Vlastní").font(.footnote.weight(.semibold))
+                                }
+                                .foregroundStyle(Color(hex: category.colorHex))
+                                .frame(maxWidth: .infinity, minHeight: 100)
+                                .background {
+                                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                        .strokeBorder(Color(hex: category.colorHex).opacity(0.6),
+                                                      style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Přidat vlastní položku do \(category.czech)")
                         }
                         .padding(.top, 8)
                     } label: {
@@ -205,7 +248,12 @@ struct ShoppingView: View {
         }
     }
 
-    @ViewBuilder private func menu(for item: ShoppingItem) -> some View {
+    @ViewBuilder private func menu(for item: ShoppingItem, onList: Bool) -> some View {
+        if onList {
+            Button { noteText = item.note; noting = item } label: {
+                Label(item.note.isEmpty ? "Přidat poznámku" : "Změnit poznámku", systemImage: "text.bubble")
+            }
+        }
         Button { editing = item } label: { Label("Upravit", systemImage: "pencil") }
         Button(role: .destructive) { withAnimation { store.deleteShoppingItem(item) } } label: {
             Label("Smazat", systemImage: "trash")
@@ -258,6 +306,7 @@ struct ShoppingItemEditor: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State var item: ShoppingItem
+    var isNew = false
 
     var body: some View {
         NavigationStack {
@@ -271,6 +320,13 @@ struct ShoppingItemEditor: View {
                 Section("Poznámka") {
                     TextField("např. 2 ks, bez laktózy", text: $item.note)
                 }
+                if isNew {
+                    Section {
+                        Toggle("Dát rovnou na seznam", isOn: $item.isOnList)
+                    } footer: {
+                        Text("Vlastní položka zůstane v katalogu ve své kategorii.")
+                    }
+                }
                 Section("Kategorie") {
                     Picker("Kategorie", selection: $item.category) {
                         ForEach(GroceryCategory.allCases) { Text("\($0.emoji) \($0.czech)").tag($0) }
@@ -278,13 +334,13 @@ struct ShoppingItemEditor: View {
                     .pickerStyle(.navigationLink)
                 }
             }
-            .navigationTitle("Upravit")
+            .navigationTitle(isNew ? "Vlastní položka" : "Upravit")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Zrušit") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Uložit") {
-                        store.updateShoppingItem(item)
+                        if isNew { store.addCustomShoppingItem(item) } else { store.updateShoppingItem(item) }
                         dismiss()
                     }
                     .disabled(item.name.trimmingCharacters(in: .whitespaces).isEmpty)

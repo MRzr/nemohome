@@ -836,8 +836,50 @@ final class AppStore {
 
     // MARK: - Shopping
 
-    func addToShopping(_ name: String) {
-        ShoppingList.add(name, to: &shopping, by: me.id)
+    /// "mléko, bez laktózy" → the thing "mléko" with the note "bez laktózy".
+    func addToShopping(_ text: String) {
+        let parts = ShoppingList.splitNote(text)
+        addToShopping(parts.name, note: parts.note)
+    }
+
+    func addToShopping(_ name: String, note: String) {
+        ShoppingList.add(name, note: note, to: &shopping, by: me.id)
+        save()
+    }
+
+    /// Several things at once, e.g. from dictation.
+    func addToShopping(_ things: [(name: String, note: String)]) {
+        for thing in things { ShoppingList.add(thing.name, note: thing.note, to: &shopping, by: me.id) }
+        save()
+    }
+
+    /// A thing of the household's own, with its own icon and aisle. If the name already exists,
+    /// that item takes the new icon, aisle and note instead of making a twin.
+    func addCustomShoppingItem(_ new: ShoppingItem) {
+        var item = new
+        item.name = item.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !item.name.isEmpty else { return }
+        item.name = item.name.prefix(1).uppercased() + item.name.dropFirst()
+        item.addedAt = Date()
+        item.addedBy = me.id
+        if let i = shopping.firstIndex(where: { $0.key == item.key }) {
+            shopping[i].emoji = item.emoji
+            shopping[i].category = item.category
+            shopping[i].note = item.note
+            if item.isOnList, !shopping[i].isOnList {
+                shopping[i].isOnList = true
+                shopping[i].addedAt = item.addedAt
+                shopping[i].addedBy = item.addedBy
+            }
+        } else {
+            shopping.append(item)
+        }
+        save()
+    }
+
+    func setShoppingNote(_ note: String, for item: ShoppingItem) {
+        guard let i = shopping.firstIndex(where: { $0.id == item.id }) else { return }
+        shopping[i].note = note.trimmingCharacters(in: .whitespacesAndNewlines)
         save()
     }
 

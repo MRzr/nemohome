@@ -19,6 +19,12 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.13.1 – poznámky, diktování a vlastní položky v nákupu
+- Poznámka u položky: napiš „mléko, bez laktózy“ (text za čárkou je poznámka) nebo podrž dlaždici › Přidat poznámku.
+- Diktování: mikrofon v poli „Potřebuji…“, česky a v telefonu (Speech, on-device). „Dvě mléka, rohlíky a banány“ → 3 položky, u mléka poznámka 2×.
+- Katalog má přes 360 běžných věcí ve 12 kategoriích; v každé kategorii dlaždice „+ Vlastní“ (název, ikonka, kategorie, poznámka). Vlastní věci zůstávají v katalogu.
+- Nákup se nepočítá do statistik.
+
 ### Verze 0.13.0 – nákupní seznam
 - Nová karta **Nákup** (sdílená s celou domácností přes iCloud): velké dlaždice s ikonkou a názvem, seřazené podle kategorií v pořadí jako v obchodě (ovoce a zelenina, pečivo, mléčné, maso a ryby…). Klepnutí na dlaždici = nakoupeno (zmizí ze seznamu s „plop“). Pole „Potřebuji…“ s našeptávačem; nová věc dostane ikonku a kategorii z katalogu (~130 běžných potravin a drogerie).
 - **Naposledy nakupované** pod seznamem: aplikace si pamatuje, co a jak často kupujete. Jedním klepnutím věc vrátíš na seznam. Níž jsou sbalitelné kategorie s celým katalogem.

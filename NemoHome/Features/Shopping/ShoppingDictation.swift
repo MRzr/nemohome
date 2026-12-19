@@ -1,0 +1,167 @@
+import SwiftUI
+import Speech
+import AVFoundation
+import NemoCore
+
+/// Live Czech speech-to-text for the shopping list. Uses Apple's Speech framework and stays on
+/// the phone when the device supports on-device recognition (all recent iPhones do for Czech).
+@Observable @MainActor
+final class ShoppingDictation {
+    var transcript = ""
+    var isListening = false
+    var problem: String?
+
+    private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "cs-CZ"))
+    private let engine = AVAudioEngine()
+    private var request: SFSpeechAudioBufferRecognitionRequest?
+    private var task: SFSpeechRecognitionTask?
+
+    func start() async {
+        problem = nil
+        guard await Self.speechAllowed() else {
+            problem = "Povol rozpoznávání řeči v Nastavení › NEMO home."
+            return
+        }
+        guard await AVAudioApplication.requestRecordPermission() else {
+            problem = "Povol mikrofon v Nastavení › NEMO home."
+            return
+        }
+        guard let recognizer, recognizer.isAvailable else {
+            problem = "Rozpoznávání češtiny teď není k dispozici."
+            return
+        }
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.record, mode: .measurement, options: .duckOthers)
+            try session.setActive(true, options: .notifyOthersOnDeactivation)
+
+            let request = SFSpeechAudioBufferRecognitionRequest()
+            request.shouldReportPartialResults = true
+            request.addsPunctuation = true
+            if recognizer.supportsOnDeviceRecognition { request.requiresOnDeviceRecognition = true }
+            self.request = request
+
+            let input = engine.inputNode
+            let format = input.outputFormat(forBus: 0)
+            input.removeTap(onBus: 0)
+            input.installTap(onBus: 0, bufferSize: 1024, format: format, block: Self.feeder(request))
+            engine.prepare()
+            try engine.start()
+            isListening = true
+
+            task = recognizer.recognitionTask(with: request) { [weak self] result, error in
+                let text = result?.bestTranscription.formattedString
+                let finished = error != nil || (result?.isFinal ?? false)
+                Task { @MainActor in
+                    guard let self else { return }
+                    if let text { self.transcript = text }
+                    if finished { self.stop() }
+                }
+            }
+        } catch {
+            problem = "Mikrofon se nepodařilo spustit."
+            stop()
+        }
+    }
+
+    func stop() {
+        guard isListening || request != nil else { return }
+        engine.stop()
+        engine.inputNode.removeTap(onBus: 0)
+        request?.endAudio()
+        task?.finish()
+        request = nil
+        task = nil
+        isListening = false
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    /// Built outside the main actor: the audio engine calls it on its own thread.
+    nonisolated private static func feeder(_ request: SFSpeechAudioBufferRecognitionRequest) -> AVAudioNodeTapBlock {
+        { buffer, _ in request.append(buffer) }
+    }
+
+    private static func speechAllowed() async -> Bool {
+        switch SFSpeechRecognizer.authorizationStatus() {
+        case .authorized: return true
+        case .notDetermined:
+            return await withCheckedContinuation { continuation in
+                SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0 == .authorized) }
+            }
+        default: return false
+        }
+    }
+}
+
+/// "Řekni, co potřebuješ": listens, shows what it heard split into things, adds them all.
+struct ShoppingDictationSheet: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var dictation = ShoppingDictation()
+
+    var body: some View {
+        let things = ShoppingList.parseDictation(dictation.transcript)
+        NavigationStack {
+            VStack(spacing: 20) {
+                Button {
+                    if dictation.isListening { dictation.stop() } else { Task { await dictation.start() } }
+                } label: {
+                    Image(systemName: dictation.isListening ? "stop.fill" : "mic.fill")
+                        .font(.system(size: 34, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 88, height: 88)
+                        .background(Circle().fill(dictation.isListening ? Color.red.gradient : Theme.brand.gradient))
+                        .symbolEffect(.pulse, isActive: dictation.isListening)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(dictation.isListening ? "Zastavit diktování" : "Začít diktovat")
+
+                Text(dictation.isListening ? "Poslouchám… třeba „dvě mléka, rohlíky a banány“"
+                                           : "Klepni na mikrofon a řekni, co potřebuješ.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+
+                if let problem = dictation.problem {
+                    Text(problem).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
+                }
+
+                if !things.isEmpty {
+                    List {
+                        ForEach(Array(things.enumerated()), id: \.offset) { _, thing in
+                            HStack {
+                                Text(GroceryCatalog.guess(thing.name).emoji)
+                                Text(thing.name.prefix(1).uppercased() + thing.name.dropFirst())
+                                Spacer()
+                                if !thing.note.isEmpty { Text(thing.note).foregroundStyle(.secondary) }
+                            }
+                        }
+                    }
+                    .listStyle(.insetGrouped)
+                    .scrollContentBackground(.hidden)
+                } else {
+                    Spacer()
+                }
+            }
+            .padding(.top, 24)
+            .navigationTitle("Nadiktovat nákup")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Zrušit") { dictation.stop(); dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Přidat \(things.count)") {
+                        dictation.stop()
+                        withAnimation { store.addToShopping(things) }
+                        dismiss()
+                    }
+                    .disabled(things.isEmpty)
+                }
+            }
+            .task { await dictation.start() }
+            .onDisappear { dictation.stop() }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
