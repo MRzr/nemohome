@@ -32,6 +32,7 @@ struct RootView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var tab: AppTab = .today
     @State private var quickAdd = false
+    @AppStorage("shoppingBadge") private var shoppingBadge = true
 
     var body: some View {
         TabView(selection: $tab) {
@@ -39,7 +40,7 @@ struct RootView: View {
             Tab("Návyky", systemImage: "leaf.fill", value: AppTab.habits) { HabitsView() }
             Tab("Domov", systemImage: "house.fill", value: AppTab.home) { HomeView() }
             Tab("Nákup", systemImage: "cart.fill", value: AppTab.shopping) { ShoppingView() }
-                .badge(store.shopping.filter(\.isOnList).count)
+                .badge(shoppingBadge ? store.shopping.filter(\.isOnList).count : 0)
             Tab("Statistiky", systemImage: "chart.bar.fill", value: AppTab.statistics) { StatisticsView() }
         }
         // Bubbles in the background pop when tapped (alongside whatever else the tap does).
