@@ -11,6 +11,8 @@ struct AgendaEntry: TimelineEntry {
     let open: [AgendaItem.Kind: Int]
     let personName: String?
     let configuration: AgendaConfigIntent
+    /// Set when the widget can't read the app's data; shown instead of the list.
+    var problem: String? = nil
 
     var openTotal: Int { open.values.reduce(0, +) }
 }
@@ -21,15 +23,29 @@ struct AgendaProvider: AppIntentTimelineProvider {
     }
 
     func snapshot(for configuration: AgendaConfigIntent, in context: Context) async -> AgendaEntry {
-        entry(for: configuration, state: NemoStorage.load() ?? sampleState())
+        if let state = NemoStorage.load() { return entry(for: configuration, state: state) }
+        // The widget gallery may show the sample; a placed widget never does.
+        return context.isPreview ? entry(for: configuration, state: sampleState()) : problemEntry(configuration)
     }
 
     func timeline(for configuration: AgendaConfigIntent, in context: Context) async -> Timeline<AgendaEntry> {
-        let state = NemoStorage.load() ?? sampleState()
-        let now = entry(for: configuration, state: state)
+        let now: AgendaEntry
+        if let state = NemoStorage.load() {
+            now = entry(for: configuration, state: state)
+        } else {
+            now = problemEntry(configuration)
+        }
         // Refresh after midnight so the widget moves to the new day; the app reloads it on every change.
         let midnight = LocalDate.today().adding(days: 1).startOfDay().addingTimeInterval(60)
         return Timeline(entries: [now], policy: .after(midnight))
+    }
+
+    private func problemEntry(_ configuration: AgendaConfigIntent) -> AgendaEntry {
+        let text = NemoStorage.isSharedContainerAvailable
+            ? "Otevři jednou aplikaci NEMO home, pak se tu objeví tvoje úkoly."
+            : "Widget nevidí data aplikace. V Xcode zapni App Group group.cz.nemohome.app u aplikace i widgetu."
+        return AgendaEntry(date: Date(), day: .today(), items: [], open: [:], personName: nil,
+                           configuration: configuration, problem: text)
     }
 
     private func sampleState() -> NemoState {
@@ -90,6 +106,17 @@ struct AgendaWidgetView: View {
     let entry: AgendaEntry
 
     var body: some View {
+        if let problem = entry.problem {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("🐠 NEMO home").font(.caption.bold())
+                Text(problem).font(.caption2).minimumScaleFactor(0.7)
+            }
+        } else {
+            content
+        }
+    }
+
+    @ViewBuilder private var content: some View {
         switch family {
         case .accessoryInline:
             Text(entry.openTotal == 0 ? "Vše hotovo" : "Zbývá \(entry.openTotal)")

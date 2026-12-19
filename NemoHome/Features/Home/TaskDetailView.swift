@@ -77,7 +77,7 @@ struct TaskDetailView: View {
 
             if let next, next.isOpen {
                 Section {
-                    TaskRow(occurrence: next, showDate: true)
+                    TaskRow(occurrence: next, showDate: true, showIcon: false)
                 } header: {
                     Text("Aktuální výskyt")
                 } footer: {

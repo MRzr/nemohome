@@ -79,9 +79,9 @@ struct Chip: View {
         }
         .font(.caption)
         .foregroundStyle(color)
-        .padding(.horizontal, 7)
+        .padding(.horizontal, 8)
         .padding(.vertical, 3)
-        .background(color.opacity(0.12), in: Capsule())
+        .background(color.opacity(0.14), in: Capsule())
     }
 }
 
@@ -147,11 +147,13 @@ struct EmptyHint: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: symbol).foregroundStyle(Theme.done)
+            Image(systemName: symbol)
+                .foregroundStyle(Theme.done)
+                .symbolEffect(.bounce, value: text)
             Text(text).foregroundStyle(.secondary)
         }
         .font(.subheadline)
-        .padding(.vertical, 6)
+        .padding(.vertical, 8)
     }
 }
 
@@ -216,5 +218,14 @@ struct StatusLegend: View {
         }
         .font(.caption2)
         .foregroundStyle(.secondary)
+    }
+}
+
+extension View {
+    /// The app's soft background behind a List or Form.
+    func nemoListStyle() -> some View {
+        scrollContentBackground(.hidden)
+            .background(Theme.background)
+            .listRowSpacing(6)
     }
 }

@@ -43,6 +43,16 @@ public enum NemoStorage {
         return dir.appendingPathComponent(fileName)
     }
 
+    /// False when the App Group capability is missing from the signed app or widget,
+    /// in which case the two can't see each other's data.
+    public static var isSharedContainerAvailable: Bool {
+        #if canImport(Darwin)
+        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup) != nil
+        #else
+        return false
+        #endif
+    }
+
     /// The pre-0.4 location (app-only). Moved to the shared container once.
     public static func legacyURL() -> URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]

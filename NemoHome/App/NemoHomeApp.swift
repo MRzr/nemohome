@@ -13,6 +13,7 @@ struct NemoHomeApp: App {
                 .environment(store)
                 .environment(\.locale, CzechFormat.locale)
                 .tint(Theme.brand)
+                .fontDesign(.rounded)
                 .preferredColorScheme(appearance.colorScheme)
         }
         .onChange(of: scenePhase) { _, phase in
@@ -32,10 +33,10 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            Tab("Dnes", systemImage: "sun.max", value: AppTab.today) { TodayView() }
-            Tab("Návyky", systemImage: "flame", value: AppTab.habits) { HabitsView() }
-            Tab("Domov", systemImage: "house", value: AppTab.home) { HomeView() }
-            Tab("Statistiky", systemImage: "chart.bar", value: AppTab.statistics) { StatisticsView() }
+            Tab("Dnes", systemImage: "sun.max.fill", value: AppTab.today) { TodayView() }
+            Tab("Návyky", systemImage: "leaf.fill", value: AppTab.habits) { HabitsView() }
+            Tab("Domov", systemImage: "house.fill", value: AppTab.home) { HomeView() }
+            Tab("Statistiky", systemImage: "chart.bar.fill", value: AppTab.statistics) { StatisticsView() }
         }
         .overlay(alignment: .bottomTrailing) {
             if tab != .statistics {
@@ -44,7 +45,8 @@ struct RootView: View {
                         .font(.title2.weight(.semibold))
                         .foregroundStyle(.white)
                         .frame(width: 58, height: 58)
-                        .background(Theme.brand, in: Circle())
+                        .background(LinearGradient(colors: [Theme.brand, Color(hex: "#FF8FA3")],
+                                                   startPoint: .topLeading, endPoint: .bottomTrailing), in: Circle())
                         .shadow(color: Theme.brand.opacity(0.35), radius: 10, y: 4)
                 }
                 .accessibilityLabel("Přidat")
@@ -67,8 +69,31 @@ struct RootView: View {
         }
         .animation(.spring(duration: 0.3), value: store.toast)
         .sensoryFeedback(.success, trigger: store.successTick)
+        .confirmationDialog("Kdo to udělal?", isPresented: Binding(
+            get: { store.askingWhoDid != nil },
+            set: { if !$0 { store.askingWhoDid = nil } }
+        ), titleVisibility: .visible, presenting: store.askingWhoDid) { occ in
+            ForEach(whoDidItOrder(occ)) { member in
+                Button("\(member.avatarEmoji) \(member.displayName)\(member.id == store.me.id ? " (já)" : "")") {
+                    store.complete(occ, by: member.id)
+                }
+            }
+            Button("Zrušit", role: .cancel) { store.askingWhoDid = nil }
+        } message: { occ in
+            Text(store.title(of: occ))
+        }
         .sheet(isPresented: $quickAdd) {
             NewItemView(initial: tab == .habits ? .habit : tab == .home ? .home : .reminder)
+        }
+    }
+
+    /// Me first, then whoever has the task assigned, then the rest.
+    private func whoDidItOrder(_ occ: TaskOccurrence) -> [HouseholdMember] {
+        let assigned = Set(store.task(for: occ)?.assigneeIDs ?? [])
+        return store.activeMembers.sorted { a, b in
+            if a.id == store.me.id { return true }
+            if b.id == store.me.id { return false }
+            return assigned.contains(a.id) && !assigned.contains(b.id)
         }
     }
 }

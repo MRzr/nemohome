@@ -4,8 +4,8 @@ import NemoCore
 
 /// Colours, spacing and type used across the app. Every colour adapts to light and dark mode.
 enum Theme {
-    static let corner: CGFloat = 16
-    static let smallCorner: CGFloat = 10
+    static let corner: CGFloat = 22
+    static let smallCorner: CGFloat = 14
     static let padding: CGFloat = 16
     static let rowSpacing: CGFloat = 10
 
@@ -14,16 +14,21 @@ enum Theme {
     /// Soft sea blue: the home.
     static let sea = Color.dynamic(light: 0x2F80C0, dark: 0x5AA6E0)
 
-    static let habit = Color.dynamic(light: 0x8A6BD1, dark: 0xA88CF0)
-    static let personal = Color.dynamic(light: 0x3B82F6, dark: 0x60A5FA)
-    static let home = Color.dynamic(light: 0x14A39A, dark: 0x2DD4BF)
+    static let habit = Color.dynamic(light: 0x9B7BE0, dark: 0xB79CF5)
+    static let personal = Color.dynamic(light: 0x4C9BF5, dark: 0x7AB8FF)
+    static let home = Color.dynamic(light: 0x22B5A5, dark: 0x4FE0CC)
     static let overdue = Color.dynamic(light: 0xE5484D, dark: 0xFF6369)
     static let skipped = Color.dynamic(light: 0x9CA3AF, dark: 0x6B7280)
     static let postponed = Color.dynamic(light: 0xE8A23A, dark: 0xF5B54F)
     static let done = Color.dynamic(light: 0x2EA86B, dark: 0x4ADE80)
 
-    static let background = Color(uiColor: .systemGroupedBackground)
-    static let card = Color(uiColor: .secondarySystemGroupedBackground)
+    /// Soft sea-foam background with white cards: the app's cosy look.
+    static let background = Color.dynamic(light: 0xF2F7FB, dark: 0x0D1418)
+    static let card = Color.dynamic(light: 0xFFFFFF, dark: 0x1A2329)
+    /// Gentle gradient behind the Today greeting.
+    static let greeting = LinearGradient(
+        colors: [Color.dynamic(light: 0xFFE3C7, dark: 0x4A3220), Color.dynamic(light: 0xD7ECFB, dark: 0x1B3446)],
+        startPoint: .topLeading, endPoint: .bottomTrailing)
     static let subtle = Color(uiColor: .tertiarySystemFill)
 
     static func color(for kind: TaskItem.Kind) -> Color {
