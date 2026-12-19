@@ -8,7 +8,8 @@ struct ShoppingView: View {
     @Environment(AppStore.self) private var store
     @State private var text = ""
     @State private var editing: ShoppingItem?
-    @State private var openAisles: Set<GroceryCategory> = []
+    /// Only one aisle of the catalogue is open at a time.
+    @State private var openAisle: GroceryCategory?
     @State private var confirmAll = false
     @State private var dictating = false
     @State private var creating: ShoppingItem?
@@ -198,8 +199,12 @@ struct ShoppingView: View {
                 let entries = GroceryCatalog.aisle(category, known: store.shopping)
                 Group {
                     DisclosureGroup(isExpanded: Binding(
-                        get: { openAisles.contains(category) },
-                        set: { if $0 { openAisles.insert(category) } else { openAisles.remove(category) } })) {
+                        get: { openAisle == category },
+                        set: { open in
+                            withAnimation(.snappy) {
+                                if open { openAisle = category } else if openAisle == category { openAisle = nil }
+                            }
+                        })) {
                         LazyVGrid(columns: columns, spacing: 10) {
                             ForEach(entries, id: \.self) { entry in
                                 let onList = known.contains(ShoppingItem.key(entry.name))
