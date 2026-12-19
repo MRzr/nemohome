@@ -78,6 +78,7 @@ enum DayEntry: Identifiable {
 
 struct TodayView: View {
     @Environment(AppStore.self) private var store
+    var openShopping: () -> Void = {}
     @AppStorage("todayOrder", store: .shared) private var orderString = TodaySection.defaultOrder
     @AppStorage("todaySort") private var sort: TodaySort = .together
     @AppStorage("todayShowDone") private var showDone = true
@@ -86,11 +87,35 @@ struct TodayView: View {
     @State private var showSearch = false
     @State private var isWide = false
 
+    /// "1 položka", "3 položky", "5 položek".
+    static func itemsPhrase(_ n: Int) -> String {
+        switch n {
+        case 1: return "je 1 položka"
+        case 2...4: return "jsou \(n) položky"
+        default: return "je \(n) položek"
+        }
+    }
+
     @ViewBuilder private var topSections: some View {
         Section {
             header
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
+        }
+        let toBuy = store.shopping.filter(\.isOnList).count
+        if toBuy > 0 {
+            Section {
+                Button(action: openShopping) {
+                    Label {
+                        Text("V nákupním seznamu \(Self.itemsPhrase(toBuy))")
+                            .font(.subheadline)
+                            .foregroundStyle(.primary)
+                    } icon: {
+                        Image(systemName: "cart.fill").foregroundStyle(Theme.brand)
+                    }
+                }
+                .accessibilityHint("Otevře nákupní seznam")
+            }
         }
         if store.showsWeeklyReport {
             Section { WeeklyReportCard(report: store.weeklyReport) { store.closeWeeklyReport() } }
