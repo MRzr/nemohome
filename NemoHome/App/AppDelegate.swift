@@ -1,9 +1,10 @@
 import UIKit
 import CloudKit
+import UserNotifications
 
 /// Receives household invitations. iOS hands an accepted iCloud share to the scene delegate,
 /// both when the app is running and when the invitation launches it.
-final class AppDelegate: NSObject, UIApplicationDelegate {
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession,
                      options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
@@ -14,7 +15,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         // Silent pushes let iCloud deliver changes from the other iPhone right away.
         application.registerForRemoteNotifications()
+        UNUserNotificationCenter.current().delegate = self
         return true
+    }
+
+    /// Show NEMO's notifications as banners even while the app is open.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification)
+        async -> UNNotificationPresentationOptions {
+        [.banner, .list, .sound]
     }
 }
 

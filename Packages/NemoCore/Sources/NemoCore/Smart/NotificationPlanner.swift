@@ -1,0 +1,99 @@
+import Foundation
+
+/// A local notification to schedule.
+public struct PlannedNotification: Hashable, Sendable, Identifiable {
+    public var id: String
+    public var title: String
+    public var body: String
+    public var day: LocalDate
+    public var time: TimeOfDay
+    /// Groups notifications in Notification Center.
+    public var thread: String
+}
+
+/// Works out which notifications the coming days need: the morning summary and the evening
+/// habit reminder, inside the quiet hours and the daily limit from Settings.
+public enum NotificationPlanner {
+    public static let eveningHabitTime = TimeOfDay(20, 0)
+
+    public static func plan(planner: Planner, settings: NotificationSettings, today: LocalDate, now: TimeOfDay,
+                            memberID: UUID?, days: Int = 7) -> [PlannedNotification] {
+        var result: [PlannedNotification] = []
+        for offset in 0..<max(1, days) {
+            let day = today.adding(days: offset)
+            var forDay: [PlannedNotification] = []
+
+            if settings.morningSummaryEnabled {
+                let summary = DailySummary.build(planner: planner, today: day, memberID: memberID)
+                if summary.total - summary.done > 0 || summary.overdue > 0 {
+                    let message = summary.morningMessage
+                    forDay.append(PlannedNotification(id: "nemo-plan-morning-\(day)", title: message.title, body: message.body,
+                                                      day: day, time: settings.morningSummaryTime, thread: "summary"))
+                }
+            }
+
+            if settings.habitReminders {
+                let evening = planner.habits.filter { habit in
+                    guard !habit.isArchived, habit.timing != .morning else { return false }
+                    let status = HabitStats.status(of: habit, on: day, today: day, completions: planner.habitCompletions)
+                    return status == .pending || status == .partial
+                }
+                if !evening.isEmpty {
+                    let names = Czech.list(evening.map(\.name))
+                    forDay.append(PlannedNotification(id: "nemo-plan-evening-\(day)", title: "Večerní návyky 🌙",
+                                                      body: "Ještě tě čeká: \(names).", day: day,
+                                                      time: eveningHabitTime, thread: "habits"))
+                }
+            }
+
+            forDay = forDay
+                .filter { !isQuiet($0.time, settings: settings) }
+                .filter { offset > 0 || $0.time > now }
+                .sorted { $0.time < $1.time }
+            result += forDay.prefix(max(0, settings.maxPerDay))
+        }
+        return result
+    }
+
+    /// True inside the quiet hours (which may wrap past midnight, e.g. 22:00–7:00).
+    /// The end time itself is allowed, so a 7:00 summary with quiet hours until 7:00 still comes.
+    public static func isQuiet(_ time: TimeOfDay, settings: NotificationSettings) -> Bool {
+        let start = settings.quietHoursStart, end = settings.quietHoursEnd
+        if start == end { return false }
+        if start < end { return time >= start && time < end }
+        return time >= start || time < end
+    }
+}
+
+/// What changed in the shared household since the last look, worded for a notification.
+public enum HouseholdNews {
+    public struct Item: Hashable, Sendable {
+        public var title: String
+        public var body: String
+    }
+
+    public static func items(old: NemoState, new: NemoState, me: UUID?, settings: NotificationSettings) -> [Item] {
+        var items: [Item] = []
+        let names = Dictionary(uniqueKeysWithValues: new.members.map { ($0.id, $0.displayName) })
+        let oldOccs = Dictionary(uniqueKeysWithValues: old.planner.occurrences.map { ($0.id, $0) })
+
+        if settings.sharedChanges {
+            for occ in new.planner.occurrences where occ.status == .done {
+                guard let before = oldOccs[occ.id], before.status != .done,
+                      let who = occ.closedBy, who != me, let name = names[who],
+                      let task = new.planner.task(occ.taskID), task.kind == .home || task.isShared else { continue }
+                items.append(Item(title: "✅ \(occ.overrideTitle ?? task.title)", body: "Hotovo, postaral(a) se \(name)."))
+            }
+        }
+
+        if settings.assignments, let me {
+            let oldTasks = Dictionary(uniqueKeysWithValues: old.planner.tasks.map { ($0.id, $0) })
+            for task in new.planner.activeTasks where task.isAssigned(to: me) && task.createdBy != me {
+                if let before = oldTasks[task.id], before.isAssigned(to: me) { continue }
+                let from = task.createdBy.flatMap { names[$0] }
+                items.append(Item(title: "📌 Nový úkol pro tebe", body: task.title + (from.map { " (přidal(a) \($0))" } ?? "")))
+            }
+        }
+        return items
+    }
+}

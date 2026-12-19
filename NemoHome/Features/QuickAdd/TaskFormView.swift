@@ -175,10 +175,25 @@ struct TaskFormView: View {
                     }
                 }
             }
+            if let fair = store.fairShareSuggestion, let member = store.member(fair.memberID) {
+                Button {
+                    assignees = [member.id]
+                } label: {
+                    HStack(spacing: 8) {
+                        Text("⚖️")
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Spravedlivě: \(member.displayName)").foregroundStyle(.primary)
+                            Text(store.fairShareExplanation).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if assignees == [member.id] { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                    }
+                }
+            }
         } header: {
             Text("Má na starosti")
         } footer: {
-            Text("Můžeš vybrat i více lidí.")
+            Text("Můžeš vybrat i více lidí. „Spravedlivě“ navrhne toho, kdo za poslední měsíc udělal doma nejméně.")
         }
     }
 

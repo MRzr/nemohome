@@ -13,11 +13,23 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 | 2 | UI prototyp se všemi hlavními obrazovkami a ukázkovými daty | hotovo, čeká na první sestavení v Xcode |
 | 3 | Core Data, plná perzistence, napojení na CloudKit model | hotovo (0.7.0) |
 | 4 | iCloud synchronizace a sdílení domácnosti (CKShare) | hotovo (0.8.0), čeká na test na dvou iPhonech |
-| 5 | Notifikace a ranní souhrn | další |
-| 6 | Testy na zařízeních | |
+| 5 | Notifikace a ranní souhrn | hotovo (0.10.0) |
+| 6 | Testy na zařízeních | další |
 
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
+
+### Verze 0.10.0 – Fáze 5: upozornění, spravedlnost, mušle, sezóna
+
+- **Upozornění:** ranní souhrn (čas v Nastavení › Notifikace), ve 20:00 připomenutí večerních návyků, které
+  ještě nejsou hotové, a hned zpráva, když člen domácnosti splní úkol nebo ti přidá nový. Respektuje tichý
+  režim a denní limit; plánuje se na týden dopředu po každé změně (`NotificationPlanner`, `HouseholdNews`).
+- **Spravedlivě:** ve formuláři úkolu domácnosti volba „⚖️ Spravedlivě: …“ navrhne toho, kdo za posledních
+  30 dní udělal doma nejméně (`FairShare`).
+- **Mušle a odznaky:** za každý splněný úkol a návyk jedna 🐚, 8 odznaků (série, počet úkolů, místnosti,
+  včasnost…) ve Statistikách, nový odznak oslaví toast (`Rewards`).
+- **Sezónní úkoly:** v Domov › Místnosti karta s úkoly jednou za rok ve stejném měsíci (okna, pneumatiky,
+  okapy, radiátory…), přidání jedním klepnutím (`SeasonalChore`).
 
 ### Verze 0.9.1 – na šířku a jednodušší statistiky
 

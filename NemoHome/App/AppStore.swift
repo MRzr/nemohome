@@ -92,6 +92,12 @@ final class AppStore {
         categories = state.categories
         notificationSettings = state.notificationSettings
 
+        // 0.10: telling you when someone else finishes a household chore is on by default.
+        if !UserDefaults.standard.bool(forKey: "sharedChangesOn10") {
+            UserDefaults.standard.set(true, forKey: "sharedChangesOn10")
+            notificationSettings.sharedChanges = true
+        }
+
         // 0.8: "who am I" moves from the shared data to this device.
         deviceMemberID = inMemory ? state.member(forDevice: nil)?.id : NemoStorage.deviceMemberID
         if deviceMemberID == nil, let migrated = state.member(forDevice: nil)?.id {
@@ -170,6 +176,7 @@ final class AppStore {
                 return true
             }
             WidgetCenter.shared.reloadAllTimelines()
+            scheduleNotifications()
             return true
         } catch {
             show("Uložení se nepovedlo: \(error.localizedDescription)", undo: false)
@@ -177,8 +184,13 @@ final class AppStore {
         }
     }
 
+    func scheduleNotifications() {
+        NotificationScheduler.reschedule(planner: planner, settings: notificationSettings, today: today, memberID: me.id)
+    }
+
     /// Picks up changes made elsewhere (ticking something off in a widget).
     func reloadFromDisk() {
+        let before = currentState
         let state: NemoState
         if let database {
             isInJoinedHousehold = database.hasJoinedHousehold
@@ -209,6 +221,12 @@ final class AppStore {
         rooms = state.rooms
         categories = state.categories
         notificationSettings = state.notificationSettings
+        // What someone else did in the shared household (arrives through iCloud).
+        // (Not when a whole household just arrived after joining: that isn't news, it's everything.)
+        if before.household.id == state.household.id {
+            NotificationScheduler.post(HouseholdNews.items(old: before, new: state, me: me.id, settings: notificationSettings))
+        }
+        scheduleNotifications()
     }
 
     /// Called when the app becomes active, so "today" rolls over at midnight.
@@ -243,6 +261,7 @@ final class AppStore {
             undoSnapshot = before
             save()
             if let message { show(message) }
+            celebrateNewBadges()
         } catch {
             planner = before
             show("Akci nelze provést", undo: false)
@@ -567,6 +586,57 @@ final class AppStore {
         members.append(member)
         save()
         chooseMe(member.id)
+    }
+
+    // MARK: - Fair share
+
+    /// Who should take the next chore so the work stays even (nil with one member).
+    var fairShareSuggestion: FairShare.Load? {
+        FairShare.suggestion(planner: planner, members: members, today: today)
+    }
+
+    /// "Za poslední měsíc: Matěj 3×, Barbora 9×."
+    var fairShareExplanation: String {
+        let parts = FairShare.loads(planner: planner, members: members, today: today)
+            .compactMap { load in member(load.memberID).map { "\($0.displayName) \(load.done)×" } }
+        return "Za poslední měsíc doma: " + parts.joined(separator: ", ")
+    }
+
+    // MARK: - Rewards
+
+    var shells: Int { Rewards.shells(planner: planner, memberID: me.id) }
+    var badges: [Badge] { Rewards.badges(planner: planner, memberID: me.id, today: today) }
+
+    /// Badges already celebrated on this device.
+    private var celebratedBadges: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "celebratedBadges") ?? [])
+
+    /// Shows a toast for a newly earned badge (one at a time).
+    private func celebrateNewBadges() {
+        let earned = Set(badges.filter(\.isEarned).map(\.id))
+        if celebratedBadges.isEmpty && UserDefaults.standard.stringArray(forKey: "celebratedBadges") == nil {
+            // First run with rewards: what was earned before isn't news.
+            celebratedBadges = earned
+            UserDefaults.standard.set(Array(earned), forKey: "celebratedBadges")
+            return
+        }
+        guard let new = badges.first(where: { $0.isEarned && !celebratedBadges.contains($0.id) }) else { return }
+        celebratedBadges.insert(new.id)
+        UserDefaults.standard.set(Array(celebratedBadges), forKey: "celebratedBadges")
+        toast = Toast(message: "\(new.emoji) Nový odznak: \(new.title)!", canUndo: false)
+    }
+
+    // MARK: - Seasonal chores
+
+    /// Seasonal chores not added yet.
+    var availableSeasonalChores: [SeasonalChore] {
+        let existing = Set(planner.activeTasks.map { $0.title.lowercased() })
+        return SeasonalChore.all.filter { !existing.contains($0.title.lowercased()) }
+            .sorted { $0.nextDate(after: today) < $1.nextDate(after: today) }
+    }
+
+    func addSeasonal(_ chore: SeasonalChore) {
+        let task = TaskItem(kind: .home, title: chore.title, recurrence: chore.rule(today: today), isShared: true)
+        addTask(task, date: chore.nextDate(after: today))
     }
 
     // MARK: - Smart suggestions

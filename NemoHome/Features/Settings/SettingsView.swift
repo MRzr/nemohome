@@ -321,7 +321,7 @@ struct NotificationSettingsView: View {
                 Toggle("Úkoly po termínu", isOn: $settings.overdue)
                 Toggle("Návyky", isOn: $settings.habitReminders)
                 Toggle("Přiřazení úkolu", isOn: $settings.assignments)
-                Toggle("Změny ve sdílených úkolech", isOn: $settings.sharedChanges)
+                Toggle("Když někdo splní úkol domácnosti", isOn: $settings.sharedChanges)
             }
             Section {
                 DatePicker("Tichý režim od", selection: $quietStart, displayedComponents: .hourAndMinute)
@@ -330,7 +330,7 @@ struct NotificationSettingsView: View {
             } header: {
                 Text("Ochrana před zahlcením")
             } footer: {
-                Text("Nastavení se ukládá už teď. Samotné posílání notifikací přibude ve Fázi 5.")
+                Text("Ranní souhrn a večerní návyky se plánují na týden dopředu. Zprávy z domácnosti chodí, když se změny stáhnou z iCloudu.")
             }
         }
         .navigationTitle("Notifikace")

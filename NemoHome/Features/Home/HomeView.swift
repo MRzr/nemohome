@@ -62,6 +62,7 @@ struct RoomsGrid: View {
                     }
                     .buttonStyle(.plain)
                 }
+                SeasonalChoresCard()
             }
             .padding()
             .padding(.bottom, 80)

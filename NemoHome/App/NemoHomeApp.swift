@@ -71,6 +71,10 @@ struct RootView: View {
         }
         .animation(.spring(duration: 0.3), value: store.toast)
         .sensoryFeedback(.success, trigger: store.successTick)
+        .task {
+            await NotificationScheduler.requestPermission()
+            store.scheduleNotifications()
+        }
         .sheet(isPresented: Binding(get: { store.needsIdentity }, set: { _ in })) {
             WhoAmIView()
         }
