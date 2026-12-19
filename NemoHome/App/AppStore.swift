@@ -569,6 +569,31 @@ final class AppStore {
         chooseMe(member.id)
     }
 
+    // MARK: - Smart suggestions
+
+    /// Suggestions the user answered "Nechat" to (per task and interval), kept on this device.
+    private(set) var dismissedFrequencyKeys: Set<String> =
+        Set(UserDefaults.standard.stringArray(forKey: "dismissedFrequencyKeys") ?? [])
+
+    /// Recurring tasks that keep being postponed or skipped, with a calmer interval.
+    var frequencySuggestions: [FrequencySuggestion] {
+        FrequencyAdvisor.suggestions(planner: planner, today: today, dismissed: dismissedFrequencyKeys)
+    }
+
+    func applyFrequency(_ suggestion: FrequencySuggestion) {
+        guard var task = task(suggestion.taskID) else { return }
+        let start = planner.nextOpenOccurrence(of: task.id)?.effectiveDate ?? today
+        task.recurrence = suggestion.suggested.rule(from: start)
+        perform("\(Whimsy.cheer()) \(task.title): \(suggestion.suggested.czech.lowercased())") {
+            try $0.updateTask(task, today: today, by: me.id)
+        }
+    }
+
+    func dismissFrequency(_ suggestion: FrequencySuggestion) {
+        dismissedFrequencyKeys.insert(suggestion.key)
+        UserDefaults.standard.set(Array(dismissedFrequencyKeys), forKey: "dismissedFrequencyKeys")
+    }
+
     // MARK: - Sharing (iCloud)
 
     /// The household's invitation, created the first time.

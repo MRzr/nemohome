@@ -19,6 +19,16 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.9.0 – chytré návrhy
+
+- **Nápad od Nema** na kartě Dnes: když se pravidelný úkol za poslední 3 měsíce aspoň 3× (a aspoň v polovině
+  případů) odložil, přeskočil nebo udělal pozdě, navrhne interval podle toho, jak se úkol opravdu dělá.
+  Jedním klepnutím se změní, „Nechat“ návrh schová (pro tento interval). Logika: `FrequencyAdvisor` v NemoCore.
+- **Nápady od AI** v detailu místnosti: Apple Intelligence (Foundation Models) přímo v iPhonu navrhne úkoly
+  pro místnost. Potřebuje iOS 26, iPhone s Apple Intelligence a Xcode 26; jinak sekce není vidět a zůstávají
+  vestavěné návrhy. Nic se neposílá na server.
+- Větší rybička na kartě Dnes.
+
 ### Verze 0.8.1 – hravější vzhled
 
 - Mořské pozadí s barevnými skvrnami a pomalu stoupajícími bublinkami (s „Omezit pohyb“ stojí).

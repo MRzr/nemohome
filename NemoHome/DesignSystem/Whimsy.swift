@@ -85,7 +85,7 @@ struct SeaBackground: View {
 
 /// Nemo bobbing in the greeting card. A tap makes him do a happy flip.
 struct SwimmingFish: View {
-    var size: CGFloat = 54
+    var size: CGFloat = 84
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var flips = 0
 
