@@ -69,6 +69,7 @@ extension StatisticsView {
             .pickerStyle(.segmented)
 
             SummaryCard(start: start, today: today, period: period)
+            AquariumCard()
             NavigationLink { WeeklyReportView() } label: {
                 HStack {
                     Text("🐠 Týden s Nemem").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
