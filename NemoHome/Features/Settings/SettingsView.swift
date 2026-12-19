@@ -69,6 +69,11 @@ struct SettingsView: View {
                         Label("iCloud synchronizace", systemImage: "icloud")
                     }
                     LabeledContent {
+                        Text(store.storageDescription)
+                    } label: {
+                        Label("Úložiště", systemImage: "externaldrive")
+                    }
+                    LabeledContent {
                         Text(NemoStorage.isSharedContainerAvailable ? "Propojeno" : "Chybí App Group")
                             .foregroundStyle(NemoStorage.isSharedContainerAvailable ? Theme.done : Theme.overdue)
                     } label: {

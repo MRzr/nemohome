@@ -26,7 +26,7 @@ targets:
       base:
         PRODUCT_NAME: NEMO home
         PRODUCT_BUNDLE_IDENTIFIER: cz.nemohome.app
-        MARKETING_VERSION: "0.6.0"
+        MARKETING_VERSION: "0.7.0"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
@@ -46,6 +46,7 @@ targets:
     sources:
       - path: NemoWidgets
       - path: NemoHome/DesignSystem/Theme.swift
+      - path: NemoHome/Persistence/CoreDataStore.swift
     dependencies:
       - package: NemoCore
       - sdk: WidgetKit.framework
@@ -66,18 +67,36 @@ targets:
       base:
         PRODUCT_NAME: NemoWidgets
         PRODUCT_BUNDLE_IDENTIFIER: cz.nemohome.app.widgets
-        MARKETING_VERSION: "0.6.0"
+        MARKETING_VERSION: "0.7.0"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: ""
         SKIP_INSTALL: YES
+  NemoHomeTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: NemoHomeTests
+    dependencies:
+      - target: NemoHome
+      - package: NemoCore
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+        PRODUCT_BUNDLE_IDENTIFIER: cz.nemohome.app.tests
+        CODE_SIGN_STYLE: Automatic
 schemes:
   NemoHome:
     build:
       targets:
         NemoHome: all
+    test:
+      config: Debug
+      targets:
+        - NemoHomeTests
     run:
       config: Debug
     archive:

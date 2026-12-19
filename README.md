@@ -11,13 +11,24 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 | --- | --- | --- |
 | 1 | Architektura, datové modely, návrh obrazovek | hotovo |
 | 2 | UI prototyp se všemi hlavními obrazovkami a ukázkovými daty | hotovo, čeká na první sestavení v Xcode |
-| 3 | Core Data, plná perzistence, napojení na CloudKit model | další |
-| 4 | iCloud synchronizace a sdílení domácnosti (CKShare) | |
+| 3 | Core Data, plná perzistence, napojení na CloudKit model | hotovo (0.7.0) |
+| 4 | iCloud synchronizace a sdílení domácnosti (CKShare) | další |
 | 5 | Notifikace a ranní souhrn | |
 | 6 | Testy na zařízeních | |
 
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
+
+### Verze 0.7.0 – Fáze 3: databáze
+
+- Data jsou v Core Data databázi (`NemoHome.sqlite` ve sdíleném App Group kontejneru), kterou čte i widget.
+- Každá položka (úkol, výskyt, návyk, splnění…) je samostatný záznam, takže se při ukládání zapisuje jen to,
+  co se změnilo, a v iCloudu se později dva lidé nepřepíšou.
+- Model splňuje pravidla CloudKitu; záznamy domácnosti visí na „sdíleném“ kořeni, osobní (návyky,
+  připomínky, nastavení) na „soukromém“. Fáze 4 jen zapne iCloud a sdílení.
+- Při prvním spuštění se data převedou ze starého souboru; ten zůstane jako `nemo-state.backup.json`.
+- Nové testy databáze: v Xcode ⌘U (cíl NemoHomeTests).
+- Řádky: text bez štítků je svisle uprostřed, avatary jsou na konci řádku.
 
 ### Verze 0.6.0 – čtvrté kolo připomínek
 

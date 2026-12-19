@@ -23,7 +23,13 @@ final class AppStore {
     var successTick = 0
 
     private var undoSnapshot: Planner?
-    private let fileURL: URL?
+    /// The database (Core Data). Nil only if it couldn't be opened; then the JSON file is used.
+    private let database: CoreDataStore?
+    /// The pre-0.7 JSON file: imported once into the database, and the fallback store.
+    private let jsonURL: URL?
+    /// What the database holds right now, so a save writes only what changed.
+    private var persisted: [StoredRecord] = []
+    private var remoteChangeObserver: NSObjectProtocol?
 
     struct Toast: Identifiable, Equatable {
         let id = UUID()
@@ -35,45 +41,44 @@ final class AppStore {
         let today = LocalDate.today()
         self.today = today
         if inMemory {
-            fileURL = nil
+            database = nil
+            jsonURL = nil
         } else {
             let url = NemoStorage.stateURL()
-            // 0.4: the data moves to the App Group container shared with the widgets.
+            // 0.4: the data moved to the App Group container shared with the widgets.
             let legacy = NemoStorage.legacyURL()
             if legacy != url, !FileManager.default.fileExists(atPath: url.path),
                FileManager.default.fileExists(atPath: legacy.path) {
                 try? FileManager.default.copyItem(at: legacy, to: url)
             }
-            fileURL = url
+            jsonURL = url
+            database = CoreDataStore.open()
         }
-        if let fileURL, let saved = NemoStorage.load(from: fileURL) {
-            planner = saved.planner
-            household = saved.household
-            members = saved.members
-            rooms = saved.rooms
-            categories = saved.categories
-            notificationSettings = saved.notificationSettings
-        } else {
+
+        var loaded: NemoState?
+        var importFromJSON = false
+        if let database, let records = try? database.loadRecords(), let decoded = RecordCodec.state(from: records) {
+            loaded = decoded.state
+            persisted = records
+        } else if let jsonURL, let saved = NemoStorage.load(from: jsonURL) {
+            // 0.7: first start with the database – bring everything over from the old file.
+            loaded = saved
+            importFromJSON = database != nil
+        }
+        let state = loaded ?? {
             let sample = SampleData.make(today: today)
-            planner = sample.planner
-            household = sample.household
-            members = sample.members
-            rooms = sample.rooms
-            categories = sample.categories
-            notificationSettings = NotificationSettings()
-        }
+            return NemoState(planner: sample.planner, household: sample.household, members: sample.members,
+                             rooms: sample.rooms, categories: sample.categories,
+                             notificationSettings: NotificationSettings())
+        }()
+        planner = state.planner
+        household = state.household
+        members = state.members
+        rooms = state.rooms
+        categories = state.categories
+        notificationSettings = state.notificationSettings
+
         planner.purgeTrash(olderThan: 30)
-        // Version 0.6: reminders never have a date. Open dated ones become plain reminders once.
-        if !UserDefaults.standard.bool(forKey: "undatedReminders06") {
-            UserDefaults.standard.set(true, forKey: "undatedReminders06")
-            for occ in planner.liveOccurrences where occ.isOpen && !occ.isUndated
-                && planner.task(occ.taskID)?.kind == .reminder && planner.task(occ.taskID)?.isRecurring == false {
-                try? planner.removeDate(occ.id, today: today, by: nil)
-            }
-            if let fileURL, FileManager.default.fileExists(atPath: fileURL.path) { save() }
-        }
-        // Make sure the shared file exists, so the widgets show real data from the start.
-        if let fileURL, !FileManager.default.fileExists(atPath: fileURL.path) { save() }
         // Version 0.3: the demo household chores from 0.2 are moved to the trash once
         // (the household adds its own). They stay restorable from Koš for 30 days.
         if !UserDefaults.standard.bool(forKey: "removedDemoChores03") {
@@ -81,33 +86,88 @@ final class AppStore {
             for task in planner.activeTasks where task.kind == .home {
                 try? planner.deleteTask(task.id)
             }
-            save()
+        }
+        // Version 0.6: reminders never have a date. Open dated ones become plain reminders once.
+        if !UserDefaults.standard.bool(forKey: "undatedReminders06") {
+            UserDefaults.standard.set(true, forKey: "undatedReminders06")
+            for occ in planner.liveOccurrences where occ.isOpen && !occ.isUndated
+                && planner.task(occ.taskID)?.kind == .reminder && planner.task(occ.taskID)?.isRecurring == false {
+                try? planner.removeDate(occ.id, today: today, by: nil)
+            }
+        }
+
+        // Writes only what differs from the database (everything on the first import).
+        let saved = save()
+        if importFromJSON && saved, let jsonURL {
+            // Keep the old file as a backup instead of deleting it.
+            let backup = jsonURL.deletingLastPathComponent().appendingPathComponent("nemo-state.backup.json")
+            try? FileManager.default.removeItem(at: backup)
+            try? FileManager.default.moveItem(at: jsonURL, to: backup)
+        }
+
+        // Changes written by the widget (and in Phase 4 by iCloud) arrive here.
+        if let coordinator = database?.container.persistentStoreCoordinator {
+            remoteChangeObserver = NotificationCenter.default.addObserver(
+                forName: .NSPersistentStoreRemoteChange, object: coordinator, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.reloadFromDisk() }
+            }
         }
     }
 
     static let preview = AppStore(inMemory: true)
 
+    /// Shown in Settings.
+    var storageDescription: String {
+        database != nil ? "Databáze v telefonu" : "Záložní soubor"
+    }
+
     // MARK: - Persistence
 
-    private func save() {
-        guard let fileURL else { return }
-        let state = NemoState(planner: planner, household: household, members: members, rooms: rooms,
-                              categories: categories, notificationSettings: notificationSettings)
+    private var currentState: NemoState {
+        NemoState(planner: planner, household: household, members: members, rooms: rooms,
+                  categories: categories, notificationSettings: notificationSettings)
+    }
+
+    @discardableResult
+    private func save() -> Bool {
         do {
-            try NemoStorage.save(state, to: fileURL)
+            if let database {
+                let records = try RecordCodec.records(from: currentState)
+                try database.apply(RecordCodec.changes(from: persisted, to: records))
+                persisted = records
+            } else if let jsonURL {
+                try NemoStorage.save(currentState, to: jsonURL)
+            } else {
+                return true
+            }
             WidgetCenter.shared.reloadAllTimelines()
+            return true
         } catch {
             show("Uložení se nepovedlo: \(error.localizedDescription)", undo: false)
+            return false
         }
     }
 
-    /// Picks up changes made from a widget (ticking something off on the Home Screen).
+    /// Picks up changes made elsewhere (ticking something off in a widget).
     func reloadFromDisk() {
-        guard let fileURL, let saved = NemoStorage.load(from: fileURL) else { return }
-        planner = saved.planner
-        members = saved.members
-        rooms = saved.rooms
-        categories = saved.categories
+        let state: NemoState
+        if let database {
+            guard let records = try? database.loadRecords(), Set(records) != Set(persisted),
+                  let decoded = RecordCodec.state(from: records) else { return }
+            persisted = records
+            state = decoded.state
+        } else if let jsonURL, let saved = NemoStorage.load(from: jsonURL) {
+            state = saved
+        } else {
+            return
+        }
+        planner = state.planner
+        household = state.household
+        members = state.members
+        rooms = state.rooms
+        categories = state.categories
+        notificationSettings = state.notificationSettings
     }
 
     /// Called when the app becomes active, so "today" rolls over at midnight.

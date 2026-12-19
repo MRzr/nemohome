@@ -61,7 +61,7 @@ struct MemberQuery: EntityQuery {
     }
 
     func suggestedEntities() async throws -> [MemberEntity] {
-        (NemoStorage.load()?.members ?? [])
+        (WidgetData.load()?.members ?? [])
             .filter { $0.status == .active }
             .map { MemberEntity(id: $0.id, name: $0.displayName, emoji: $0.avatarEmoji) }
     }
@@ -97,8 +97,12 @@ struct ToggleItemIntent: AppIntent {
     init(itemID: String) { self.itemID = itemID }
 
     func perform() async throws -> some IntentResult {
-        let url = NemoStorage.stateURL()
-        guard var state = NemoStorage.load(from: url) else { return .result() }
+        // The database since 0.7; the JSON file only if the database isn't there.
+        let database = CoreDataStore.storeExists ? CoreDataStore.open() : nil
+        let before = (try? database?.loadRecords()) ?? []
+        guard var state = database != nil ? RecordCodec.state(from: before)?.state : NemoStorage.load() else {
+            return .result()
+        }
         let today = LocalDate.today()
         let me = state.currentMember?.id
         let raw = String(itemID.dropFirst(2))
@@ -119,7 +123,11 @@ struct ToggleItemIntent: AppIntent {
                 try? state.planner.reopen(id, by: me)
             }
         }
-        try NemoStorage.save(state, to: url)
+        if let database {
+            try database.apply(RecordCodec.changes(from: before, to: try RecordCodec.records(from: state)))
+        } else {
+            try NemoStorage.save(state)
+        }
         WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }
