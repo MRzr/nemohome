@@ -140,7 +140,8 @@ final class PlannerTests: XCTestCase {
         let today = LocalDate(2026, 12, 19)
         let sample = SampleData.make(today: today, now: today.at(hour: 9, minute: 0))
         XCTAssertFalse(sample.planner.habits.isEmpty)
-        XCTAssertFalse(sample.planner.history(of: sample.planner.tasks[0].id).isEmpty)
+        XCTAssertFalse(sample.planner.habitCompletions.isEmpty)
+        XCTAssertTrue(sample.planner.tasks.allSatisfy { $0.kind == .reminder })
         // Every recurring task has exactly one open occurrence.
         for task in sample.planner.tasks where task.isRecurring {
             XCTAssertEqual(sample.planner.occurrences.filter { $0.taskID == task.id && $0.isOpen }.count, 1, task.title)
@@ -256,5 +257,106 @@ final class QuickParserTests: XCTestCase {
 
     func testExplicitDate() {
         XCTAssertEqual(parser.parse("zaplatit pojistku 5.1.", today: today).date, LocalDate(2027, 1, 5))
+    }
+}
+
+final class FeedbackRound1Tests: XCTestCase {
+    let me = UUID()
+    let now = Date(timeIntervalSince1970: 1_797_000_000)
+
+    func testLastDoneStartsTimetableFromThatDay() {
+        var planner = Planner()
+        let today = LocalDate(2026, 12, 19)
+        let task = TaskItem(kind: .home, title: "Vyčistit pračku",
+                            recurrence: .monthly(day: .day(today.day), from: today))
+        let next = planner.addTask(task, date: today, lastDone: LocalDate(2026, 11, 2), actor: me, now: now)
+        XCTAssertEqual(next?.scheduledDate, LocalDate(2026, 12, 2)) // already overdue: correct
+        XCTAssertEqual(planner.lastCompletion(of: task.id)?.scheduledDate, LocalDate(2026, 11, 2))
+        XCTAssertEqual(planner.occurrences.filter { $0.taskID == task.id && $0.isOpen }.count, 1)
+    }
+
+    func testLastDoneWithCompletionAnchor() {
+        var planner = Planner()
+        let today = LocalDate(2026, 12, 19)
+        let task = TaskItem(kind: .home, title: "Posekat",
+                            recurrence: .everyDays(10, from: today, anchor: .completion))
+        let next = planner.addTask(task, date: today, lastDone: LocalDate(2026, 12, 15), actor: me, now: now)
+        XCTAssertEqual(next?.scheduledDate, LocalDate(2026, 12, 25))
+    }
+
+    func testLegacySingleAssigneeDecodes() throws {
+        let id = UUID(), member = UUID()
+        let json = """
+        {"id":"\(id)","kind":"home","title":"Vysát","notes":"","priority":0,"reminderOffsets":[],
+         "assigneeID":"\(member)","isShared":true,"createdAt":0}
+        """
+        let task = try JSONDecoder().decode(TaskItem.self, from: Data(json.utf8))
+        XCTAssertEqual(task.assigneeIDs, [member])
+        let roundTrip = try JSONDecoder().decode(TaskItem.self, from: JSONEncoder().encode(task))
+        XCTAssertEqual(roundTrip, task)
+    }
+
+    func testSuggestionsCoverPresetRooms() {
+        for room in Room.presets() {
+            XCTAssertFalse(ChoreSuggestion.forRoom(named: room.name).isEmpty, room.name)
+        }
+        let floor = ChoreSuggestion("Vytřít podlahu", .timesPerWeek(2)).rule(from: LocalDate(2026, 12, 19))
+        XCTAssertEqual(floor.frequency, .weekly(interval: 1, weekdays: [.tuesday, .friday]))
+        XCTAssertEqual(ChoreSuggestion("Trouba", .months(2)).czechInterval, "1× za 2 měsíce")
+    }
+}
+
+final class UndatedReminderTests: XCTestCase {
+    func testUndatedReminderIsNeverOverdueAndGetsDateWhenScheduled() throws {
+        var planner = Planner()
+        let today = LocalDate(2026, 12, 19)
+        let task = TaskItem(kind: .reminder, title: "Koupit žárovky")
+        let occ = planner.addTask(task, date: nil, actor: nil, today: today)!
+        XCTAssertTrue(occ.isUndated)
+        XCTAssertTrue(planner.overdueOccurrences(today: LocalDate(2027, 1, 30)).isEmpty)
+        XCTAssertTrue(planner.openOccurrences(on: today).isEmpty)
+        XCTAssertEqual(planner.undatedOccurrences.map(\.id), [occ.id])
+
+        try planner.postpone(occ.id, to: LocalDate(2026, 12, 22), by: nil)
+        let dated = planner.occurrence(occ.id)!
+        XCTAssertFalse(dated.isUndated)
+        XCTAssertEqual(dated.postponeCount, 0)
+        XCTAssertEqual(planner.openOccurrences(on: LocalDate(2026, 12, 22)).count, 1)
+    }
+
+    func testRemovingDateMakesReminderUndated() throws {
+        var planner = Planner()
+        let today = LocalDate(2026, 12, 19)
+        let occ = planner.addTask(TaskItem(kind: .reminder, title: "Y"), date: LocalDate(2026, 12, 10), actor: nil, today: today)!
+        XCTAssertEqual(planner.overdueOccurrences(today: today).count, 1)
+        try planner.removeDate(occ.id, today: today, by: nil)
+        XCTAssertTrue(planner.overdueOccurrences(today: today).isEmpty)
+        XCTAssertEqual(planner.undatedOccurrences.count, 1)
+    }
+
+    func testLastDonePreviewMatchesAddTask() {
+        let today = LocalDate(2026, 12, 19)
+        let rule = RecurrenceRule.monthly(day: .day(today.day), from: today)
+        XCTAssertEqual(Planner.nextDate(for: rule, lastDone: LocalDate(2026, 11, 2)), LocalDate(2026, 12, 2))
+        var planner = Planner()
+        let next = planner.addTask(TaskItem(kind: .home, title: "Z", recurrence: rule), date: today,
+                                   lastDone: LocalDate(2026, 11, 2), actor: nil)
+        XCTAssertEqual(next?.scheduledDate, LocalDate(2026, 12, 2))
+    }
+
+    func testCompletingUndatedRecordsTheDay() throws {
+        var planner = Planner()
+        let occ = planner.addTask(TaskItem(kind: .reminder, title: "X"), date: nil, actor: nil, today: LocalDate(2026, 12, 1))!
+        try planner.complete(occ.id, on: LocalDate(2026, 12, 19), by: nil)
+        XCTAssertEqual(planner.closedOccurrences(on: LocalDate(2026, 12, 19)).count, 1)
+    }
+
+    func testOldOccurrenceJSONDecodes() throws {
+        let json = """
+        {"id":"\(UUID())","taskID":"\(UUID())","scheduledDate":{"year":2026,"month":12,"day":1},
+         "effectiveDate":{"year":2026,"month":12,"day":1},"status":"scheduled","postponeCount":0,"note":"","titleSnapshot":"A"}
+        """
+        let occ = try JSONDecoder().decode(TaskOccurrence.self, from: Data(json.utf8))
+        XCTAssertFalse(occ.isUndated)
     }
 }

@@ -67,6 +67,15 @@ final class AppStore {
             notificationSettings = NotificationSettings()
         }
         planner.purgeTrash(olderThan: 30)
+        // Version 0.3: the demo household chores from 0.2 are moved to the trash once
+        // (the household adds its own). They stay restorable from Koš for 30 days.
+        if !UserDefaults.standard.bool(forKey: "removedDemoChores03") {
+            UserDefaults.standard.set(true, forKey: "removedDemoChores03")
+            for task in planner.activeTasks where task.kind == .home {
+                try? planner.deleteTask(task.id)
+            }
+            save()
+        }
     }
 
     static let preview = AppStore(inMemory: true)
@@ -222,6 +231,10 @@ final class AppStore {
         postpone(occ, to: max(today, occ.effectiveDate).adding(days: 1))
     }
 
+    func removeDate(_ occ: TaskOccurrence) {
+        perform("Bez termínu") { try $0.removeDate(occ.id, today: today, by: me.id) }
+    }
+
     func reopen(_ occ: TaskOccurrence) {
         perform("Vráceno mezi otevřené") { try $0.reopen(occ.id, by: me.id) }
     }
@@ -236,11 +249,16 @@ final class AppStore {
         }
     }
 
-    func addTask(_ task: TaskItem, date: LocalDate) {
+    /// `date == nil` adds a reminder without a date. `lastDone` starts a chore's timetable from that day.
+    func addTask(_ task: TaskItem, date: LocalDate?, lastDone: LocalDate? = nil) {
         var task = task
         task.createdBy = me.id
-        perform("Přidáno: \(task.title)") { _ = $0.addTask(task, date: date, actor: me.id) }
+        perform("Přidáno: \(task.title)") {
+            _ = $0.addTask(task, date: date, lastDone: lastDone, actor: me.id, today: today)
+        }
     }
+
+    var undated: [TaskOccurrence] { planner.undatedOccurrences }
 
     func updateTask(_ task: TaskItem) {
         perform("Uloženo") { try $0.updateTask(task, today: today, by: me.id) }
@@ -259,6 +277,12 @@ final class AppStore {
         perform("Zduplikováno") { _ = try $0.duplicateTask(taskID, today: today, actor: me.id) }
     }
 
+    /// Moves every household chore to the trash (restorable for 30 days).
+    func deleteAllHomeTasks() {
+        let ids = planner.activeTasks.filter { $0.kind == .home }.map(\.id)
+        perform("Úkoly domácnosti přesunuty do Koše") { p in for id in ids { try p.deleteTask(id) } }
+    }
+
     func emptyTrash() {
         perform("Koš vysypán") { $0.purgeTrash(olderThan: 0, now: Date().addingTimeInterval(1)) }
     }
@@ -274,7 +298,7 @@ final class AppStore {
                 for slot in 0..<habit.timesPerDay { p.setHabit(habit.id, on: day, slot: slot, status: nil) }
             }
         } else {
-            perform(done + 1 == habit.timesPerDay ? "\(habit.emoji) \(habit.name) splněno" : nil) {
+            perform(done + 1 == habit.timesPerDay ? "\(habit.emoji.hasPrefix("sf:") ? "✓" : habit.emoji) \(habit.name) splněno" : nil) {
                 $0.setHabit(habit.id, on: day, slot: done, status: .done)
             }
             successTick += 1
@@ -352,6 +376,19 @@ final class AppStore {
 
     func addCategory(_ category: NemoCore.Category) {
         categories.append(category)
+        save()
+    }
+
+    func updateCategory(_ category: NemoCore.Category) {
+        guard let i = categories.firstIndex(where: { $0.id == category.id }) else { return }
+        categories[i] = category
+        save()
+    }
+
+    func moveCategories(scope: NemoCore.Category.Scope, from source: IndexSet, to destination: Int) {
+        var scoped = categories.filter { $0.scope == scope }
+        scoped.move(fromOffsets: source, toOffset: destination)
+        categories = categories.filter { $0.scope != scope } + scoped
         save()
     }
 

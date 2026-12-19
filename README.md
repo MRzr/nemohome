@@ -19,6 +19,17 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.3.0 – první kolo připomínek
+
+- Nový návyk: jen název, ikona (emoji i systémové symboly), barva (24), kategorie, opakování.
+- Domácí úkol: začíná dnes, bez popisu a data konce, může ho mít na starost více lidí,
+  pole „Vím, kdy to bylo naposledy“ dopočítá další termín.
+- Osobní úkol: vždy jednorázový, datum je nepovinné (úkol bez termínu = jen připomínka).
+- Karta Dnes ve dvou sloupcích, pořadí sekcí v Nastavení → Pořadí na kartě Dnes.
+- Kategorie v Nastavení: přidat, přejmenovat, změnit barvu, seřadit, smazat.
+- Členové: Kdokoli → ty → ostatní. Místnosti nabízí navrhované úkoly.
+- Ukázková data bez domácích úkolů; stávající se jednorázově přesunou do Koše (obnovitelné 30 dní).
+
 ## Struktura
 
 ```

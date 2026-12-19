@@ -59,7 +59,7 @@ struct RoomsGrid: View {
                                     if let room = store.room(store.task(for: occ)?.roomID) {
                                         Image(systemName: room.symbolName).foregroundStyle(Color(hex: room.colorHex))
                                     }
-                                    if let m = store.member(store.task(for: occ)?.assigneeID) { MemberAvatar(member: m, size: 22) }
+                                    AssigneeAvatars(task: store.task(for: occ), size: 22)
                                     Button { store.complete(occ) } label: {
                                         Image(systemName: "circle").font(.title3).foregroundStyle(Theme.home)
                                     }
@@ -190,14 +190,7 @@ struct RoomFormView: View {
                     }
                 }
                 Section("Barva") {
-                    HStack {
-                        ForEach(HabitFormView.colors + ["#B5A48B", "#9AA5B1"], id: \.self) { c in
-                            Circle().fill(Color(hex: c)).frame(width: 26, height: 26)
-                                .overlay(Circle().stroke(.primary, lineWidth: colorHex == c ? 2 : 0))
-                                .onTapGesture { colorHex = c }
-                                .accessibilityAddTraits(.isButton)
-                        }
-                    }
+                    ColorPickerRow(selection: $colorHex)
                 }
             }
             .navigationTitle(existing == nil ? "Nová místnost" : "Upravit místnost")
@@ -231,6 +224,7 @@ struct RoomDetailView: View {
     @State private var editing = false
     @State private var adding = false
     @State private var confirmDelete = false
+    @State private var customizing: ChoreSuggestion?
 
     var body: some View {
         if let room = store.room(roomID) {
@@ -267,7 +261,35 @@ struct RoomDetailView: View {
                     }
                 }
                 Section {
-                    Button { adding = true } label: { Label("Přidat úkol do místnosti", systemImage: "plus") }
+                    Button { adding = true } label: { Label("Přidat vlastní úkol", systemImage: "plus") }
+                }
+                let existing = Set(tasks.map { $0.title.lowercased() })
+                let suggestions = ChoreSuggestion.forRoom(named: room.name).filter { !existing.contains($0.title.lowercased()) }
+                if !suggestions.isEmpty {
+                    Section {
+                        ForEach(suggestions) { suggestion in
+                            HStack {
+                                Button { customizing = suggestion } label: {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(suggestion.title).foregroundStyle(.primary)
+                                        Text(suggestion.czechInterval).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                Button { addSuggestion(suggestion) } label: {
+                                    Image(systemName: "plus.circle.fill").font(.title2).foregroundStyle(Theme.home)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Přidat \(suggestion.title)")
+                            }
+                        }
+                    } header: {
+                        Text("Navrhované úkoly")
+                    } footer: {
+                        Text("Plus přidá úkol hned (začíná dnes). Klepnutím na název ho nejdřív upravíš, třeba kdy se dělal naposledy nebo kdo ho má na starost.")
+                    }
                 }
             }
             .contentMargins(.bottom, 90, for: .scrollContent)
@@ -280,6 +302,10 @@ struct RoomDetailView: View {
             }
             .sheet(isPresented: $editing) { RoomFormView(existing: room) }
             .sheet(isPresented: $adding) { TaskFormView(mode: .new(.home, roomID: roomID)) }
+            .sheet(item: $customizing) { suggestion in
+                TaskFormView(mode: .new(.home, roomID: roomID, title: suggestion.title,
+                                        rule: suggestion.rule(from: store.today)))
+            }
             .confirmationDialog("Smazat místnost \(room.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Smazat, úkoly přesunout do Koše", role: .destructive) {
                     store.deleteRoom(room)
@@ -292,18 +318,46 @@ struct RoomDetailView: View {
     }
 }
 
+extension RoomDetailView {
+    fileprivate func addSuggestion(_ suggestion: ChoreSuggestion) {
+        let task = TaskItem(kind: .home, title: suggestion.title, roomID: roomID,
+                            recurrence: suggestion.rule(from: store.today), isShared: true)
+        store.addTask(task, date: store.today)
+    }
+}
+
 // MARK: - Members
 
 struct MembersView: View {
     @Environment(AppStore.self) private var store
 
+    /// Kdokoli first, then you, then everyone else.
+    private var orderedMembers: [HouseholdMember] {
+        store.activeMembers.filter(\.isCurrentUser) + store.activeMembers.filter { !$0.isCurrentUser }
+    }
+
     var body: some View {
         let horizon = store.today.adding(days: 7)
+        let open = store.planner.liveOccurrences
+            .filter { $0.isOpen && !$0.isUndated && $0.effectiveDate <= horizon }
+            .sorted { $0.effectiveDate < $1.effectiveDate }
         List {
-            ForEach(store.activeMembers) { member in
-                let mine = store.planner.liveOccurrences
-                    .filter { $0.isOpen && $0.effectiveDate <= horizon && store.task(for: $0)?.assigneeID == member.id }
-                    .sorted { $0.effectiveDate < $1.effectiveDate }
+            let unassigned = open.filter {
+                guard let task = store.task(for: $0) else { return false }
+                return task.kind == .home && task.assigneeIDs.isEmpty
+            }
+            Section {
+                if unassigned.isEmpty { EmptyHint(text: "Nic, co by mohl udělat kdokoli") }
+                ForEach(unassigned) { TaskRow(occurrence: $0, showDate: true) }
+            } header: {
+                HStack(spacing: 8) {
+                    Text("👥").font(.title3)
+                    Text("Kdokoli").font(.headline)
+                }
+                .textCase(nil)
+            }
+            ForEach(orderedMembers) { member in
+                let mine = open.filter { store.task(for: $0)?.isAssigned(to: member.id) == true }
                 let doneThisMonth = store.planner.occurrences.filter {
                     $0.status == .done && $0.closedBy == member.id && $0.effectiveDate >= store.today.startOfMonth
                 }.count
@@ -318,15 +372,6 @@ struct MembersView: View {
                         Text("Tento měsíc splněno \(doneThisMonth)").font(.caption)
                     }
                     .textCase(nil)
-                }
-            }
-            let unassigned = store.planner.liveOccurrences
-                .filter { $0.isOpen && $0.effectiveDate <= horizon && store.task(for: $0)?.kind == .home
-                    && store.task(for: $0)?.assigneeID == nil }
-                .sorted { $0.effectiveDate < $1.effectiveDate }
-            if !unassigned.isEmpty {
-                Section("Kdokoli") {
-                    ForEach(unassigned) { TaskRow(occurrence: $0, showDate: true) }
                 }
             }
             Section {

@@ -49,8 +49,38 @@ public struct Planner: Codable, Sendable {
 
     /// Adds a task and its first occurrence.
     /// - `date`: due day of a one-off task; ignored for recurring tasks (they start at the rule's start date).
+    /// - `lastDone`: for a recurring task, the day it was last done before it was added to the app.
+    ///   That day is kept in the history and the timetable continues from it, so the next
+    ///   occurrence lands one interval later (possibly already overdue).
     @discardableResult
-    public mutating func addTask(_ task: TaskItem, date: LocalDate, actor: UUID?, now: Date = Date()) -> TaskOccurrence? {
+    public mutating func addTask(_ task: TaskItem, date: LocalDate?, lastDone: LocalDate? = nil, actor: UUID?,
+                                 now: Date = Date(), today: LocalDate = .today()) -> TaskOccurrence? {
+        var task = task
+        // A one-off reminder without a date: kept open with no day, never overdue.
+        if date == nil && task.recurrence == nil {
+            tasks.append(task)
+            var occ = createOccurrence(for: task, on: today, actor: actor, now: now)
+            let i = occurrences.firstIndex { $0.id == occ.id }!
+            occurrences[i].isUndated = true
+            occ.isUndated = true
+            return occ
+        }
+        if let lastDone, let original = task.recurrence {
+            let rule = Self.rule(original, startingFrom: lastDone)
+            task.recurrence = rule
+            tasks.append(task)
+            let past = createOccurrence(for: task, on: lastDone, actor: actor, now: now)
+            let index = occurrences.firstIndex { $0.id == past.id }!
+            occurrences[index].status = .done
+            occurrences[index].closedAt = lastDone.at(hour: 12, minute: 0)
+            occurrences[index].note = "Zadáno při vytvoření úkolu"
+            events.append(.init(occurrenceID: past.id, taskID: task.id, kind: .completed, fromDate: lastDone,
+                                actorID: actor, timestamp: now))
+            let doneInPeriod = rule.quota.map { doneCount(taskID: task.id, period: $0.period, containing: lastDone) } ?? 0
+            guard let next = RecurrenceEngine.nextDate(rule: rule, scheduledDate: lastDone, closedOn: lastDone,
+                                                       action: .completed, doneInPeriod: doneInPeriod) else { return nil }
+            return createOccurrence(for: task, on: next, actor: actor, now: now)
+        }
         tasks.append(task)
         let first: LocalDate?
         if let rule = task.recurrence {
@@ -92,6 +122,7 @@ public struct Planner: Codable, Sendable {
         let i = try index(ofOccurrence: occurrenceID)
         guard occurrences[i].isOpen else { throw PlannerError.alreadyClosed }
         occurrences[i].status = status
+        if occurrences[i].isUndated { occurrences[i].effectiveDate = day }
         occurrences[i].closedAt = now
         occurrences[i].closedBy = actor
         if !note.isEmpty { occurrences[i].note = note }
@@ -112,11 +143,54 @@ public struct Planner: Codable, Sendable {
         let i = try index(ofOccurrence: occurrenceID)
         guard occurrences[i].isOpen else { throw PlannerError.notOpen }
         let from = occurrences[i].effectiveDate
+        if occurrences[i].isUndated {
+            occurrences[i].isUndated = false
+            occurrences[i].effectiveDate = date
+            occurrences[i].scheduledDate = date
+            events.append(.init(occurrenceID: occurrenceID, taskID: occurrences[i].taskID, kind: .edited,
+                                toDate: date, actorID: actor, timestamp: now))
+            return
+        }
         guard from != date else { return }
         occurrences[i].effectiveDate = date
         occurrences[i].postponeCount += 1
         events.append(.init(occurrenceID: occurrenceID, taskID: occurrences[i].taskID, kind: .postponed,
                             fromDate: from, toDate: date, actorID: actor, timestamp: now))
+    }
+
+    /// Turns a dated one-off reminder back into a reminder without a date.
+    public mutating func removeDate(_ occurrenceID: UUID, today: LocalDate = .today(), by actor: UUID?, now: Date = Date()) throws {
+        let i = try index(ofOccurrence: occurrenceID)
+        guard occurrences[i].isOpen else { throw PlannerError.notOpen }
+        guard !occurrences[i].isUndated else { return }
+        let from = occurrences[i].effectiveDate
+        occurrences[i].isUndated = true
+        occurrences[i].effectiveDate = today
+        occurrences[i].scheduledDate = today
+        events.append(.init(occurrenceID: occurrenceID, taskID: occurrences[i].taskID, kind: .edited,
+                            fromDate: from, actorID: actor, timestamp: now))
+    }
+
+    /// A rule re-anchored on the day a chore was last done (monthly/yearly days follow that day).
+    public static func rule(_ rule: RecurrenceRule, startingFrom lastDone: LocalDate) -> RecurrenceRule {
+        var rule = rule
+        rule.startDate = lastDone
+        switch rule.frequency {
+        case .monthly(let n, .day):
+            rule.frequency = .monthly(interval: n, day: .day(lastDone.day))
+        case .yearly(let n, _, _):
+            rule.frequency = .yearly(interval: n, month: lastDone.month, day: lastDone.day)
+        default:
+            break
+        }
+        return rule
+    }
+
+    /// The date the next occurrence gets when a chore was last done on `lastDone` (form preview).
+    public static func nextDate(for rule: RecurrenceRule, lastDone: LocalDate) -> LocalDate? {
+        let rule = Self.rule(rule, startingFrom: lastDone)
+        return RecurrenceEngine.nextDate(rule: rule, scheduledDate: lastDone, closedOn: lastDone,
+                                         action: .completed, doneInPeriod: rule.isQuota ? 1 : 0)
     }
 
     /// Undo a completion or skip. Removes the follow-up occurrence it created if nobody touched it yet.
@@ -223,7 +297,12 @@ public struct Planner: Codable, Sendable {
 
     /// Open occurrences due on `day` (not including overdue ones).
     public func openOccurrences(on day: LocalDate) -> [TaskOccurrence] {
-        liveOccurrences.filter { $0.isOpen && $0.effectiveDate == day }
+        liveOccurrences.filter { $0.isOpen && !$0.isUndated && $0.effectiveDate == day }
+    }
+
+    /// Open reminders with no date, oldest first.
+    public var undatedOccurrences: [TaskOccurrence] {
+        liveOccurrences.filter { $0.isOpen && $0.isUndated }.sorted { $0.effectiveDate < $1.effectiveDate }
     }
 
     public func overdueOccurrences(today: LocalDate) -> [TaskOccurrence] {
@@ -236,7 +315,7 @@ public struct Planner: Codable, Sendable {
     }
 
     public func upcomingOccurrences(after day: LocalDate, through end: LocalDate) -> [TaskOccurrence] {
-        liveOccurrences.filter { $0.isOpen && $0.effectiveDate > day && $0.effectiveDate <= end }
+        liveOccurrences.filter { $0.isOpen && !$0.isUndated && $0.effectiveDate > day && $0.effectiveDate <= end }
             .sorted { $0.effectiveDate < $1.effectiveDate }
     }
 

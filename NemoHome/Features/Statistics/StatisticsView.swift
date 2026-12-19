@@ -179,7 +179,7 @@ struct HabitStatsSection: View {
 
     private func habitLine(_ habit: Habit, _ rate: Double?) -> some View {
         HStack {
-            Text(habit.emoji)
+            HabitIcon(icon: habit.emoji, color: Color(hex: habit.colorHex), font: .body)
             Text(habit.name)
             Spacer()
             ProgressView(value: rate ?? 0).frame(width: 80).tint(Color(hex: habit.colorHex))

@@ -130,7 +130,7 @@ struct DayInfo {
     static func build(store: AppStore, days: [LocalDate]) -> [LocalDate: DayInfo] {
         guard let first = days.first, let last = days.last else { return [:] }
         var map: [LocalDate: DayInfo] = [:]
-        for occ in store.planner.liveOccurrences {
+        for occ in store.planner.liveOccurrences where !(occ.isOpen && occ.isUndated) {
             let kind = store.task(for: occ)?.kind
             if occ.effectiveDate >= first && occ.effectiveDate <= last {
                 var i = map[occ.effectiveDate, default: DayInfo()]
@@ -251,7 +251,7 @@ struct DayDetailSection: View {
             } else {
                 ForEach(habits) { habit in
                     HStack {
-                        Text(habit.emoji)
+                        HabitIcon(icon: habit.emoji, color: Color(hex: habit.colorHex), font: .body)
                         Text(habit.name).foregroundStyle(.secondary)
                     }
                 }

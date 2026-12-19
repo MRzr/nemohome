@@ -106,6 +106,8 @@ struct RecurrenceDraft: Equatable {
 struct RecurrenceSection: View {
     @Binding var draft: RecurrenceDraft
     var showAnchor = true
+    /// Off for habits and household chores: they always start today and have no end.
+    var showDates = true
 
     var body: some View {
         Picker("Opakování", selection: $draft.kind) {
@@ -159,10 +161,12 @@ struct RecurrenceSection: View {
                 Text("Od splnění").tag(RecurrenceRule.Anchor.completion)
             }
         }
-        DatePicker("Začátek", selection: $draft.start, displayedComponents: .date)
-        Toggle("Datum ukončení", isOn: $draft.hasEnd.animation())
-        if draft.hasEnd {
-            DatePicker("Konec", selection: $draft.end, in: draft.start..., displayedComponents: .date)
+        if showDates {
+            DatePicker("Začátek", selection: $draft.start, displayedComponents: .date)
+            Toggle("Datum ukončení", isOn: $draft.hasEnd.animation())
+            if draft.hasEnd {
+                DatePicker("Konec", selection: $draft.end, in: draft.start..., displayedComponents: .date)
+            }
         }
         Text(draft.rule.czechDescription)
             .font(.footnote)
