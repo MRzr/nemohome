@@ -13,38 +13,32 @@ struct StatisticsView: View {
         let today = store.today
         let start = today.adding(days: -(period - 1))
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    Picker("Období", selection: $period) {
-                        Text("Týden").tag(7)
-                        Text("Měsíc").tag(30)
-                        Text("Rok").tag(365)
-                    }
-                    .pickerStyle(.segmented)
-
-                    SummaryCard(start: start, today: today, period: period)
-                    NavigationLink { WeeklyReportView() } label: {
-                        HStack {
-                            Text("🐠 Týden s Nemem").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+            Group {
+                if isWide {
+                    // Landscape: overview on the left, habits and home on the right.
+                    HStack(alignment: .top, spacing: 24) {
+                        ScrollView { overview(start: start, today: today).padding().padding(.bottom, 80) }
+                            .containerRelativeFrame(.horizontal) { width, _ in width * 0.45 }
+                        ScrollView {
+                            VStack(spacing: 16) {
+                                HabitsCard(start: start, today: today)
+                                HomeCard(start: start, today: today)
+                            }
+                            .padding()
+                            .padding(.bottom, 80)
                         }
-                        .padding(14)
-                        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
-                        .softShadow()
                     }
-                    .buttonStyle(.plain)
-                    ShellsCard()
-                    // Landscape: habits and home side by side.
-                    let columns = isWide ? 2 : 1
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16, alignment: .top), count: columns),
-                              spacing: 16) {
-                        HabitsCard(start: start, today: today)
-                        HomeCard(start: start, today: today)
+                } else {
+                    ScrollView {
+                        VStack(spacing: 16) {
+                            overview(start: start, today: today)
+                            HabitsCard(start: start, today: today)
+                            HomeCard(start: start, today: today)
+                        }
+                        .padding()
+                        .padding(.bottom, 80)
                     }
                 }
-                .padding()
-                .padding(.bottom, 80)
             }
             .tracksWideLayout($isWide)
             .background(SeaBackground())
@@ -59,6 +53,34 @@ struct StatisticsView: View {
                     .accessibilityLabel("Exportovat historii")
                 }
             }
+        }
+    }
+}
+
+extension StatisticsView {
+    /// Period picker, the summary, the weekly report and shells.
+    @ViewBuilder fileprivate func overview(start: LocalDate, today: LocalDate) -> some View {
+        VStack(spacing: 16) {
+            Picker("Období", selection: $period) {
+                Text("Týden").tag(7)
+                Text("Měsíc").tag(30)
+                Text("Rok").tag(365)
+            }
+            .pickerStyle(.segmented)
+
+            SummaryCard(start: start, today: today, period: period)
+            NavigationLink { WeeklyReportView() } label: {
+                HStack {
+                    Text("🐠 Týden s Nemem").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                }
+                .padding(14)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+                .softShadow()
+            }
+            .buttonStyle(.plain)
+            ShellsCard()
         }
     }
 }

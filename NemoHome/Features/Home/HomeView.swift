@@ -10,22 +10,35 @@ struct HomeView: View {
 
     @Environment(AppStore.self) private var store
     @State private var segment: Segment = .members
+    @State private var isWide = false
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                Picker("Zobrazení", selection: $segment) {
-                    ForEach(Segment.allCases) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
-                .padding(.bottom, 8)
+            Group {
+                if isWide {
+                    // Landscape: members on the left, rooms on the right.
+                    HStack(alignment: .top, spacing: 24) {
+                        MembersView()
+                            .containerRelativeFrame(.horizontal) { width, _ in width * 0.45 }
+                        RoomsGrid()
+                    }
+                } else {
+                    VStack(spacing: 0) {
+                        Picker("Zobrazení", selection: $segment) {
+                            ForEach(Segment.allCases) { Text($0.rawValue).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        .padding(.horizontal)
+                        .padding(.bottom, 8)
 
-                switch segment {
-                case .members: MembersView()
-                case .rooms: RoomsGrid()
+                        switch segment {
+                        case .members: MembersView()
+                        case .rooms: RoomsGrid()
+                        }
+                    }
                 }
             }
+            .tracksWideLayout($isWide)
             .background(SeaBackground())
             .navigationTitle(store.household.name)
         }
