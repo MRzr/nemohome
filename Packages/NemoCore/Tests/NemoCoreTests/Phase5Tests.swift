@@ -111,3 +111,53 @@ final class Phase5Tests: XCTestCase {
         XCTAssertEqual(windows.czechMonth, "v dubnu")
     }
 }
+
+final class WeeklyAndPhotoTests: XCTestCase {
+    let sunday = LocalDate(2026, 12, 20)
+    let me = UUID()
+    let partner = UUID()
+
+    func testWeeklyReport() throws {
+        let members = [HouseholdMember(id: me, displayName: "Barbora", avatarEmoji: "🐠", colorHex: "#F28C38"),
+                       HouseholdMember(id: partner, displayName: "Matěj", avatarEmoji: "🐳", colorHex: "#60A5FA")]
+        var planner = Planner()
+        let monday = sunday.adding(days: -6)
+        for i in 0..<4 {
+            planner.addTask(TaskItem(kind: .home, title: "Úkol \(i)", isShared: true), date: monday, actor: me, today: monday)
+        }
+        let occs = planner.openOccurrences(on: monday)
+        for occ in occs.prefix(3) { _ = try planner.complete(occ.id, on: monday, by: me) }
+        try planner.postpone(occs[3].id, to: monday.adding(days: 1), by: me)
+        try planner.postpone(occs[3].id, to: monday.adding(days: 2), by: me)
+
+        let report = WeeklyReport.build(planner: planner, members: members, end: sunday)
+        XCTAssertEqual(report.start, monday)
+        XCTAssertEqual(report.tasksDone, 3)
+        XCTAssertEqual(report.lagging.first?.title, planner.task(occs[3].taskID)?.title)
+        XCTAssertTrue(report.tip.contains("posunul"))
+        XCTAssertEqual(report.householdSplit.first?.name, "Barbora")
+        XCTAssertTrue(report.facts.first?.hasPrefix("Splněno 3 úkoly") == true)
+
+        XCTAssertTrue(WeeklyReport.isReportDay(sunday))
+        XCTAssertTrue(WeeklyReport.isReportDay(sunday.adding(days: 1)))
+        XCTAssertFalse(WeeklyReport.isReportDay(sunday.adding(days: -1)))
+        XCTAssertEqual(WeeklyReport.weekEnd(for: sunday.adding(days: 1)), sunday)
+    }
+
+    func testWeeklyNotificationOnSunday() {
+        let plan = NotificationPlanner.plan(planner: Planner(), settings: NotificationSettings(), today: sunday.adding(days: -1),
+                                            now: TimeOfDay(8, 0), memberID: nil, days: 3)
+        XCTAssertEqual(plan.filter { $0.id.hasPrefix("nemo-plan-weekly") }.map(\.day), [sunday])
+    }
+
+    func testPhotoLabelsToChores() {
+        let chores = PhotoChoreHints.suggestions(for: ["kitchen", "oven", "window", "houseplant", "oven"],
+                                                 existing: ["Umýt okna"])
+        let titles = chores.map(\.title)
+        XCTAssertEqual(titles.first, "Vyčistit troubu")
+        XCTAssertTrue(titles.contains("Zalít kytky"))
+        XCTAssertFalse(titles.contains("Umýt okna"))
+        XCTAssertEqual(titles.count, Set(titles).count)
+        XCTAssertTrue(PhotoChoreHints.suggestions(for: ["sky", "cloud"]).isEmpty)
+    }
+}

@@ -52,7 +52,8 @@ final class AIRoomSuggester {
         return nil
     }
 
-    func suggest(room: String, existing: [String]) async {
+    /// `seen`: what the camera recognised on a photo of the room (English Vision labels).
+    func suggest(room: String, existing: [String], seen: [String] = []) async {
         phase = .loading
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
@@ -63,8 +64,9 @@ final class AIRoomSuggester {
                     like "Vytřít podlahu" or "Vyprat závěsy". Suggest realistic intervals.
                     """)
                 let skip = existing.isEmpty ? "" : " Do not repeat these existing chores: \(existing.joined(separator: ", "))."
+                let photo = seen.isEmpty ? "" : " A photo of the room shows: \(seen.joined(separator: ", ")). Base the chores on these things."
                 let response = try await session.respond(
-                    to: "Suggest 6 recurring chores for the room \"\(room)\".\(skip)",
+                    to: "Suggest 6 recurring chores for the room \"\(room)\".\(photo)\(skip)",
                     generating: GeneratedChores.self)
                 let known = Set(existing.map { $0.lowercased() })
                 var seen = Set<String>()
@@ -179,5 +181,29 @@ struct AIRoomSuggestionsSection: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Přidat \(idea.title)")
         }
+    }
+}
+
+
+/// Short texts written by the on-device model (nil when it isn't available).
+enum NemoAI {
+    /// Retells the week's facts as a friendly note from Nemo, in Czech.
+    static func weeklyNote(facts: [String], tip: String) async -> String? {
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, *), SystemLanguageModel.default.isAvailable {
+            let session = LanguageModelSession(instructions: """
+                You are Nemo, a cheerful little clownfish in a Czech family's household app. \
+                Write in Czech, 2 or 3 short warm sentences, informal (tykání), at most one emoji. \
+                Use only the facts given, never invent numbers.
+                """)
+            let prompt = "Facts about this week:\n" + facts.joined(separator: "\n") + "\nTip for next week: " + tip
+                + "\nWrite a short weekly note from Nemo."
+            if let response = try? await session.respond(to: prompt) {
+                let text = response.content.trimmingCharacters(in: .whitespacesAndNewlines)
+                return text.isEmpty ? nil : text
+            }
+        }
+        #endif
+        return nil
     }
 }

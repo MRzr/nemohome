@@ -23,6 +23,17 @@ struct StatisticsView: View {
                     .pickerStyle(.segmented)
 
                     SummaryCard(start: start, today: today, period: period)
+                    NavigationLink { WeeklyReportView() } label: {
+                        HStack {
+                            Text("🐠 Týden s Nemem").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                        }
+                        .padding(14)
+                        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+                        .softShadow()
+                    }
+                    .buttonStyle(.plain)
                     ShellsCard()
                     // Landscape: habits and home side by side.
                     let columns = verticalSize == .compact ? 2 : 1
