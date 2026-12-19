@@ -358,8 +358,22 @@ struct NotificationSettingsView: View {
                 if settings.morningSummaryEnabled {
                     DatePicker("Čas", selection: $summaryTime, displayedComponents: .hourAndMinute)
                 }
-            } footer: {
-                Text("Ukázka: " + store.summary.morningMessage.body)
+            }
+            if settings.morningSummaryEnabled {
+                Section {
+                    Toggle(isOn: $settings.morning.habits) { Label("Návyky", systemImage: "leaf.fill") }
+                    Toggle(isOn: $settings.morning.home) { Label("Domácnost", systemImage: "house.fill") }
+                    Toggle(isOn: $settings.morning.reminders) { Label("Připomínky", systemImage: "checklist") }
+                    Toggle(isOn: $settings.morning.shopping) { Label("Nákupní seznam", systemImage: "cart.fill") }
+                    Picker("Jak vypsat", selection: $settings.morning.style) {
+                        ForEach(MorningContent.Style.allCases, id: \.self) { Text($0.czech).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text("Co v ranním souhrnu")
+                } footer: {
+                    Text(morningPreview)
+                }
             }
             Section("Typy upozornění") {
                 Toggle("Připomínky úkolů", isOn: $settings.taskReminders)
@@ -394,6 +408,13 @@ struct NotificationSettingsView: View {
             settings.quietHoursEnd = time(quietEnd)
             store.updateNotificationSettings(settings)
         }
+    }
+
+    private var morningPreview: String {
+        if settings.morning.isEmpty { return "Nic nevybráno, ranní souhrn nepřijde." }
+        let message = MorningMessage.build(planner: store.planner, today: store.today, memberID: store.me.id,
+                                           shopping: store.shopping, content: settings.morning)
+        return "Ukázka na dnešek:\n" + (message?.body ?? "Dnes by nic nepřišlo, není co hlásit.")
     }
 
     private func time(_ date: Date) -> TimeOfDay {

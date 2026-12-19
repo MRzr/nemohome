@@ -18,7 +18,7 @@ public enum NotificationPlanner {
     public static let weeklyReportTime = TimeOfDay(19, 0)
 
     public static func plan(planner: Planner, settings: NotificationSettings, today: LocalDate, now: TimeOfDay,
-                            memberID: UUID?, days: Int = 7) -> [PlannedNotification] {
+                            memberID: UUID?, shopping: [ShoppingItem] = [], days: Int = 7) -> [PlannedNotification] {
         var result: [PlannedNotification] = []
         for offset in 0..<max(1, days) {
             let day = today.adding(days: offset)
@@ -27,9 +27,8 @@ public enum NotificationPlanner {
             var forDay: [PlannedNotification] = []
 
             if settings.morningSummaryEnabled {
-                let summary = DailySummary.build(planner: planner, today: day, memberID: memberID)
-                if summary.total - summary.done > 0 || summary.overdue > 0 {
-                    let message = summary.morningMessage
+                if let message = MorningMessage.build(planner: planner, today: day, memberID: memberID,
+                                                      shopping: shopping, content: settings.morning) {
                     forDay.append(PlannedNotification(id: "nemo-plan-morning-\(day)", title: message.title, body: message.body,
                                                       day: day, time: settings.morningSummaryTime, thread: "summary"))
                 }

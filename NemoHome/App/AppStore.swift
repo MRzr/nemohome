@@ -210,7 +210,8 @@ final class AppStore {
     }
 
     func scheduleNotifications() {
-        NotificationScheduler.reschedule(planner: planner, settings: notificationSettings, today: today, memberID: me.id)
+        NotificationScheduler.reschedule(planner: planner, settings: notificationSettings, today: today, memberID: me.id,
+                                         shopping: shopping)
     }
 
     /// Picks up changes made elsewhere (ticking something off in a widget).

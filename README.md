@@ -19,6 +19,9 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.13.6 – co v ranním souhrnu
+- Nastavení › Notifikace › „Co v ranním souhrnu“: návyky, domácnost, připomínky, nákupní seznam; „Jen počet“ nebo „Výpis“ (jména věcí). Pod volbami ukázka na dnešek.
+
 ### Verze 0.13.5 – skrývací „Naposledy nakupované“
 - Sekci „Naposledy nakupované“ jde klepnutím na nadpis skrýt a znovu ukázat; aplikace si stav pamatuje.
 
