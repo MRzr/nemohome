@@ -287,9 +287,7 @@ private struct HomeCard: View {
                         HStack(spacing: 8) {
                             ForEach(Array(perRoom), id: \.room.id) { item in
                                 VStack(spacing: 4) {
-                                    Image(systemName: item.room.symbolName)
-                                        .font(.title3)
-                                        .foregroundStyle(Color(hex: item.room.colorHex))
+                                    RoomIconBadge(room: item.room, size: 32)
                                     Text(item.room.name).font(.caption).lineLimit(1)
                                     Text("\(item.count)×").font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
                                 }

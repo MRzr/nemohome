@@ -19,6 +19,9 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.11.6 – ikonky místností ve stylu Apple
+- Místnosti mají ikonku jako v Nastavení iPhonu: bílý plný symbol na barevném zaobleném čtverečku (`RoomIconBadge`) – na dlaždicích, v pořadí místností, ve statistikách i u domácích úkolů v seznamech.
+
 ### Verze 0.11.5 – záloha do souboru
 - Nastavení › Data › **Uložit zálohu do souboru**: celý obsah aplikace (návyky i historie, úkoly, domácnost, místnosti, kategorie, kdo jsi) jako JSON (`NemoBackup`). Ukládá se to, co aplikace právě používá, ať je to databáze nebo starý soubor.
 - **Obnovit ze zálohy…** načte soubor (umí i starý `nemo-state.json`) a po potvrzení nahradí data. Slouží k přechodu z vývojové verze na TestFlight (jiné prostředí iCloudu).

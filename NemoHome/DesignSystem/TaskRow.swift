@@ -191,6 +191,14 @@ struct TaskIcon: View {
     var size: CGFloat = 28
 
     var body: some View {
+        if task.kind == .home, let room = store.room(task.roomID) {
+            RoomIconBadge(room: room, size: size)
+        } else {
+            plainIcon
+        }
+    }
+
+    @ViewBuilder private var plainIcon: some View {
         let (symbol, color): (String, Color) = {
             if task.kind == .home {
                 if let room = store.room(task.roomID) { return (room.symbolName, Color(hex: room.colorHex)) }

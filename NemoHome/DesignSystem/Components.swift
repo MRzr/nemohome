@@ -244,3 +244,28 @@ extension View {
             .environment(\.defaultMinListRowHeight, 36)
     }
 }
+
+/// A room's icon the way Apple draws them in Settings or Home: a white, filled SF Symbol
+/// on a rounded square in the room's colour.
+struct RoomIconBadge: View {
+    let room: Room
+    var size: CGFloat = 38
+
+    var body: some View {
+        let color = Color(hex: room.colorHex)
+        Image(systemName: Self.filled(room.symbolName))
+            .font(.system(size: size * 0.48, weight: .semibold))
+            .symbolRenderingMode(.monochrome)
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(color.gradient, in: RoundedRectangle(cornerRadius: size * 0.26, style: .continuous))
+            .accessibilityHidden(true)
+    }
+
+    /// "sofa" → "sofa.fill" when iOS has the filled one.
+    static func filled(_ name: String) -> String {
+        guard !name.hasSuffix(".fill") else { return name }
+        let fill = name + ".fill"
+        return UIImage(systemName: fill) != nil ? fill : name
+    }
+}
