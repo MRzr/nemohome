@@ -1,0 +1,383 @@
+import Foundation
+
+// Domain models. Plain value types: the UI and the business logic work with
+// these, and the storage layer (Core Data + CloudKit, phase 3/4) maps to them.
+// `TaskItem` is the spec's "Task" (Swift already has a `Task` type).
+
+public struct UserProfile: Identifiable, Codable, Hashable, Sendable {
+    public var id: UUID
+    public var displayName: String
+    public var avatarEmoji: String
+    public var colorHex: String
+    public var timeZoneIdentifier: String
+
+    public init(id: UUID = UUID(), displayName: String, avatarEmoji: String, colorHex: String,
+                timeZoneIdentifier: String = TimeZone.current.identifier) {
+        self.id = id
+        self.displayName = displayName
+        self.avatarEmoji = avatarEmoji
+        self.colorHex = colorHex
+        self.timeZoneIdentifier = timeZoneIdentifier
+    }
+}
+
+public struct Household: Identifiable, Codable, Hashable, Sendable {
+    public var id: UUID
+    public var name: String
+    public var ownerMemberID: UUID
+
+    public init(id: UUID = UUID(), name: String, ownerMemberID: UUID) {
+        self.id = id
+        self.name = name
+        self.ownerMemberID = ownerMemberID
+    }
+}
+
+public struct HouseholdMember: Identifiable, Codable, Hashable, Sendable {
+    public enum Role: String, Codable, Sendable { case owner, member }
+    public enum Status: String, Codable, Sendable { case active, invited, removed }
+
+    public var id: UUID
+    public var displayName: String
+    public var avatarEmoji: String
+    public var colorHex: String
+    public var role: Role
+    public var status: Status
+    /// The member is the person using this device.
+    public var isCurrentUser: Bool
+
+    public init(id: UUID = UUID(), displayName: String, avatarEmoji: String, colorHex: String,
+                role: Role = .member, status: Status = .active, isCurrentUser: Bool = false) {
+        self.id = id
+        self.displayName = displayName
+        self.avatarEmoji = avatarEmoji
+        self.colorHex = colorHex
+        self.role = role
+        self.status = status
+        self.isCurrentUser = isCurrentUser
+    }
+}
+
+public struct Room: Identifiable, Codable, Hashable, Sendable {
+    public var id: UUID
+    public var name: String
+    public var symbolName: String
+    public var colorHex: String
+    public var sortIndex: Int
+
+    public init(id: UUID = UUID(), name: String, symbolName: String, colorHex: String, sortIndex: Int) {
+        self.id = id
+        self.name = name
+        self.symbolName = symbolName
+        self.colorHex = colorHex
+        self.sortIndex = sortIndex
+    }
+
+    /// Rooms offered when a household is created.
+    public static func presets() -> [Room] {
+        let items: [(String, String, String)] = [
+            ("Kuchyně", "fork.knife", "#F2A65A"),
+            ("Obývací pokoj", "sofa", "#7FB7BE"),
+            ("Ložnice", "bed.double", "#A78BDA"),
+            ("Dětský pokoj", "teddybear", "#F28DB2"),
+            ("Koupelna", "shower", "#5DA9E9"),
+            ("Toaleta", "toilet", "#8FC1E3"),
+            ("Chodba", "door.left.hand.open", "#B5A48B"),
+            ("Pracovna", "desktopcomputer", "#6C8EAD"),
+            ("Technická místnost", "wrench.and.screwdriver", "#8D99AE"),
+            ("Zahrada", "leaf", "#7BC67E"),
+            ("Garáž", "car", "#9AA5B1"),
+        ]
+        return items.enumerated().map { i, item in
+            Room(name: item.0, symbolName: item.1, colorHex: item.2, sortIndex: i)
+        }
+    }
+}
+
+public struct Category: Identifiable, Codable, Hashable, Sendable {
+    public enum Scope: String, Codable, Sendable { case habit, task, home }
+    public var id: UUID
+    public var name: String
+    public var colorHex: String
+    public var symbolName: String
+    public var scope: Scope
+
+    public init(id: UUID = UUID(), name: String, colorHex: String, symbolName: String, scope: Scope) {
+        self.id = id
+        self.name = name
+        self.colorHex = colorHex
+        self.symbolName = symbolName
+        self.scope = scope
+    }
+}
+
+public enum Priority: Int, Codable, CaseIterable, Comparable, Sendable {
+    case none = 0, low, medium, high
+
+    public static func < (lhs: Priority, rhs: Priority) -> Bool { lhs.rawValue < rhs.rawValue }
+
+    public var czech: String {
+        switch self {
+        case .none: return "Žádná"
+        case .low: return "Nízká"
+        case .medium: return "Střední"
+        case .high: return "Vysoká"
+        }
+    }
+}
+
+public struct TimeOfDay: Codable, Hashable, Comparable, Sendable {
+    public var hour: Int
+    public var minute: Int
+    public init(_ hour: Int, _ minute: Int) {
+        self.hour = hour
+        self.minute = minute
+    }
+    public static func < (lhs: TimeOfDay, rhs: TimeOfDay) -> Bool {
+        (lhs.hour, lhs.minute) < (rhs.hour, rhs.minute)
+    }
+    public var formatted: String { String(format: "%d:%02d", hour, minute) }
+}
+
+/// Definition of a one-off reminder or a household chore.
+public struct TaskItem: Identifiable, Codable, Hashable, Sendable {
+    public enum Kind: String, Codable, Sendable, CaseIterable {
+        case reminder
+        case home
+    }
+
+    public var id: UUID
+    public var kind: Kind
+    public var title: String
+    public var notes: String
+    public var priority: Priority
+    public var categoryID: UUID?
+    public var roomID: UUID?
+    /// Optional time of day; nil = any time that day.
+    public var dueTime: TimeOfDay?
+    /// Reminder offsets in minutes before `dueTime` (0 = at the time). Several are allowed.
+    public var reminderOffsets: [Int]
+    /// nil = one-off task.
+    public var recurrence: RecurrenceRule?
+    public var assigneeID: UUID?
+    public var isShared: Bool
+    public var createdAt: Date
+    public var createdBy: UUID?
+    public var deletedAt: Date?
+
+    public init(id: UUID = UUID(), kind: Kind, title: String, notes: String = "", priority: Priority = .none,
+                categoryID: UUID? = nil, roomID: UUID? = nil, dueTime: TimeOfDay? = nil,
+                reminderOffsets: [Int] = [], recurrence: RecurrenceRule? = nil, assigneeID: UUID? = nil,
+                isShared: Bool = false, createdAt: Date = Date(), createdBy: UUID? = nil, deletedAt: Date? = nil) {
+        self.id = id
+        self.kind = kind
+        self.title = title
+        self.notes = notes
+        self.priority = priority
+        self.categoryID = categoryID
+        self.roomID = roomID
+        self.dueTime = dueTime
+        self.reminderOffsets = reminderOffsets
+        self.recurrence = recurrence
+        self.assigneeID = assigneeID
+        self.isShared = isShared
+        self.createdAt = createdAt
+        self.createdBy = createdBy
+        self.deletedAt = deletedAt
+    }
+
+    public var isRecurring: Bool { recurrence != nil }
+    public var isDeleted: Bool { deletedAt != nil }
+}
+
+public enum OccurrenceStatus: String, Codable, Sendable, CaseIterable {
+    case scheduled
+    case done
+    case skipped
+
+    public var czech: String {
+        switch self {
+        case .scheduled: return "Naplánováno"
+        case .done: return "Splněno"
+        case .skipped: return "Přeskočeno"
+        }
+    }
+}
+
+/// One concrete instance of a task on one day. History lives here, independent of the rule.
+public struct TaskOccurrence: Identifiable, Codable, Hashable, Sendable {
+    public var id: UUID
+    public var taskID: UUID
+    /// The day the plan put it on. Never changes after creation.
+    public var scheduledDate: LocalDate
+    /// The day it is shown on now (differs after postponing).
+    public var effectiveDate: LocalDate
+    public var status: OccurrenceStatus
+    public var closedAt: Date?
+    public var closedBy: UUID?
+    public var postponeCount: Int
+    public var note: String
+    /// Title at the time the occurrence was created, so history stays readable after edits.
+    public var titleSnapshot: String
+    /// Local edits that apply to this occurrence only ("change just this one").
+    public var overrideTitle: String?
+    public var overrideTime: TimeOfDay?
+
+    public init(id: UUID, taskID: UUID, scheduledDate: LocalDate, effectiveDate: LocalDate? = nil,
+                status: OccurrenceStatus = .scheduled, closedAt: Date? = nil, closedBy: UUID? = nil,
+                postponeCount: Int = 0, note: String = "", titleSnapshot: String,
+                overrideTitle: String? = nil, overrideTime: TimeOfDay? = nil) {
+        self.id = id
+        self.taskID = taskID
+        self.scheduledDate = scheduledDate
+        self.effectiveDate = effectiveDate ?? scheduledDate
+        self.status = status
+        self.closedAt = closedAt
+        self.closedBy = closedBy
+        self.postponeCount = postponeCount
+        self.note = note
+        self.titleSnapshot = titleSnapshot
+        self.overrideTitle = overrideTitle
+        self.overrideTime = overrideTime
+    }
+
+    public var isOpen: Bool { status == .scheduled }
+    public var wasPostponed: Bool { postponeCount > 0 }
+
+    public func isOverdue(today: LocalDate) -> Bool { isOpen && effectiveDate < today }
+}
+
+/// Append-only history of what happened to an occurrence (who, what, when).
+public struct OccurrenceEvent: Identifiable, Codable, Hashable, Sendable {
+    public enum Kind: String, Codable, Sendable {
+        case created, completed, skipped, postponed, reopened, edited, assigned
+    }
+    public var id: UUID
+    public var occurrenceID: UUID
+    public var taskID: UUID
+    public var kind: Kind
+    public var fromDate: LocalDate?
+    public var toDate: LocalDate?
+    public var actorID: UUID?
+    public var timestamp: Date
+
+    public init(id: UUID = UUID(), occurrenceID: UUID, taskID: UUID, kind: Kind, fromDate: LocalDate? = nil,
+                toDate: LocalDate? = nil, actorID: UUID?, timestamp: Date) {
+        self.id = id
+        self.occurrenceID = occurrenceID
+        self.taskID = taskID
+        self.kind = kind
+        self.fromDate = fromDate
+        self.toDate = toDate
+        self.actorID = actorID
+        self.timestamp = timestamp
+    }
+}
+
+public struct Habit: Identifiable, Codable, Hashable, Sendable {
+    public var id: UUID
+    public var name: String
+    public var details: String
+    public var emoji: String
+    public var colorHex: String
+    public var categoryID: UUID?
+    public var recurrence: RecurrenceRule
+    /// How many check-ins per scheduled day (2 = morning and evening).
+    public var timesPerDay: Int
+    public var reminderTimes: [TimeOfDay]
+    public var goal: String
+    public var pausedRanges: [ClosedRange<LocalDate>]
+    public var isArchived: Bool
+    public var sortIndex: Int
+
+    public init(id: UUID = UUID(), name: String, details: String = "", emoji: String, colorHex: String,
+                categoryID: UUID? = nil, recurrence: RecurrenceRule, timesPerDay: Int = 1,
+                reminderTimes: [TimeOfDay] = [], goal: String = "", pausedRanges: [ClosedRange<LocalDate>] = [],
+                isArchived: Bool = false, sortIndex: Int = 0) {
+        self.id = id
+        self.name = name
+        self.details = details
+        self.emoji = emoji
+        self.colorHex = colorHex
+        self.categoryID = categoryID
+        self.recurrence = recurrence
+        self.timesPerDay = timesPerDay
+        self.reminderTimes = reminderTimes
+        self.goal = goal
+        self.pausedRanges = pausedRanges
+        self.isArchived = isArchived
+        self.sortIndex = sortIndex
+    }
+
+    public func isPaused(on day: LocalDate) -> Bool {
+        pausedRanges.contains { $0.contains(day) }
+    }
+
+    /// Paused from `since` with no end yet.
+    public var isPausedNow: Bool {
+        pausedRanges.contains { $0.upperBound == .distantFuture }
+    }
+}
+
+extension LocalDate {
+    /// Open end for a pause that hasn't ended.
+    public static let distantFuture = LocalDate(9999, 12, 31)
+}
+
+public enum HabitCheckStatus: String, Codable, Sendable {
+    case done, skipped, missed
+}
+
+public struct HabitCompletion: Identifiable, Codable, Hashable, Sendable {
+    public var id: UUID
+    public var habitID: UUID
+    public var date: LocalDate
+    /// 0 for single check-in habits, 0/1 for morning/evening.
+    public var slot: Int
+    public var status: HabitCheckStatus
+    public var note: String
+    public var recordedAt: Date
+
+    public init(id: UUID = UUID(), habitID: UUID, date: LocalDate, slot: Int = 0, status: HabitCheckStatus,
+                note: String = "", recordedAt: Date = Date()) {
+        self.id = id
+        self.habitID = habitID
+        self.date = date
+        self.slot = slot
+        self.status = status
+        self.note = note
+        self.recordedAt = recordedAt
+    }
+}
+
+public struct NotificationSettings: Codable, Hashable, Sendable {
+    public var morningSummaryEnabled: Bool
+    public var morningSummaryTime: TimeOfDay
+    public var taskReminders: Bool
+    public var upcomingDeadlines: Bool
+    public var overdue: Bool
+    public var habitReminders: Bool
+    public var assignments: Bool
+    public var sharedChanges: Bool
+    public var quietHoursStart: TimeOfDay
+    public var quietHoursEnd: TimeOfDay
+    public var maxPerDay: Int
+
+    public init(morningSummaryEnabled: Bool = true, morningSummaryTime: TimeOfDay = .init(7, 0),
+                taskReminders: Bool = true, upcomingDeadlines: Bool = true, overdue: Bool = true,
+                habitReminders: Bool = true, assignments: Bool = true, sharedChanges: Bool = false,
+                quietHoursStart: TimeOfDay = .init(22, 0), quietHoursEnd: TimeOfDay = .init(7, 0),
+                maxPerDay: Int = 10) {
+        self.morningSummaryEnabled = morningSummaryEnabled
+        self.morningSummaryTime = morningSummaryTime
+        self.taskReminders = taskReminders
+        self.upcomingDeadlines = upcomingDeadlines
+        self.overdue = overdue
+        self.habitReminders = habitReminders
+        self.assignments = assignments
+        self.sharedChanges = sharedChanges
+        self.quietHoursStart = quietHoursStart
+        self.quietHoursEnd = quietHoursEnd
+        self.maxPerDay = maxPerDay
+    }
+}

@@ -1,0 +1,221 @@
+import XCTest
+@testable import NemoCore
+
+final class PlannerTests: XCTestCase {
+    let me = UUID()
+    let now = Date(timeIntervalSince1970: 1_797_000_000)
+
+    func makeWeeklyChore(_ planner: inout Planner, start: LocalDate = LocalDate(2026, 11, 1)) -> (TaskItem, TaskOccurrence) {
+        let task = TaskItem(kind: .home, title: "Vyčistit koupelnu", recurrence: .weekly(on: [.thursday], from: start))
+        let occ = planner.addTask(task, date: start, actor: me, now: now)!
+        return (task, occ)
+    }
+
+    func testFirstOccurrenceIsFirstScheduledDay() {
+        var planner = Planner()
+        let (_, occ) = makeWeeklyChore(&planner)
+        XCTAssertEqual(occ.scheduledDate, LocalDate(2026, 11, 5))
+    }
+
+    func testPostponeMovesOnlyThisOccurrence() throws {
+        var planner = Planner()
+        let (task, occ) = makeWeeklyChore(&planner)
+        try planner.postpone(occ.id, to: LocalDate(2026, 11, 7), by: me, now: now)
+        let moved = planner.occurrence(occ.id)!
+        XCTAssertEqual(moved.scheduledDate, LocalDate(2026, 11, 5))
+        XCTAssertEqual(moved.effectiveDate, LocalDate(2026, 11, 7))
+        XCTAssertEqual(moved.postponeCount, 1)
+        XCTAssertEqual(planner.task(task.id)?.recurrence, task.recurrence)
+
+        let next = try planner.complete(occ.id, on: LocalDate(2026, 11, 7), by: me, now: now)
+        XCTAssertEqual(next?.scheduledDate, LocalDate(2026, 11, 12))
+    }
+
+    func testSkipCreatesNextOnScheduleAndIsNotDone() throws {
+        var planner = Planner()
+        let (task, occ) = makeWeeklyChore(&planner)
+        let next = try planner.skip(occ.id, on: LocalDate(2026, 11, 5), by: me, now: now)
+        XCTAssertEqual(planner.occurrence(occ.id)?.status, .skipped)
+        XCTAssertEqual(next?.scheduledDate, LocalDate(2026, 11, 12))
+        XCTAssertNil(planner.lastCompletion(of: task.id))
+    }
+
+    func testHistoryIsKeptAfterRuleChange() throws {
+        var planner = Planner()
+        var (task, occ) = makeWeeklyChore(&planner)
+        try planner.complete(occ.id, on: LocalDate(2026, 11, 5), by: me, note: "Bez čisticího prostředku", now: now)
+        task.recurrence = .monthly(day: .day(1), from: LocalDate(2026, 11, 1))
+        try planner.updateTask(task, today: LocalDate(2026, 11, 8), by: me, now: now)
+
+        let history = planner.history(of: task.id)
+        XCTAssertEqual(history.count, 1)
+        XCTAssertEqual(history.first?.scheduledDate, LocalDate(2026, 11, 5))
+        XCTAssertEqual(history.first?.note, "Bez čisticího prostředku")
+        XCTAssertEqual(planner.nextOpenOccurrence(of: task.id)?.scheduledDate, LocalDate(2026, 12, 1))
+        XCTAssertEqual(planner.occurrences.filter { $0.taskID == task.id && $0.isOpen }.count, 1)
+    }
+
+    func testReopenRemovesUntouchedFollowUp() throws {
+        var planner = Planner()
+        let (task, occ) = makeWeeklyChore(&planner)
+        try planner.complete(occ.id, on: LocalDate(2026, 11, 5), by: me, now: now)
+        XCTAssertEqual(planner.occurrences.filter { $0.taskID == task.id }.count, 2)
+        try planner.reopen(occ.id, by: me, now: now)
+        XCTAssertEqual(planner.occurrences.filter { $0.taskID == task.id }.count, 1)
+        XCTAssertTrue(planner.occurrence(occ.id)!.isOpen)
+    }
+
+    func testCompletingTwiceIsRejected() throws {
+        var planner = Planner()
+        let (_, occ) = makeWeeklyChore(&planner)
+        try planner.complete(occ.id, on: LocalDate(2026, 11, 5), by: me, now: now)
+        XCTAssertThrowsError(try planner.complete(occ.id, on: LocalDate(2026, 11, 5), by: me, now: now))
+    }
+
+    func testOneOffTaskHasNoFollowUp() throws {
+        var planner = Planner()
+        let task = TaskItem(kind: .reminder, title: "Zaplatit fakturu", priority: .high)
+        let occ = planner.addTask(task, date: LocalDate(2026, 12, 19), actor: me, now: now)!
+        XCTAssertNil(try planner.complete(occ.id, on: LocalDate(2026, 12, 19), by: me, now: now))
+    }
+
+    func testOverdueAndTrash() throws {
+        var planner = Planner()
+        let task = TaskItem(kind: .reminder, title: "Zavolat na úřad")
+        let occ = planner.addTask(task, date: LocalDate(2026, 12, 17), actor: me, now: now)!
+        XCTAssertEqual(planner.overdueOccurrences(today: LocalDate(2026, 12, 19)).map(\.id), [occ.id])
+        try planner.deleteTask(task.id, now: now)
+        XCTAssertTrue(planner.overdueOccurrences(today: LocalDate(2026, 12, 19)).isEmpty)
+        try planner.restoreTask(task.id)
+        XCTAssertEqual(planner.overdueOccurrences(today: LocalDate(2026, 12, 19)).count, 1)
+        try planner.deleteTask(task.id, now: now)
+        planner.purgeTrash(olderThan: 30, now: now.addingTimeInterval(31 * 86_400))
+        XCTAssertTrue(planner.tasks.isEmpty)
+        XCTAssertTrue(planner.occurrences.isEmpty)
+    }
+
+    func testDuplicate() throws {
+        var planner = Planner()
+        let (task, _) = makeWeeklyChore(&planner)
+        let copy = try planner.duplicateTask(task.id, today: LocalDate(2026, 12, 19), actor: me, now: now)
+        XCTAssertNotEqual(copy.id, task.id)
+        XCTAssertEqual(planner.nextOpenOccurrence(of: copy.id)?.scheduledDate, LocalDate(2026, 12, 24))
+    }
+
+    func testProjectionForCalendarIsNotStored() {
+        var planner = Planner()
+        let (task, _) = makeWeeklyChore(&planner)
+        let projected = planner.projectedDates(of: task.id, through: LocalDate(2026, 11, 30))
+        XCTAssertEqual(projected, [LocalDate(2026, 11, 12), LocalDate(2026, 11, 19), LocalDate(2026, 11, 26)])
+        XCTAssertEqual(planner.occurrences.count, 1)
+    }
+
+    func testOfflineDoubleCompletionProducesSameNextID() throws {
+        // Two devices complete the same occurrence offline; both create "the next one".
+        var a = Planner()
+        let (_, occ) = makeWeeklyChore(&a)
+        var b = a
+        let nextA = try a.complete(occ.id, on: LocalDate(2026, 11, 5), by: me, now: now)
+        let nextB = try b.complete(occ.id, on: LocalDate(2026, 11, 5), by: UUID(), now: now)
+        XCTAssertEqual(nextA?.id, nextB?.id)
+    }
+
+    func testMorningSummaryText() throws {
+        var planner = Planner()
+        let today = LocalDate(2026, 12, 19)
+        for name in ["Čtení", "Vitamíny", "Pleť"] {
+            planner.addHabit(Habit(name: name, emoji: "⭐️", colorHex: "#000000", recurrence: .everyDay(from: today)))
+        }
+        for name in ["Vytřít", "Povlečení"] {
+            planner.addTask(TaskItem(kind: .home, title: name), date: today, actor: me, now: now)
+        }
+        planner.addTask(TaskItem(kind: .reminder, title: "Lékař", priority: .high), date: today, actor: me, now: now)
+        let summary = DailySummary.build(planner: planner, today: today, memberID: me)
+        XCTAssertEqual(summary.total, 6)
+        XCTAssertEqual(summary.morningMessage.body,
+                       "Dnes tě čeká 3 osobní návyky, 2 úkoly v domácnosti a 1 důležitá připomínka. Celkem 6 úkolů. Zvládneš to!")
+    }
+
+    func testSampleDataBuilds() {
+        let today = LocalDate(2026, 12, 19)
+        let sample = SampleData.make(today: today, now: today.at(hour: 9, minute: 0))
+        XCTAssertFalse(sample.planner.habits.isEmpty)
+        XCTAssertFalse(sample.planner.history(of: sample.planner.tasks[0].id).isEmpty)
+        // Every recurring task has exactly one open occurrence.
+        for task in sample.planner.tasks where task.isRecurring {
+            XCTAssertEqual(sample.planner.occurrences.filter { $0.taskID == task.id && $0.isOpen }.count, 1, task.title)
+        }
+    }
+}
+
+final class HabitStatsTests: XCTestCase {
+    let today = LocalDate(2026, 12, 19)
+
+    func habit(_ rule: RecurrenceRule, timesPerDay: Int = 1) -> Habit {
+        Habit(name: "Test", emoji: "⭐️", colorHex: "#000000", recurrence: rule, timesPerDay: timesPerDay)
+    }
+
+    func testSkipDoesNotBreakOrExtendStreak() {
+        var planner = Planner()
+        let h = habit(.everyDay(from: today.adding(days: -5)))
+        planner.addHabit(h)
+        planner.setHabit(h.id, on: today.adding(days: -5), status: .done)
+        planner.setHabit(h.id, on: today.adding(days: -4), status: .missed)
+        planner.setHabit(h.id, on: today.adding(days: -3), status: .done)
+        planner.setHabit(h.id, on: today.adding(days: -2), status: .skipped)
+        planner.setHabit(h.id, on: today.adding(days: -1), status: .done)
+        let s = HabitStats.summary(of: h, today: today, completions: planner.habitCompletions)
+        XCTAssertEqual(s.currentStreak, 2) // today pending doesn't break it
+        XCTAssertEqual(s.longestStreak, 2)
+        XCTAssertEqual(s.totalDone, 3)
+        XCTAssertEqual(s.rate7!, 3.0 / 4.0, accuracy: 0.0001) // skipped and today left out
+    }
+
+    func testMissingDayIsMissedNotDone() {
+        let h = habit(.everyDay(from: today.adding(days: -2)))
+        XCTAssertEqual(HabitStats.status(of: h, on: today.adding(days: -1), today: today, completions: []), .missed)
+        XCTAssertEqual(HabitStats.status(of: h, on: today, today: today, completions: []), .pending)
+    }
+
+    func testPauseKeepsStreak() {
+        var planner = Planner()
+        let h = habit(.everyDay(from: today.adding(days: -6)))
+        planner.addHabit(h)
+        for d in [-6, -5, -1] { planner.setHabit(h.id, on: today.adding(days: d), status: .done) }
+        planner.pauseHabit(h.id, from: today.adding(days: -4))
+        planner.resumeHabit(h.id, on: today.adding(days: -1))
+        let paused = planner.habits[0]
+        XCTAssertEqual(HabitStats.status(of: paused, on: today.adding(days: -3), today: today,
+                                         completions: planner.habitCompletions), .paused)
+        XCTAssertEqual(HabitStats.summary(of: paused, today: today, completions: planner.habitCompletions).currentStreak, 3)
+    }
+
+    func testMorningAndEveningNeedsBoth() {
+        var planner = Planner()
+        let h = habit(.everyDay(from: today.adding(days: -1)), timesPerDay: 2)
+        planner.addHabit(h)
+        planner.setHabit(h.id, on: today.adding(days: -1), slot: 0, status: .done)
+        planner.setHabit(h.id, on: today, slot: 0, status: .done)
+        XCTAssertEqual(HabitStats.status(of: h, on: today.adding(days: -1), today: today, completions: planner.habitCompletions), .missed)
+        XCTAssertEqual(HabitStats.status(of: h, on: today, today: today, completions: planner.habitCompletions), .partial)
+    }
+
+    func testWeeklyQuotaStreakCountsWeeks() {
+        var planner = Planner()
+        // Start Monday 30 Nov 2026; three full weeks before the current one.
+        let h = habit(.init(frequency: .timesPerWeek(3), startDate: LocalDate(2026, 11, 30)))
+        planner.addHabit(h)
+        let done: [LocalDate] = [
+            LocalDate(2026, 11, 30), LocalDate(2026, 12, 2), LocalDate(2026, 12, 4),   // week 1: met
+            LocalDate(2026, 12, 7), LocalDate(2026, 12, 9),                            // week 2: failed
+            LocalDate(2026, 12, 14), LocalDate(2026, 12, 15), LocalDate(2026, 12, 18), // week 3: met
+            LocalDate(2026, 12, 19),                                                   // still the current week
+        ]
+        for d in done { planner.setHabit(h.id, on: d, status: .done) }
+        let s = HabitStats.summary(of: h, today: today, completions: planner.habitCompletions)
+        XCTAssertEqual(s.streakUnit, .weeks)
+        XCTAssertEqual(s.currentStreak, 1)
+        XCTAssertEqual(s.longestStreak, 1)
+        XCTAssertEqual(s.totalDone, 9)
+    }
+}
