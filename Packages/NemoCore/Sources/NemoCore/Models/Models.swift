@@ -483,6 +483,12 @@ public struct NotificationSettings: Codable, Hashable, Sendable {
     public var vacation: Vacation?
     /// What the morning summary contains (nil = defaults, see `morning`).
     public var morningContent: MorningContent?
+    /// Quiet note when someone else adds to the shopping list (nil = on).
+    public var shoppingAddsSetting: Bool?
+    public var shoppingAdds: Bool {
+        get { shoppingAddsSetting ?? true }
+        set { shoppingAddsSetting = newValue }
+    }
 
     public init(morningSummaryEnabled: Bool = true, morningSummaryTime: TimeOfDay = .init(7, 0),
                 taskReminders: Bool = true, upcomingDeadlines: Bool = true, overdue: Bool = true,

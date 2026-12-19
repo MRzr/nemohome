@@ -223,6 +223,68 @@ enum PopSound {
     }
 }
 
+/// Nemo's happy "blub-blip" when you touch him: two quick, round, rising chirps with a tiny
+/// wobble, like a cartoon fish giggling underwater. Made in code; three variants so it isn't
+/// the same every time. Ambient: silent with the ringer off.
+@MainActor
+enum FishSound {
+    private static var players: [AVAudioPlayer] = []
+    private static var next = 0
+
+    static func play() {
+        if players.isEmpty {
+            try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+            players = [1.0, 1.15, 0.9].compactMap { pitch in
+                let p = try? AVAudioPlayer(data: wav(pitch: pitch))
+                p?.volume = 0.8
+                p?.prepareToPlay()
+                return p
+            }
+        }
+        guard !players.isEmpty else { return }
+        let player = players[next % players.count]
+        next += 1
+        player.currentTime = 0
+        player.play()
+    }
+
+    /// Two chirps (90 ms and 120 ms, 30 ms apart): soft sine sweeping up with a 28 Hz wobble
+    /// and a gentle octave, round attack and decay. 16-bit mono WAV.
+    nonisolated static func wav(pitch: Double) -> Data {
+        let rate = 44_100
+        let chirps: [(start: Double, length: Double, from: Double, to: Double)] = [
+            (0.0, 0.09, 520, 820), (0.12, 0.12, 700, 1250)
+        ]
+        let total = 0.26
+        let count = Int(Double(rate) * total)
+        var samples = [Int16](repeating: 0, count: count)
+        for chirp in chirps {
+            var phase = 0.0
+            let first = Int(chirp.start * Double(rate))
+            let length = Int(chirp.length * Double(rate))
+            for n in 0..<length where first + n < count {
+                let t = Double(n) / Double(rate)
+                let x = t / chirp.length
+                let freq = pitch * (chirp.from + (chirp.to - chirp.from) * x * x) * (1 + 0.03 * sin(2 * .pi * 28 * t))
+                phase += 2 * .pi * freq / Double(rate)
+                let envelope = sin(.pi * min(1, x * 1.15)) * (1 - 0.3 * x)
+                let value = (sin(phase) + 0.22 * sin(phase * 2)) * envelope * 0.7
+                let mixed = Double(samples[first + n]) / Double(Int16.max) + value
+                samples[first + n] = Int16(max(-1, min(1, mixed)) * Double(Int16.max))
+            }
+        }
+        var data = Data()
+        func put<T: FixedWidthInteger>(_ v: T) { withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) } }
+        let bytes = samples.count * 2
+        data.append(contentsOf: Array("RIFF".utf8)); put(UInt32(36 + bytes))
+        data.append(contentsOf: Array("WAVE".utf8)); data.append(contentsOf: Array("fmt ".utf8))
+        put(UInt32(16)); put(UInt16(1)); put(UInt16(1)); put(UInt32(rate)); put(UInt32(rate * 2)); put(UInt16(2)); put(UInt16(16))
+        data.append(contentsOf: Array("data".utf8)); put(UInt32(bytes))
+        for s in samples { put(s) }
+        return data
+    }
+}
+
 // MARK: - Swimming Nemo
 
 /// Nemo bobbing in the greeting card. A tap makes him do a happy flip.
@@ -246,7 +308,10 @@ struct SwimmingFish: View {
                     BubbleTrail().offset(x: -6, y: -14)
                 }
             }
-            .onTapGesture { flips += 1 }
+            .onTapGesture {
+                flips += 1
+                FishSound.play()
+            }
             .sensoryFeedback(.impact(flexibility: .soft), trigger: flips)
             .accessibilityHidden(true)
     }

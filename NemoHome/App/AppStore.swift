@@ -899,6 +899,18 @@ final class AppStore {
         save()
     }
 
+    /// Bought by mistake: back on the list.
+    func unmarkBought(_ item: ShoppingItem) {
+        ShoppingList.unmarkBought(item.id, in: &shopping)
+        save()
+    }
+
+    /// "Vyčistit koupené".
+    func clearCart() {
+        ShoppingList.clearCart(&shopping)
+        save()
+    }
+
     func putBack(_ item: ShoppingItem) {
         ShoppingList.putBack(item.id, in: &shopping, by: me.id)
         save()

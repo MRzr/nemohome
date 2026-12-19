@@ -76,6 +76,10 @@ public struct ShoppingItem: Identifiable, Codable, Hashable, Sendable {
     public var note: String
     /// The built-in catalogue name this item replaces, when the household renamed it.
     public var catalogName: String?
+    /// Bought on this trip: still shown greyed at the bottom of the list until "Vyčistit koupené".
+    public var inCart: Bool?
+
+    public var isInCart: Bool { inCart == true }
 
     public init(id: UUID = UUID(), name: String, emoji: String, category: GroceryCategory, isOnList: Bool = true,
                 addedAt: Date = Date(), addedBy: UUID? = nil, lastBoughtAt: Date? = nil, timesBought: Int = 0,
@@ -116,7 +120,7 @@ public enum ShoppingList {
 
     /// "Naposledy nakupované": not on the list, bought before; often-bought and recent first.
     public static func recent(_ items: [ShoppingItem], now: Date = Date(), limit: Int = 24) -> [ShoppingItem] {
-        items.filter { !$0.isOnList && $0.lastBoughtAt != nil }
+        items.filter { !$0.isOnList && !$0.isInCart && $0.lastBoughtAt != nil }
             .sorted { score($0, now: now) > score($1, now: now) }
             .prefix(limit)
             .map { $0 }
@@ -138,6 +142,7 @@ public enum ShoppingList {
         if let i = items.firstIndex(where: { $0.key == key }) {
             if !items[i].isOnList {
                 items[i].isOnList = true
+                items[i].inCart = nil
                 items[i].addedAt = now
                 items[i].addedBy = member
             }
@@ -156,12 +161,33 @@ public enum ShoppingList {
         items[i].isOnList = false
         items[i].lastBoughtAt = now
         items[i].timesBought += 1
+        items[i].inCart = true
+    }
+
+    /// Bought on this trip, newest at the bottom ("Koupeno" under the list).
+    public static func cart(_ items: [ShoppingItem]) -> [ShoppingItem] {
+        items.filter { $0.isInCart && !$0.isOnList }
+            .sorted { ($0.lastBoughtAt ?? .distantPast) < ($1.lastBoughtAt ?? .distantPast) }
+    }
+
+    /// Tapped by mistake: back on the list, as if it was never bought.
+    public static func unmarkBought(_ id: UUID, in items: inout [ShoppingItem]) {
+        guard let i = items.firstIndex(where: { $0.id == id }), items[i].isInCart else { return }
+        items[i].isOnList = true
+        items[i].inCart = nil
+        items[i].timesBought = max(0, items[i].timesBought - 1)
+    }
+
+    /// "Vyčistit koupené": the bought things leave the list (they stay in "Naposledy nakupované").
+    public static func clearCart(_ items: inout [ShoppingItem]) {
+        for i in items.indices where items[i].isInCart { items[i].inCart = nil }
     }
 
     /// Tapped under "Naposledy nakupované": back on the list.
     public static func putBack(_ id: UUID, in items: inout [ShoppingItem], by member: UUID?, now: Date = Date()) {
         guard let i = items.firstIndex(where: { $0.id == id }), !items[i].isOnList else { return }
         items[i].isOnList = true
+        items[i].inCart = nil
         items[i].addedAt = now
         items[i].addedBy = member
     }
