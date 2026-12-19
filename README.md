@@ -19,6 +19,26 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.4.0 – druhé kolo připomínek
+
+- Karta **Dnes**: datum, „Dnes tě čeká“ (návyky / úkoly doma / připomínky), kalendář (týden, přepnout na měsíc)
+  a pod ním seznam vybraného dne s odškrtáváním vlevo. Řazení: vše dohromady, abecedně, podle kategorií.
+  Samostatná karta Kalendář zrušena.
+- **Tlačítko +** otevře rovnou celý formulář; typ (návyk / osobní úkol / domácnost) se přepíná nahoře.
+- **Domácí úkol**: jen interval (každých N dní / týdnů / měsíců / let) a buď „naposledy splněno“, nebo „poprvé“.
+  Bez času a dne v měsíci. Další termín se po splnění počítá od dne, kdy se úkol udělal. Úprava mění vždy celou řadu.
+- **Návyky**: bez kategorií, jen ráno / večer / ráno i večer. Karta Návyky = seznam všech, klepnutím úprava.
+- **Statistiky** (i série/streak) jsou jen na kartě Statistiky.
+- **Domov**: záložky Členové a Místnosti.
+- **Widgety** (malý, střední, velký, extra velký, na zamčenou obrazovku): obsah, řazení, osoba a zobrazení splněných
+  se nastaví dlouhým podržením → Upravit widget. Položky jdou odškrtnout přímo ve widgetu.
+
+#### Widgety a App Group (pro Matěje)
+
+Aplikace a widget sdílí data přes App Group `group.cz.nemohome.app` (je v entitlements obou cílů).
+Při automatickém podepisování ji Xcode zaregistruje sám. Kdyby hlásil chybu, v cíli NemoHome i NemoWidgets
+otevři Signing & Capabilities → + Capability → App Groups a zaškrtni `group.cz.nemohome.app`.
+
 ### Verze 0.3.0 – první kolo připomínek
 
 - Nový návyk: jen název, ikona (emoji i systémové symboly), barva (24), kategorie, opakování.

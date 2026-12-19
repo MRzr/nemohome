@@ -1,23 +1,28 @@
 import SwiftUI
 import NemoCore
 
-/// Create or edit a personal task (always one-off, date optional) or a household chore
-/// (always starts today, can say when it was last done, can have several people in charge).
+/// Create or edit a personal task (always one-off, date optional) or a household chore.
+///
+/// A chore has only an interval and a starting point: either the day it was last done
+/// (the next date is computed) or the first day it should be done. Editing a chore
+/// always changes the whole series.
 struct TaskFormView: View {
     enum Mode {
-        case new(TaskItem.Kind, roomID: UUID? = nil, date: LocalDate? = nil, title: String = "", rule: RecurrenceRule? = nil)
+        case new(TaskItem.Kind, roomID: UUID? = nil, date: LocalDate? = nil, title: String = "",
+                 interval: ChoreInterval? = nil)
         case edit(TaskItem, occurrence: TaskOccurrence?)
     }
 
-    enum Scope: String, CaseIterable, Identifiable {
-        case allFuture = "Všechny budoucí"
-        case thisOnly = "Jen tento výskyt"
+    enum ChoreStart: String, CaseIterable, Identifiable {
+        case lastDone = "Naposledy splněno"
+        case first = "Poprvé"
         var id: String { rawValue }
     }
 
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let mode: Mode
+    var typeSwitch: Binding<NewItemKind>? = nil
 
     @State private var kind: TaskItem.Kind = .reminder
     @State private var title = ""
@@ -31,24 +36,19 @@ struct TaskFormView: View {
     @State private var roomID: UUID?
     @State private var assignees: Set<UUID> = []
     @State private var isShared = false
-    @State private var repeats = true
-    @State private var recurrence = RecurrenceDraft(rule: nil, defaultStart: .today())
-    @State private var knowsLastDone = false
-    @State private var lastDone = Date()
+    @State private var interval = ChoreInterval(1, .weeks)
+    @State private var start: ChoreStart = .first
     @State private var reminderOffsets: [Int] = []
-    @State private var scope: Scope = .allFuture
     @State private var loaded = false
 
     private var isEdit: Bool { if case .edit = mode { return true } else { return false } }
-    private var editingOccurrence: TaskOccurrence? { if case .edit(_, let occ) = mode { return occ } else { return nil } }
-    private var editingRecurring: Bool { if case .edit(let t, _) = mode { return t.isRecurring } else { return false } }
     private var isHome: Bool { kind == .home }
-    /// Chores keep their date in the recurrence rule; only "this occurrence" edits pick a day.
-    private var showsDatePicker: Bool { !isHome || scope == .thisOnly || !repeats }
 
     var body: some View {
         NavigationStack {
             Form {
+                if let typeSwitch { TypeSwitchSection(kind: typeSwitch) }
+
                 Section {
                     TextField(isHome ? "Např. Vyčistit pračku" : "Např. Zaplatit fakturu", text: $title)
                         .font(.title3)
@@ -58,64 +58,10 @@ struct TaskFormView: View {
                     }
                 }
 
-                if isEdit && editingRecurring && editingOccurrence != nil {
-                    Section {
-                        Picker("Upravit", selection: $scope) {
-                            ForEach(Scope.allCases) { Text($0.rawValue).tag($0) }
-                        }
-                        .pickerStyle(.segmented)
-                    } footer: {
-                        Text(scope == .thisOnly
-                             ? "Změní se jen název, čas a datum tohoto výskytu. Pravidlo opakování zůstane."
-                             : "Změna platí od dneška. Historie splnění zůstane zachována.")
-                    }
-                }
-
-                if !isEdit {
-                    Section {
-                        Picker("Typ", selection: $kind.animation()) {
-                            Text("Osobní úkol").tag(TaskItem.Kind.reminder)
-                            Text("Domácnost").tag(TaskItem.Kind.home)
-                        }
-                        .pickerStyle(.segmented)
-                    }
-                }
-
-                whenSection
-
-                if isHome && repeats && scope == .allFuture {
-                    Section("Opakování") {
-                        RecurrenceSection(draft: $recurrence, showAnchor: true, showDates: false)
-                    }
-                    if !isEdit { lastDoneSection }
-                }
-
-                if scope == .allFuture {
-                    if isHome {
-                        Section("Domácnost") {
-                            Picker("Místnost", selection: $roomID) {
-                                Text("Bez místnosti").tag(UUID?.none)
-                                ForEach(store.sortedRooms) { Label($0.name, systemImage: $0.symbolName).tag(UUID?.some($0.id)) }
-                            }
-                        }
-                        assigneeSection
-                    } else {
-                        Section("Podrobnosti") {
-                            Picker("Priorita", selection: $priority) {
-                                ForEach(Priority.allCases, id: \.self) { Text($0.czech).tag($0) }
-                            }
-                            Picker("Kategorie", selection: $categoryID) {
-                                Text("Žádná").tag(UUID?.none)
-                                ForEach(store.categories.filter { $0.scope == .task }) { Text($0.name).tag(UUID?.some($0.id)) }
-                            }
-                            Toggle("Sdílet s domácností", isOn: $isShared.animation())
-                        }
-                        if isShared { assigneeSection }
-                    }
-
-                    if hasTime && (hasDate || isHome) {
-                        reminderSection
-                    }
+                if isHome {
+                    choreSections
+                } else {
+                    personalSections
                 }
             }
             .navigationTitle(isEdit ? "Upravit" : (isHome ? "Domácí úkol" : "Osobní úkol"))
@@ -131,17 +77,77 @@ struct TaskFormView: View {
         }
     }
 
-    // MARK: - Sections
+    // MARK: - Household chore
 
-    @ViewBuilder private var whenSection: some View {
+    @ViewBuilder private var choreSections: some View {
+        Section("Jak často") {
+            Stepper(value: $interval.count, in: 1...365) {
+                Text(interval.czech)
+            }
+            Picker("Jednotka", selection: $interval.unit) {
+                ForEach(ChoreInterval.Unit.allCases, id: \.self) {
+                    Text(ChoreInterval.unitName($0, count: 5).capitalized).tag($0)
+                }
+            }
+            .pickerStyle(.segmented)
+        }
+
         Section {
-            if !isHome {
-                Toggle("Datum", isOn: $hasDate.animation())
+            if isEdit {
+                DatePicker("Další termín", selection: $date, displayedComponents: .date)
+            } else {
+                Picker("Zadám", selection: $start) {
+                    ForEach(ChoreStart.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                if start == .lastDone {
+                    DatePicker("Naposledy splněno", selection: $date,
+                               in: ...store.today.startOfDay(), displayedComponents: .date)
+                } else {
+                    DatePicker("Poprvé", selection: $date,
+                               in: store.today.startOfDay()..., displayedComponents: .date)
+                }
             }
-            if hasDate && showsDatePicker {
+        } header: {
+            Text("Kdy")
+        } footer: {
+            Text(choreFooter)
+        }
+
+        Section("Místnost") {
+            Picker("Místnost", selection: $roomID) {
+                Text("Bez místnosti").tag(UUID?.none)
+                ForEach(store.sortedRooms) { Label($0.name, systemImage: $0.symbolName).tag(UUID?.some($0.id)) }
+            }
+        }
+        assigneeSection
+    }
+
+    private var nextChoreDate: LocalDate {
+        let day = LocalDate(date: date)
+        if isEdit || start == .first { return day }
+        return Planner.nextDate(for: interval.rule(from: day), lastDone: day) ?? day
+    }
+
+    private var choreFooter: String {
+        let next = nextChoreDate
+        let when = CzechFormat.relative(next, today: store.today).lowercased()
+        let late = next < store.today ? ", úkol bude po termínu" : ""
+        if isEdit {
+            return "Změna platí pro celou řadu. Po splnění se další termín počítá od dne, kdy se úkol udělal."
+        }
+        return start == .lastDone
+            ? "Další termín: \(when)\(late). Pak vždy \(interval.czech.lowercased()) od posledního splnění."
+            : "Poprvé \(when), pak vždy \(interval.czech.lowercased()) od posledního splnění."
+    }
+
+    // MARK: - Personal task
+
+    @ViewBuilder private var personalSections: some View {
+        Section {
+            Toggle("Datum", isOn: $hasDate.animation())
+            if hasDate {
                 DatePicker("Datum", selection: $date, displayedComponents: .date)
-            }
-            if hasDate || isHome {
                 Toggle("Čas", isOn: $hasTime.animation())
                 if hasTime {
                     DatePicker("Čas", selection: $time, displayedComponents: .hourAndMinute)
@@ -150,27 +156,40 @@ struct TaskFormView: View {
         } header: {
             Text("Kdy")
         } footer: {
-            if !isHome && !hasDate {
-                Text("Úkol bez termínu je jen připomínka. Najdeš ho na kartě Dnes a v Připomínkách, dokud ho nesplníš.")
-            } else if isHome && !isEdit {
-                Text("Domácí úkol začíná dnes. Pokud víš, kdy se dělal naposledy, další termín se dopočítá.")
+            if !hasDate {
+                Text("Úkol bez termínu je jen připomínka. Uvidíš ho na kartě Dnes, dokud ho nesplníš.")
             }
         }
-    }
 
-    @ViewBuilder private var lastDoneSection: some View {
-        Section {
-            Toggle("Vím, kdy to bylo naposledy", isOn: $knowsLastDone.animation())
-            if knowsLastDone {
-                DatePicker("Naposledy hotovo", selection: $lastDone,
-                           in: ...store.today.startOfDay(), displayedComponents: .date)
+        Section("Podrobnosti") {
+            Picker("Priorita", selection: $priority) {
+                ForEach(Priority.allCases, id: \.self) { Text($0.czech).tag($0) }
             }
-        } footer: {
-            if let next = nextPreview {
-                let text = next < store.today
-                    ? "Další termín: \(CzechFormat.relative(next, today: store.today)) – úkol bude po termínu."
-                    : "Další termín: \(CzechFormat.relative(next, today: store.today))."
-                Text(text)
+            Picker("Kategorie", selection: $categoryID) {
+                Text("Žádná").tag(UUID?.none)
+                ForEach(store.categories.filter { $0.scope == .task }) { Text($0.name).tag(UUID?.some($0.id)) }
+            }
+            Toggle("Sdílet s domácností", isOn: $isShared.animation())
+        }
+        if isShared { assigneeSection }
+
+        if hasDate && hasTime {
+            Section {
+                ForEach(reminderOffsets.indices, id: \.self) { i in
+                    Picker("Připomenutí \(i + 1)", selection: $reminderOffsets[i]) {
+                        ForEach(Self.offsetOptions.indices, id: \.self) { j in
+                            Text(Self.offsetOptions[j].1).tag(Self.offsetOptions[j].0)
+                        }
+                    }
+                }
+                .onDelete { reminderOffsets.remove(atOffsets: $0) }
+                Button {
+                    reminderOffsets.append(reminderOffsets.isEmpty ? 0 : 60)
+                } label: { Label("Přidat připomenutí", systemImage: "bell.badge") }
+            } header: {
+                Text("Připomenutí")
+            } footer: {
+                Text("Upozornění se začnou posílat ve Fázi 5 (notifikace).")
             }
         }
     }
@@ -205,35 +224,10 @@ struct TaskFormView: View {
         }
     }
 
-    private var reminderSection: some View {
-        Section {
-            ForEach(reminderOffsets.indices, id: \.self) { i in
-                Picker("Připomenutí \(i + 1)", selection: $reminderOffsets[i]) {
-                    ForEach(Self.offsetOptions.indices, id: \.self) { j in
-                        Text(Self.offsetOptions[j].1).tag(Self.offsetOptions[j].0)
-                    }
-                }
-            }
-            .onDelete { reminderOffsets.remove(atOffsets: $0) }
-            Button {
-                reminderOffsets.append(reminderOffsets.isEmpty ? 0 : 60)
-            } label: { Label("Přidat připomenutí", systemImage: "bell.badge") }
-        } header: {
-            Text("Připomenutí")
-        } footer: {
-            Text("Upozornění se začnou posílat ve Fázi 5 (notifikace).")
-        }
-    }
-
     static let offsetOptions: [(Int, String)] = [
         (0, "V čas úkolu"), (5, "5 min předem"), (15, "15 min předem"), (30, "30 min předem"),
         (60, "1 h předem"), (120, "2 h předem"), (1440, "1 den předem"), (2880, "2 dny předem"),
     ]
-
-    private var nextPreview: LocalDate? {
-        guard knowsLastDone else { return nil }
-        return Planner.nextDate(for: recurrence.rule, lastDone: LocalDate(date: lastDone))
-    }
 
     // MARK: - Load & save
 
@@ -241,18 +235,21 @@ struct TaskFormView: View {
         guard !loaded else { return }
         loaded = true
         switch mode {
-        case .new(let k, let room, let d, let t, let rule):
+        case .new(let k, let room, let d, let t, let iv):
             kind = k
             roomID = room
             title = t
-            date = (d ?? store.today).startOfDay()
-            hasDate = true
             isShared = k == .home
-            recurrence = RecurrenceDraft(rule: rule, defaultStart: store.today)
-            lastDone = store.today.adding(days: -1).startOfDay()
+            if let iv { interval = iv }
+            if k == .home {
+                start = .first
+                date = max(d ?? store.today, store.today).startOfDay()
+            } else {
+                date = (d ?? store.today).startOfDay()
+            }
         case .edit(let task, let occ):
             kind = task.kind
-            title = occ?.overrideTitle ?? task.title
+            title = task.title
             notes = task.notes
             priority = task.priority
             categoryID = task.categoryID
@@ -260,12 +257,13 @@ struct TaskFormView: View {
             assignees = Set(task.assigneeIDs)
             isShared = task.isShared
             reminderOffsets = task.reminderOffsets
-            repeats = task.kind == .home ? task.isRecurring : false
+            if let rule = task.recurrence { interval = ChoreInterval(rule: rule) }
             hasDate = !(occ?.isUndated ?? false)
-            let effective = occ?.effectiveDate ?? store.today
+            let effective = task.kind == .home
+                ? (store.planner.nextOpenOccurrence(of: task.id)?.effectiveDate ?? store.today)
+                : (occ?.effectiveDate ?? store.today)
             date = effective.startOfDay()
-            recurrence = RecurrenceDraft(rule: task.recurrence, defaultStart: effective)
-            if let t = occ?.overrideTime ?? task.dueTime {
+            if task.kind == .reminder, let t = occ?.overrideTime ?? task.dueTime {
                 hasTime = true
                 time = effective.at(hour: t.hour, minute: t.minute)
             }
@@ -273,7 +271,7 @@ struct TaskFormView: View {
     }
 
     private var timeOfDay: TimeOfDay? {
-        guard hasTime, hasDate || isHome else { return nil }
+        guard !isHome, hasDate, hasTime else { return nil }
         let c = Calendar.current.dateComponents([.hour, .minute], from: time)
         return TimeOfDay(c.hour ?? 9, c.minute ?? 0)
     }
@@ -286,59 +284,62 @@ struct TaskFormView: View {
 
     private func save() {
         let cleanTitle = title.trimmingCharacters(in: .whitespaces)
+        let day = LocalDate(date: date)
         switch mode {
         case .new:
             if isHome {
-                let rule = recurrence.rule.startingToday(store.today)
-                let task = TaskItem(kind: .home, title: cleanTitle, roomID: roomID, dueTime: timeOfDay,
-                                    reminderOffsets: hasTime ? reminderOffsets : [], recurrence: rule,
+                let task = TaskItem(kind: .home, title: cleanTitle, roomID: roomID,
+                                    recurrence: interval.rule(from: day),
                                     assigneeIDs: assigneeList, isShared: true)
-                store.addTask(task, date: store.today, lastDone: knowsLastDone ? LocalDate(date: lastDone) : nil)
+                if start == .lastDone {
+                    store.addTask(task, date: store.today, lastDone: day)
+                } else {
+                    store.addTask(task, date: day)
+                }
             } else {
                 let task = TaskItem(kind: .reminder, title: cleanTitle, notes: notes, priority: priority,
                                     categoryID: categoryID, dueTime: timeOfDay,
                                     reminderOffsets: timeOfDay != nil ? reminderOffsets : [],
                                     assigneeIDs: assigneeList, isShared: isShared)
-                store.addTask(task, date: hasDate ? LocalDate(date: date) : nil)
+                store.addTask(task, date: hasDate ? day : nil)
             }
         case .edit(let original, let occ):
-            if scope == .thisOnly, let occ {
-                store.editOccurrenceOnly(occ, title: cleanTitle == original.title ? nil : cleanTitle,
-                                         time: timeOfDay, date: LocalDate(date: date))
+            var task = original
+            task.title = cleanTitle
+            task.assigneeIDs = assigneeList
+            if isHome {
+                task.roomID = roomID
+                task.dueTime = nil
+                task.reminderOffsets = []
+                task.isShared = true
+                let oldInterval = original.recurrence.map { ChoreInterval(rule: $0) }
+                if oldInterval != interval || original.recurrence == nil {
+                    task.recurrence = interval.rule(from: day)
+                }
+                store.updateTask(task)
+                // The whole series: move the next open date if it was changed.
+                if let next = store.planner.nextOpenOccurrence(of: task.id), next.effectiveDate != day {
+                    store.postpone(next, to: day)
+                }
             } else {
-                var task = original
-                task.title = cleanTitle
-                task.notes = isHome ? original.notes : notes
-                task.priority = isHome ? original.priority : priority
-                task.categoryID = isHome ? nil : categoryID
-                task.roomID = isHome ? roomID : nil
+                task.notes = notes
+                task.priority = priority
+                task.categoryID = categoryID
+                task.roomID = nil
                 task.dueTime = timeOfDay
                 task.reminderOffsets = timeOfDay != nil ? reminderOffsets : []
-                // Personal tasks never repeat.
-                task.recurrence = isHome && repeats ? recurrence.rule : nil
-                task.assigneeIDs = assigneeList
-                task.isShared = isHome || isShared
+                task.recurrence = nil
+                task.isShared = isShared
                 store.updateTask(task)
-                // A one-off task's date lives on its occurrence.
-                if task.recurrence == nil, let occ, occ.isOpen {
-                    if !hasDate && !isHome {
+                if let occ, occ.isOpen {
+                    if !hasDate {
                         store.removeDate(occ)
-                    } else if occ.isUndated || LocalDate(date: date) != occ.effectiveDate {
-                        store.postpone(occ, to: LocalDate(date: date))
+                    } else if occ.isUndated || day != occ.effectiveDate {
+                        store.postpone(occ, to: day)
                     }
                 }
             }
         }
         dismiss()
-    }
-}
-
-private extension RecurrenceRule {
-    /// Chores always start today (the form has no start date).
-    func startingToday(_ today: LocalDate) -> RecurrenceRule {
-        var rule = self
-        rule.startDate = today
-        rule.endDate = nil
-        return rule
     }
 }

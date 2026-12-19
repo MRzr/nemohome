@@ -1,0 +1,209 @@
+import SwiftUI
+import WidgetKit
+import AppIntents
+import NemoCore
+
+struct AgendaEntry: TimelineEntry {
+    let date: Date
+    let day: LocalDate
+    let items: [AgendaItem]
+    /// Open items per kind, for the header and the small sizes.
+    let open: [AgendaItem.Kind: Int]
+    let personName: String?
+    let configuration: AgendaConfigIntent
+
+    var openTotal: Int { open.values.reduce(0, +) }
+}
+
+struct AgendaProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> AgendaEntry {
+        entry(for: AgendaConfigIntent(), state: sampleState())
+    }
+
+    func snapshot(for configuration: AgendaConfigIntent, in context: Context) async -> AgendaEntry {
+        entry(for: configuration, state: NemoStorage.load() ?? sampleState())
+    }
+
+    func timeline(for configuration: AgendaConfigIntent, in context: Context) async -> Timeline<AgendaEntry> {
+        let state = NemoStorage.load() ?? sampleState()
+        let now = entry(for: configuration, state: state)
+        // Refresh after midnight so the widget moves to the new day; the app reloads it on every change.
+        let midnight = LocalDate.today().adding(days: 1).startOfDay().addingTimeInterval(60)
+        return Timeline(entries: [now], policy: .after(midnight))
+    }
+
+    private func sampleState() -> NemoState {
+        let sample = SampleData.make(today: .today())
+        return NemoState(planner: sample.planner, household: sample.household, members: sample.members,
+                         rooms: sample.rooms, categories: sample.categories, notificationSettings: NotificationSettings())
+    }
+
+    private func entry(for configuration: AgendaConfigIntent, state: NemoState) -> AgendaEntry {
+        let today = LocalDate.today()
+        let order = (UserDefaults(suiteName: NemoStorage.appGroup)?.string(forKey: "todayOrder") ?? "habits,home,personal")
+            .split(separator: ",")
+            .compactMap { name -> AgendaItem.Kind? in
+                switch name {
+                case "habits": return .habit
+                case "home": return .home
+                case "personal": return .personal
+                default: return nil
+                }
+            }
+        let all = Agenda.items(planner: state.planner, day: today, today: today,
+                               member: configuration.person?.id, currentUser: state.currentMember?.id,
+                               kinds: configuration.content.kinds)
+        var open: [AgendaItem.Kind: Int] = [:]
+        for item in all where !item.isDone { open[item.kind, default: 0] += 1 }
+        let shown = configuration.showDone ? all : all.filter { !$0.isDone }
+        let sorted = Agenda.sorted(shown, by: configuration.sort.agendaSort,
+                                   categoryOrder: order.isEmpty ? [.habit, .home, .personal] : order)
+        return AgendaEntry(date: Date(), day: today, items: sorted, open: open,
+                           personName: configuration.person?.name, configuration: configuration)
+    }
+}
+
+struct AgendaWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "NemoAgenda", intent: AgendaConfigIntent.self, provider: AgendaProvider()) { entry in
+            AgendaWidgetView(entry: entry)
+                .containerBackground(.fill.tertiary, for: .widget)
+        }
+        .configurationDisplayName("Dnešní přehled")
+        .description("Návyky, úkoly doma a připomínky na dnešek. Můžeš vybrat obsah, řazení i osobu.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge,
+                            .accessoryRectangular, .accessoryCircular, .accessoryInline])
+    }
+}
+
+@main
+struct NemoWidgetsBundle: WidgetBundle {
+    var body: some Widget {
+        AgendaWidget()
+    }
+}
+
+// MARK: - Views
+
+struct AgendaWidgetView: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: AgendaEntry
+
+    var body: some View {
+        switch family {
+        case .accessoryInline:
+            Text(entry.openTotal == 0 ? "Vše hotovo" : "Zbývá \(entry.openTotal)")
+        case .accessoryCircular:
+            ZStack {
+                AccessoryWidgetBackground()
+                VStack(spacing: 0) {
+                    Text("\(entry.openTotal)").font(.title2.bold())
+                    Text("zbývá").font(.caption2)
+                }
+            }
+        case .accessoryRectangular:
+            VStack(alignment: .leading, spacing: 2) {
+                Text(entry.openTotal == 0 ? "Vše hotovo 🎉" : "Dnes zbývá \(entry.openTotal)")
+                    .font(.headline)
+                ForEach(entry.items.filter { !$0.isDone }.prefix(2)) { item in
+                    Text("• " + item.title).font(.caption).lineLimit(1)
+                }
+            }
+        case .systemSmall:
+            smallView
+        default:
+            listView(limit: family == .systemMedium ? 4 : family == .systemLarge ? 10 : 14)
+        }
+    }
+
+    private var title: String {
+        var text = CzechFormat.weekdayAndDate(entry.day)
+        if let name = entry.personName { text += " · \(name)" }
+        return text
+    }
+
+    private var smallView: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(CzechFormat.shortDate(entry.day)).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            if entry.openTotal == 0 {
+                Spacer()
+                Text("Vše hotovo 🎉").font(.headline)
+                Spacer()
+            } else {
+                Text("Dnes tě čeká").font(.caption).foregroundStyle(.secondary)
+                countLine(.habit, Czech.count(entry.open[.habit] ?? 0, "návyk", "návyky", "návyků"))
+                countLine(.home, Czech.count(entry.open[.home] ?? 0, "úkol doma", "úkoly doma", "úkolů doma"))
+                countLine(.personal, Czech.count(entry.open[.personal] ?? 0, "připomínka", "připomínky", "připomínek"))
+                Spacer(minLength: 0)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private func countLine(_ kind: AgendaItem.Kind, _ text: String) -> some View {
+        if (entry.open[kind] ?? 0) > 0 {
+            HStack(spacing: 5) {
+                Circle().fill(color(kind)).frame(width: 7, height: 7)
+                Text(text).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
+            }
+        }
+    }
+
+    private func listView(limit: Int) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Spacer()
+                Text(entry.openTotal == 0 ? "hotovo" : "zbývá \(entry.openTotal)")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if entry.items.isEmpty {
+                Spacer()
+                Text(entry.openTotal == 0 ? "Vše hotovo 🎉" : "Nic tu není")
+                    .font(.headline).frame(maxWidth: .infinity)
+                Spacer()
+            } else {
+                ForEach(entry.items.prefix(limit)) { item in itemRow(item) }
+                if entry.items.count > limit {
+                    Text("a další \(entry.items.count - limit)…").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    private func itemRow(_ item: AgendaItem) -> some View {
+        HStack(spacing: 8) {
+            Button(intent: ToggleItemIntent(itemID: item.id)) {
+                Image(systemName: item.isDone ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(item.isDone ? Theme.done : color(item.kind))
+            }
+            .buttonStyle(.plain)
+            if let icon = item.icon {
+                if icon.hasPrefix("sf:") {
+                    Image(systemName: String(icon.dropFirst(3))).foregroundStyle(Color(hex: item.colorHex ?? "#8A6BD1"))
+                        .font(.caption)
+                } else {
+                    Text(icon).font(.caption)
+                }
+            }
+            Text(item.title)
+                .font(.subheadline)
+                .strikethrough(item.isDone)
+                .foregroundStyle(item.isDone ? .secondary : item.isOverdue ? Theme.overdue : .primary)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            if let progress = item.progress { Text(progress).font(.caption2).foregroundStyle(.secondary) }
+        }
+    }
+
+    private func color(_ kind: AgendaItem.Kind) -> Color {
+        switch kind {
+        case .habit: return Theme.habit
+        case .home: return Theme.home
+        case .personal: return Theme.personal
+        }
+    }
+}

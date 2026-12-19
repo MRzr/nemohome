@@ -46,7 +46,7 @@ struct TaskDetailView: View {
             }
 
             Section("Plán") {
-                LabeledContent("Opakování", value: task.recurrence?.czechDescription ?? "Jednorázově")
+                LabeledContent("Opakování", value: task.recurrence.map { task.kind == .home ? ChoreInterval(rule: $0).czech : $0.czechDescription } ?? "Jednorázově")
                 if let next {
                     LabeledContent("Další termín") {
                         Text(next.isUndated ? "Bez termínu" : CzechFormat.relative(next.effectiveDate, today: store.today))
@@ -85,7 +85,7 @@ struct TaskDetailView: View {
                 }
             }
 
-            Section("Historie provedení (\(history.count))") {
+            Section("Historie provedení") {
                 if history.isEmpty { Text("Zatím žádná").foregroundStyle(.secondary) }
                 ForEach(history) { occ in
                     HStack(alignment: .firstTextBaseline) {
@@ -162,133 +162,7 @@ struct TaskDetailView: View {
     }
 }
 
-// MARK: - Reminders (smart lists)
 
-struct RemindersView: View {
-    enum SmartList: String, CaseIterable, Identifiable {
-        case today = "Dnes"
-        case tomorrow = "Zítra"
-        case week = "Tento týden"
-        case upcoming = "Nadcházející"
-        case undated = "Bez termínu"
-        case overdue = "Po termínu"
-        case done = "Dokončené"
-        var id: String { rawValue }
-    }
-
-    enum Sort: String, CaseIterable, Identifiable {
-        case date = "Data"
-        case priority = "Priority"
-        case name = "Názvu"
-        var id: String { rawValue }
-    }
-
-    @Environment(AppStore.self) private var store
-    @State private var list: SmartList = .today
-    @State private var sort: Sort = .date
-    @State private var priorityFilter: Priority?
-    @State private var categoryFilter: UUID?
-    @State private var showTrash = false
-
-    var body: some View {
-        let items = filtered()
-        List {
-            Section {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(SmartList.allCases) { l in
-                            let count = occurrences(for: l).count
-                            Button { list = l } label: {
-                                HStack(spacing: 4) {
-                                    Text(l.rawValue)
-                                    if l != .done && count > 0 { Text("\(count)").foregroundStyle(.secondary) }
-                                }
-                                .font(.subheadline)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .background(list == l ? listColor(l).opacity(0.18) : Theme.card, in: Capsule())
-                                .foregroundStyle(list == l ? listColor(l) : .primary)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-            }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
-
-            Section {
-                if items.isEmpty {
-                    EmptyHint(text: list == .overdue ? "Nic po termínu" : "Nic tu není", symbol: "checkmark.circle")
-                }
-                ForEach(items) { TaskRow(occurrence: $0, showDate: list != .today && list != .tomorrow && list != .undated) }
-            }
-        }
-        .contentMargins(.bottom, 90, for: .scrollContent)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Picker("Řadit podle", selection: $sort) {
-                        ForEach(Sort.allCases) { Text("Řadit podle \($0.rawValue.lowercased())").tag($0) }
-                    }
-                    Picker("Priorita", selection: $priorityFilter) {
-                        Text("Všechny priority").tag(Priority?.none)
-                        ForEach(Priority.allCases.reversed(), id: \.self) { Text($0.czech).tag(Priority?.some($0)) }
-                    }
-                    Picker("Kategorie", selection: $categoryFilter) {
-                        Text("Všechny kategorie").tag(UUID?.none)
-                        ForEach(store.categories.filter { $0.scope == .task }) { Text($0.name).tag(UUID?.some($0.id)) }
-                    }
-                    Divider()
-                    Button { showTrash = true } label: { Label("Koš", systemImage: "trash") }
-                } label: {
-                    Image(systemName: "line.3.horizontal.decrease.circle")
-                }
-            }
-        }
-        .sheet(isPresented: $showTrash) { TrashView() }
-    }
-
-    private func listColor(_ l: SmartList) -> Color {
-        switch l {
-        case .overdue: return Theme.overdue
-        case .done: return Theme.done
-        default: return Theme.personal
-        }
-    }
-
-    /// Reminders only (household chores live in rooms).
-    private func occurrences(for list: SmartList) -> [TaskOccurrence] {
-        let today = store.today
-        let all = store.planner.liveOccurrences.filter { store.task(for: $0)?.kind == .reminder }
-        switch list {
-        case .today: return all.filter { $0.isOpen && !$0.isUndated && $0.effectiveDate == today }
-        case .tomorrow: return all.filter { $0.isOpen && !$0.isUndated && $0.effectiveDate == today.adding(days: 1) }
-        case .week: return all.filter { $0.isOpen && !$0.isUndated && $0.effectiveDate >= today && $0.effectiveDate <= today.startOfWeek.adding(days: 6) }
-        case .upcoming: return all.filter { $0.isOpen && !$0.isUndated && $0.effectiveDate > today }
-        case .undated: return all.filter { $0.isOpen && $0.isUndated }
-        case .overdue: return all.filter { $0.isOverdue(today: today) }
-        case .done: return all.filter { !$0.isOpen }
-        }
-    }
-
-    private func filtered() -> [TaskOccurrence] {
-        var items = occurrences(for: list).filter { occ in
-            let task = store.task(for: occ)
-            return (priorityFilter == nil || task?.priority == priorityFilter)
-                && (categoryFilter == nil || task?.categoryID == categoryFilter)
-        }
-        switch sort {
-        case .date:
-            items.sort { list == .done ? ($0.closedAt ?? .distantPast) > ($1.closedAt ?? .distantPast) : store.occurrenceOrder($0, $1) }
-        case .priority:
-            items.sort { (store.task(for: $0)?.priority ?? .none) > (store.task(for: $1)?.priority ?? .none) }
-        case .name:
-            items.sort { store.title(of: $0).localizedCompare(store.title(of: $1)) == .orderedAscending }
-        }
-        return items
-    }
-}
 
 struct TrashView: View {
     @Environment(AppStore.self) private var store

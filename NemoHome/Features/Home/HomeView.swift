@@ -3,14 +3,13 @@ import NemoCore
 
 struct HomeView: View {
     enum Segment: String, CaseIterable, Identifiable {
-        case rooms = "Místnosti"
-        case reminders = "Připomínky"
         case members = "Členové"
+        case rooms = "Místnosti"
         var id: String { rawValue }
     }
 
     @Environment(AppStore.self) private var store
-    @State private var segment: Segment = .rooms
+    @State private var segment: Segment = .members
 
     var body: some View {
         NavigationStack {
@@ -23,9 +22,8 @@ struct HomeView: View {
                 .padding(.bottom, 8)
 
                 switch segment {
-                case .rooms: RoomsGrid()
-                case .reminders: RemindersView()
                 case .members: MembersView()
+                case .rooms: RoomsGrid()
                 }
             }
             .background(Theme.background)
@@ -245,7 +243,7 @@ struct RoomDetailView: View {
                                 TaskRow(occurrence: occ, showDate: true)
                                 HStack(spacing: 6) {
                                     if let rule = task.recurrence {
-                                        Text(rule.czechDescription)
+                                        Text(ChoreInterval(rule: rule).czech)
                                     }
                                     if let last = store.planner.lastCompletion(of: task.id) {
                                         Text("· naposledy \(CzechFormat.ago(LocalDate(date: last.closedAt ?? Date()), today: store.today))")
@@ -303,8 +301,7 @@ struct RoomDetailView: View {
             .sheet(isPresented: $editing) { RoomFormView(existing: room) }
             .sheet(isPresented: $adding) { TaskFormView(mode: .new(.home, roomID: roomID)) }
             .sheet(item: $customizing) { suggestion in
-                TaskFormView(mode: .new(.home, roomID: roomID, title: suggestion.title,
-                                        rule: suggestion.rule(from: store.today)))
+                TaskFormView(mode: .new(.home, roomID: roomID, title: suggestion.title, interval: suggestion.interval))
             }
             .confirmationDialog("Smazat místnost \(room.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Smazat, úkoly přesunout do Koše", role: .destructive) {
@@ -358,9 +355,6 @@ struct MembersView: View {
             }
             ForEach(orderedMembers) { member in
                 let mine = open.filter { store.task(for: $0)?.isAssigned(to: member.id) == true }
-                let doneThisMonth = store.planner.occurrences.filter {
-                    $0.status == .done && $0.closedBy == member.id && $0.effectiveDate >= store.today.startOfMonth
-                }.count
                 Section {
                     if mine.isEmpty { EmptyHint(text: "Tento týden nic přiřazeného") }
                     ForEach(mine) { TaskRow(occurrence: $0, showDate: true) }
@@ -368,8 +362,6 @@ struct MembersView: View {
                     HStack(spacing: 8) {
                         MemberAvatar(member: member, size: 26)
                         Text(member.displayName + (member.isCurrentUser ? " (ty)" : "")).font(.headline)
-                        Spacer()
-                        Text("Tento měsíc splněno \(doneThisMonth)").font(.caption)
                     }
                     .textCase(nil)
                 }

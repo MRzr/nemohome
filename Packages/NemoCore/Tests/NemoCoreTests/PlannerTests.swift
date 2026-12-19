@@ -301,8 +301,9 @@ final class FeedbackRound1Tests: XCTestCase {
             XCTAssertFalse(ChoreSuggestion.forRoom(named: room.name).isEmpty, room.name)
         }
         let floor = ChoreSuggestion("Vytřít podlahu", .timesPerWeek(2)).rule(from: LocalDate(2026, 12, 19))
-        XCTAssertEqual(floor.frequency, .weekly(interval: 1, weekdays: [.tuesday, .friday]))
-        XCTAssertEqual(ChoreSuggestion("Trouba", .months(2)).czechInterval, "1× za 2 měsíce")
+        XCTAssertEqual(floor.frequency, .daily(interval: 3))
+        XCTAssertEqual(floor.anchor, .completion)
+        XCTAssertEqual(ChoreSuggestion("Trouba", .months(2)).czechInterval, "Každé 2 měsíce")
     }
 }
 
@@ -358,5 +359,104 @@ final class UndatedReminderTests: XCTestCase {
         """
         let occ = try JSONDecoder().decode(TaskOccurrence.self, from: Data(json.utf8))
         XCTAssertFalse(occ.isUndated)
+    }
+}
+
+final class ChoreIntervalTests: XCTestCase {
+    let today = LocalDate(2026, 12, 19)
+
+    func testLastDoneMovesNextByInterval() {
+        let rule = ChoreInterval(2, .weeks).rule(from: today)
+        XCTAssertEqual(Planner.nextDate(for: rule, lastDone: LocalDate(2026, 12, 10)), LocalDate(2026, 12, 24))
+        let monthly = ChoreInterval(3, .months).rule(from: today)
+        XCTAssertEqual(Planner.nextDate(for: monthly, lastDone: LocalDate(2026, 10, 31)), LocalDate(2027, 1, 31))
+    }
+
+    func testFirstDateStartsThereAndCompletionCountsFromDoneDay() throws {
+        var planner = Planner()
+        let first = LocalDate(2026, 12, 23)
+        let task = TaskItem(kind: .home, title: "Okna", recurrence: ChoreInterval(10, .days).rule(from: first))
+        let occ = planner.addTask(task, date: first, actor: nil, today: today)!
+        XCTAssertEqual(occ.effectiveDate, first)
+        // Done two days late: the next one is 10 days after the actual day.
+        let next = try planner.complete(occ.id, on: LocalDate(2026, 12, 25), by: nil)
+        XCTAssertEqual(next?.effectiveDate, LocalDate(2027, 1, 4))
+    }
+
+    func testCzechNamesAndMapping() {
+        XCTAssertEqual(ChoreInterval(1, .days).czech, "Každý den")
+        XCTAssertEqual(ChoreInterval(2, .weeks).czech, "Každé 2 týdny")
+        XCTAssertEqual(ChoreInterval(5, .months).czech, "Každých 5 měsíců")
+        XCTAssertEqual(ChoreInterval(1, .years).czech, "Každý rok")
+        XCTAssertEqual(ChoreInterval(rule: .weekly(on: [.monday, .thursday], from: today)), ChoreInterval(3, .days))
+        XCTAssertEqual(ChoreInterval(rule: ChoreInterval(4, .months).rule(from: today)), ChoreInterval(4, .months))
+    }
+
+    func testHabitTimingAndLegacyDecode() throws {
+        var habit = Habit(name: "Krém", emoji: "🧴", colorHex: "#000000", recurrence: .everyDay(from: today))
+        XCTAssertEqual(habit.timing, .morning)
+        habit.timing = .both
+        XCTAssertEqual(habit.timesPerDay, 2)
+        habit.timing = .evening
+        XCTAssertEqual(habit.timesPerDay, 1)
+        let data = try JSONEncoder().encode(habit)
+        var json = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+        json.removeValue(forKey: "partOfDay")
+        let legacy = try JSONDecoder().decode(Habit.self, from: JSONSerialization.data(withJSONObject: json))
+        XCTAssertEqual(legacy.timing, .morning)
+    }
+}
+
+final class AgendaTests: XCTestCase {
+    let today = LocalDate(2026, 12, 19)
+
+    func testItemsFilterAndSort() throws {
+        var planner = Planner()
+        let me = UUID(), partner = UUID()
+        var morning = Habit(name: "Protažení", emoji: "🧘", colorHex: "#000000", recurrence: .everyDay(from: today))
+        morning.timing = .morning
+        var evening = Habit(name: "Čtení", emoji: "📚", colorHex: "#000000", recurrence: .everyDay(from: today))
+        evening.timing = .evening
+        planner.addHabit(morning)
+        planner.addHabit(evening)
+        planner.addTask(TaskItem(kind: .home, title: "Vynést koš", recurrence: ChoreInterval(2, .days).rule(from: today),
+                                 assigneeIDs: [partner], isShared: true), date: today, actor: me, today: today)
+        planner.addTask(TaskItem(kind: .home, title: "Zalít kytky", recurrence: ChoreInterval(1, .weeks).rule(from: today),
+                                 isShared: true), date: today, actor: me, today: today)
+        planner.addTask(TaskItem(kind: .reminder, title: "Koupit žárovky", createdBy: me), date: nil, actor: me, today: today)
+        planner.addTask(TaskItem(kind: .reminder, title: "Zaplatit fakturu", dueTime: TimeOfDay(9, 0), createdBy: me),
+                        date: LocalDate(2026, 12, 17), actor: me, today: today)
+
+        let all = Agenda.items(planner: planner, day: today, today: today)
+        XCTAssertEqual(all.count, 6)
+
+        let together = Agenda.sorted(all, by: .together).map(\.title)
+        XCTAssertEqual(together.first, "Zaplatit fakturu") // overdue first
+        XCTAssertEqual(together[1], "Protažení")           // morning habit
+        XCTAssertEqual(together.last, "Čtení")             // evening habit
+
+        let byCategory = Agenda.sorted(all, by: .category, categoryOrder: [.personal, .home, .habit]).map(\.kind)
+        XCTAssertEqual(byCategory, [.personal, .personal, .home, .home, .habit, .habit])
+
+        let alphabet = Agenda.sorted(all, by: .alphabet).map(\.title)
+        XCTAssertEqual(alphabet, alphabet.sorted { $0.localizedStandardCompare($1) == .orderedAscending })
+
+        // The partner sees their chore and the one for anyone, but not my reminders or my habits.
+        let partnerItems = Agenda.items(planner: planner, day: today, today: today, member: partner, currentUser: me)
+        XCTAssertEqual(Set(partnerItems.map(\.title)), ["Vynést koš", "Zalít kytky"])
+
+        let onlyHome = Agenda.items(planner: planner, day: today, today: today, kinds: [.home])
+        XCTAssertEqual(onlyHome.count, 2)
+    }
+
+    func testStateRoundTrip() throws {
+        let sample = SampleData.make(today: today)
+        let state = NemoState(planner: sample.planner, household: sample.household, members: sample.members,
+                              rooms: sample.rooms, categories: sample.categories, notificationSettings: NotificationSettings())
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("nemo-test-\(UUID()).json")
+        try NemoStorage.save(state, to: url)
+        let loaded = try XCTUnwrap(NemoStorage.load(from: url))
+        XCTAssertEqual(loaded.members, sample.members)
+        XCTAssertEqual(loaded.planner.habits.count, sample.planner.habits.count)
     }
 }

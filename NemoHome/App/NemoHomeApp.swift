@@ -22,7 +22,7 @@ struct NemoHomeApp: App {
 }
 
 enum AppTab: Hashable {
-    case today, habits, home, calendar, statistics
+    case today, habits, home, statistics
 }
 
 struct RootView: View {
@@ -35,7 +35,6 @@ struct RootView: View {
             Tab("Dnes", systemImage: "sun.max", value: AppTab.today) { TodayView() }
             Tab("Návyky", systemImage: "flame", value: AppTab.habits) { HabitsView() }
             Tab("Domov", systemImage: "house", value: AppTab.home) { HomeView() }
-            Tab("Kalendář", systemImage: "calendar", value: AppTab.calendar) { CalendarView() }
             Tab("Statistiky", systemImage: "chart.bar", value: AppTab.statistics) { StatisticsView() }
         }
         .overlay(alignment: .bottomTrailing) {
@@ -69,7 +68,7 @@ struct RootView: View {
         .animation(.spring(duration: 0.3), value: store.toast)
         .sensoryFeedback(.success, trigger: store.successTick)
         .sheet(isPresented: $quickAdd) {
-            QuickAddView(defaultKind: tab == .habits ? .habit : tab == .home ? .home : .reminder)
+            NewItemView(initial: tab == .habits ? .habit : tab == .home ? .home : .reminder)
         }
     }
 }

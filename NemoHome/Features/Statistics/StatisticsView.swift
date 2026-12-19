@@ -165,6 +165,30 @@ struct HabitStatsSection: View {
 
             Card {
                 VStack(alignment: .leading, spacing: 10) {
+                    SectionHeader(title: "Série jednotlivých návyků", symbol: "flame.fill", color: Theme.brand)
+                    if habits.isEmpty { EmptyHint(text: "Zatím žádné návyky") }
+                    ForEach(habits) { habit in
+                        NavigationLink { HabitStatsDetailView(habitID: habit.id) } label: {
+                            let summary = store.habitSummary(habit)
+                            HStack {
+                                HabitIcon(icon: habit.emoji, color: Color(hex: habit.colorHex), font: .body)
+                                Text(habit.name).foregroundStyle(.primary)
+                                Spacer()
+                                Label(HabitStatsSection.streakText(summary.currentStreak, summary.streakUnit),
+                                      systemImage: "flame.fill")
+                                    .font(.subheadline.monospacedDigit())
+                                    .foregroundStyle(summary.currentStreak > 0 ? Theme.brand : .secondary)
+                                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                            }
+                            .font(.subheadline)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+
+            Card {
+                VStack(alignment: .leading, spacing: 10) {
                     SectionHeader(title: "Nejpravidelnější návyky", symbol: "trophy", color: Theme.postponed)
                     ForEach(ranked.prefix(3)) { item in habitLine(item.habit, item.rate) }
                     if ranked.count > 3 {
@@ -218,6 +242,14 @@ struct HabitStatsSection: View {
             cursor = cursor.adding(days: step)
         }
         return points
+    }
+
+    static func streakText(_ n: Int, _ unit: HabitSummary.StreakUnit) -> String {
+        switch unit {
+        case .days: return Czech.count(n, "den", "dny", "dní")
+        case .weeks: return Czech.count(n, "týden", "týdny", "týdnů")
+        case .months: return Czech.count(n, "měsíc", "měsíce", "měsíců")
+        }
     }
 
     static func average(_ values: [Double]) -> Double? {
@@ -431,6 +463,54 @@ struct HomeStatsSection: View {
                     }
                 }
             }
+        }
+    }
+}
+
+/// Streaks, success rates and the last 12 weeks of one habit.
+struct HabitStatsDetailView: View {
+    @Environment(AppStore.self) private var store
+    let habitID: UUID
+
+    var body: some View {
+        if let habit = store.planner.habits.first(where: { $0.id == habitID }) {
+            let summary = store.habitSummary(habit)
+            let gridStart = store.today.startOfWeek.adding(days: -7 * 11)
+            let gridDays = gridStart.through(store.today.startOfWeek.adding(days: 6))
+            ScrollView {
+                VStack(spacing: 16) {
+                    Grid(horizontalSpacing: 12, verticalSpacing: 12) {
+                        GridRow {
+                            StatTile(title: "Aktuální série",
+                                     value: HabitStatsSection.streakText(summary.currentStreak, summary.streakUnit),
+                                     symbol: "flame.fill", color: Theme.brand)
+                            StatTile(title: "Nejdelší série",
+                                     value: HabitStatsSection.streakText(summary.longestStreak, summary.streakUnit),
+                                     symbol: "trophy", color: Theme.postponed)
+                        }
+                        GridRow {
+                            StatTile(title: "Úspěšnost 7 dní", value: CzechFormat.percent(summary.rate7),
+                                     symbol: "percent", color: Theme.habit)
+                            StatTile(title: "Úspěšnost 30 dní", value: CzechFormat.percent(summary.rate30),
+                                     symbol: "percent", color: Theme.habit)
+                        }
+                    }
+                    Card {
+                        VStack(alignment: .leading, spacing: 10) {
+                            SectionHeader(title: "Posledních 12 týdnů")
+                            HabitHeatmap(habit: habit, days: gridDays) { store.habitStatus(habit, on: $0) }
+                            StatusLegend()
+                            Text("Celkem splněno: \(summary.totalDone)×").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .padding()
+            }
+            .background(Theme.background)
+            .navigationTitle(habit.name)
+            .navigationBarTitleDisplayMode(.inline)
+        } else {
+            ContentUnavailableView("Návyk byl smazán", systemImage: "trash")
         }
     }
 }

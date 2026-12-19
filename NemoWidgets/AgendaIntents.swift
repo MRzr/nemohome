@@ -1,0 +1,126 @@
+import AppIntents
+import WidgetKit
+import NemoCore
+
+/// What the widget lists.
+enum WidgetContent: String, AppEnum {
+    case all, habits, home, personal
+
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Obsah"
+    static let caseDisplayRepresentations: [WidgetContent: DisplayRepresentation] = [
+        .all: "Vše",
+        .habits: "Návyky",
+        .home: "Domov",
+        .personal: "Připomínky",
+    ]
+
+    var kinds: Set<AgendaItem.Kind> {
+        switch self {
+        case .all: return Set(AgendaItem.Kind.allCases)
+        case .habits: return [.habit]
+        case .home: return [.home]
+        case .personal: return [.personal]
+        }
+    }
+}
+
+enum WidgetSort: String, AppEnum {
+    case together, alphabet, category
+
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Řazení"
+    static let caseDisplayRepresentations: [WidgetSort: DisplayRepresentation] = [
+        .together: "Vše dohromady",
+        .alphabet: "Abecedně",
+        .category: "Podle kategorií",
+    ]
+
+    var agendaSort: AgendaSort {
+        switch self {
+        case .together: return .together
+        case .alphabet: return .alphabet
+        case .category: return .category
+        }
+    }
+}
+
+/// A household member to filter by.
+struct MemberEntity: AppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Osoba"
+    static let defaultQuery = MemberQuery()
+
+    var id: UUID
+    var name: String
+    var emoji: String
+
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(emoji) \(name)") }
+}
+
+struct MemberQuery: EntityQuery {
+    func entities(for identifiers: [UUID]) async throws -> [MemberEntity] {
+        try await suggestedEntities().filter { identifiers.contains($0.id) }
+    }
+
+    func suggestedEntities() async throws -> [MemberEntity] {
+        (NemoStorage.load()?.members ?? [])
+            .filter { $0.status == .active }
+            .map { MemberEntity(id: $0.id, name: $0.displayName, emoji: $0.avatarEmoji) }
+    }
+}
+
+/// The widget's settings (long press → Upravit widget).
+struct AgendaConfigIntent: WidgetConfigurationIntent {
+    static let title: LocalizedStringResource = "Dnešní přehled"
+    static let description = IntentDescription("Vyber, co se má ve widgetu zobrazovat.")
+
+    @Parameter(title: "Obsah", default: .all)
+    var content: WidgetContent
+
+    @Parameter(title: "Řazení", default: .together)
+    var sort: WidgetSort
+
+    @Parameter(title: "Osoba (prázdné = všichni)")
+    var person: MemberEntity?
+
+    @Parameter(title: "Zobrazit splněné", default: false)
+    var showDone: Bool
+}
+
+/// Ticks an item off right from the widget (or undoes it).
+struct ToggleItemIntent: AppIntent {
+    static let title: LocalizedStringResource = "Odškrtnout"
+    static let isDiscoverable = false
+
+    @Parameter(title: "Položka")
+    var itemID: String
+
+    init() {}
+    init(itemID: String) { self.itemID = itemID }
+
+    func perform() async throws -> some IntentResult {
+        let url = NemoStorage.stateURL()
+        guard var state = NemoStorage.load(from: url) else { return .result() }
+        let today = LocalDate.today()
+        let me = state.currentMember?.id
+        let raw = String(itemID.dropFirst(2))
+        guard let id = UUID(uuidString: raw) else { return .result() }
+
+        if itemID.hasPrefix("h-"), let habit = state.planner.habits.first(where: { $0.id == id }) {
+            let done = Set(state.planner.habitCompletions
+                .filter { $0.habitID == id && $0.date == today && $0.status == .done }.map(\.slot)).count
+            if done >= habit.timesPerDay {
+                for slot in 0..<habit.timesPerDay { state.planner.setHabit(id, on: today, slot: slot, status: nil) }
+            } else {
+                state.planner.setHabit(id, on: today, slot: done, status: .done)
+            }
+        } else if itemID.hasPrefix("t-"), let occ = state.planner.occurrence(id) {
+            if occ.isOpen {
+                _ = try? state.planner.complete(id, on: today, by: me)
+            } else {
+                try? state.planner.reopen(id, by: me)
+            }
+        }
+        try NemoStorage.save(state, to: url)
+        WidgetCenter.shared.reloadAllTimelines()
+        return .result()
+    }
+}
