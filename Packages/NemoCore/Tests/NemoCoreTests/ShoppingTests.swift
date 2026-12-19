@@ -103,4 +103,12 @@ final class GroceryAisleTests: XCTestCase {
         XCTAssertTrue(GroceryCatalog.aisle(.deli, known: [moved]).contains { $0.name == "Tofu" && $0.emoji == "🌱" })
         XCTAssertEqual(GroceryCatalog.aisle(.deli, known: [moved]).filter { $0.name == "Tofu" }.count, 1)
     }
+
+    func testRenamedBuiltInReplacesTheOriginal() {
+        let renamed = ShoppingItem(name: "Rohlíčky", emoji: "🥐", category: .bakery, isOnList: false, catalogName: "Rohlíky")
+        let bakery = GroceryCatalog.aisle(.bakery, known: [renamed])
+        XCTAssertFalse(bakery.contains { $0.name == "Rohlíky" })
+        XCTAssertEqual(bakery.filter { $0.name == "Rohlíčky" }.count, 1)
+        XCTAssertEqual(bakery.first { $0.name == "Rohlíčky" }?.emoji, "🥐")
+    }
 }

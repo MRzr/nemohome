@@ -19,6 +19,9 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.13.4 – úprava položek katalogu
+- Dlouhým podržením jde upravit i kterákoli vestavěná položka katalogu (název, ikonka, kategorie, poznámka). Přejmenovaná položka nahradí původní dlaždici.
+
 ### Verze 0.13.3 – jedna otevřená kategorie
 - V katalogu Nákupu je rozbalená vždy jen jedna kategorie; otevření jiné zavře předchozí.
 
