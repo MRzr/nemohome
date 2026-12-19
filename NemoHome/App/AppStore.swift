@@ -584,6 +584,10 @@ final class AppStore {
 
     func persist(_ share: CKShare) { database?.persist(share) }
 
+    func sharingFailed(_ error: Error) {
+        show("Pozvánku se nepodařilo uložit: \(error.localizedDescription)", undo: false)
+    }
+
     /// Called when someone stops sharing in the iCloud sharing screen.
     func sharingStopped(_ share: CKShare) {
         guard let database else { return }
