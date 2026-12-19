@@ -195,7 +195,7 @@ struct CategoriesView: View {
                     Text(scope == .habit ? "Návyky" : "Osobní úkoly")
                 }
             }
-            Section("Nová kategorie") {
+            Section {
                 TextField("Název", text: $newName)
                 Picker("Pro", selection: $newScope) {
                     Text("Osobní úkoly").tag(NemoCore.Category.Scope.task)
@@ -208,6 +208,8 @@ struct CategoriesView: View {
                     newName = ""
                 }
                 .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
+            } header: {
+                Text("Nová kategorie")
             } footer: {
                 Text("Klepnutím kategorii přejmenuješ nebo změníš barvu. Pořadí změníš přes Upravit, smažeš přejetím doleva – úkoly v ní zůstanou, jen bez kategorie.")
             }
