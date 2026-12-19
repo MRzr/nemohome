@@ -1,4 +1,6 @@
 import SwiftUI
+import AVFoundation
+import UIKit
 
 /// The playful bits: a sea background with rising bubbles, a swimming Nemo, little bursts
 /// when something gets ticked off and cheerful words. Everything calms down with Reduce Motion.
@@ -33,12 +35,6 @@ struct SeaBackground: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
 
-    private static let bubbles: [(x: Double, size: Double, speed: Double, delay: Double)] = (0..<14).map { i in
-        let r = Double((i * 7919) % 100) / 100
-        let s = Double((i * 104_729) % 100) / 100
-        return (x: (Double(i) + r) / 14, size: 6 + 16 * s, speed: 18 + 22 * r, delay: 40 * s)
-    }
-
     var body: some View {
         ZStack {
             Theme.background
@@ -63,21 +59,139 @@ struct SeaBackground: View {
     }
 
     private func bubbleLayer(time: Double) -> some View {
-        Canvas { context, size in
-            for bubble in Self.bubbles {
-                let travel = size.height + 60
-                let progress = ((time + bubble.delay) / bubble.speed).truncatingRemainder(dividingBy: 1)
-                let y = size.height + 30 - progress * travel
-                let wobble = sin((time + bubble.delay) * 1.3) * 8
-                let rect = CGRect(x: bubble.x * size.width + wobble, y: y, width: bubble.size, height: bubble.size)
-                let fade = min(1, progress * 4) * min(1, (1 - progress) * 3)
-                context.opacity = 0.55 * fade
+        let poppedBubbles = BubbleField.shared.popped
+        let now = Date().timeIntervalSinceReferenceDate
+        return Canvas { context, size in
+            for (index, bubble) in BubbleField.bubbles.enumerated() {
+                let state = BubbleField.state(of: bubble, at: time, in: size)
+                if let popped = poppedBubbles[index], popped.cycle == state.cycle {
+                    // Popped: a quick ring and a few droplets, then nothing until it comes round again.
+                    let age = now - popped.time
+                    guard age < 0.4 else { continue }
+                    let t = age / 0.4
+                    let r = popped.rect.width / 2 * (1 + t * 1.6)
+                    let center = CGPoint(x: popped.rect.midX, y: popped.rect.midY)
+                    context.opacity = 0.7 * (1 - t)
+                    context.stroke(Circle().path(in: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)),
+                                   with: .color(Theme.sea), lineWidth: 1.5)
+                    for k in 0..<6 {
+                        let angle = Double(k) / 6 * 2 * .pi
+                        let d = r * 1.25
+                        let dot = CGRect(x: center.x + cos(angle) * d - 1.5, y: center.y + sin(angle) * d - 1.5,
+                                         width: 3, height: 3)
+                        context.fill(Circle().path(in: dot), with: .color(Theme.sea))
+                    }
+                    continue
+                }
+                let rect = state.rect
+                context.opacity = 0.55 * state.fade
                 context.stroke(Circle().path(in: rect), with: .color(Theme.sea.opacity(0.55)), lineWidth: 1.2)
                 let shine = CGRect(x: rect.minX + rect.width * 0.25, y: rect.minY + rect.height * 0.2,
                                    width: rect.width * 0.25, height: rect.height * 0.25)
                 context.fill(Circle().path(in: shine), with: .color(.white.opacity(0.8)))
             }
         }
+    }
+}
+
+/// The background bubbles can be popped: a tap anywhere on the screen near a bubble pops it,
+/// with a little "blup" sound (quiet when the ringer is off) and a light tap of the phone.
+@MainActor
+@Observable
+final class BubbleField {
+    static let shared = BubbleField()
+
+    struct Bubble: Sendable { let x: Double; let size: Double; let speed: Double; let delay: Double }
+    struct Popped: Sendable { let cycle: Int; let time: Double; let rect: CGRect }
+
+    nonisolated static let bubbles: [Bubble] = (0..<14).map { i in
+        let r = Double((i * 7919) % 100) / 100
+        let s = Double((i * 104_729) % 100) / 100
+        return Bubble(x: (Double(i) + r) / 14, size: 6 + 16 * s, speed: 18 + 22 * r, delay: 40 * s)
+    }
+
+    /// Bubble index → the round it was popped in (it comes back on the next round).
+    private(set) var popped: [Int: Popped] = [:]
+    private(set) var pops = 0
+
+    /// Where a bubble is at `time` on a background of `size`, and which round it's on.
+    nonisolated static func state(of bubble: Bubble, at time: Double, in size: CGSize) -> (rect: CGRect, fade: Double, cycle: Int) {
+        let travel = size.height + 60
+        let raw = (time + bubble.delay) / bubble.speed
+        let progress = raw.truncatingRemainder(dividingBy: 1)
+        let y = size.height + 30 - progress * travel
+        let wobble = sin((time + bubble.delay) * 1.3) * 8
+        let rect = CGRect(x: bubble.x * size.width + wobble, y: y, width: bubble.size, height: bubble.size)
+        let fade = min(1, progress * 4) * min(1, (1 - progress) * 3)
+        return (rect, fade, Int(raw.rounded(.down)))
+    }
+
+    /// A tap at `point` (screen coordinates). Pops the nearest visible bubble within reach.
+    func tap(at point: CGPoint, reduceMotion: Bool) {
+        let size = Self.screenSize
+        let now = Date().timeIntervalSinceReferenceDate
+        let time = reduceMotion ? 0 : now
+        var best: (index: Int, distance: Double, rect: CGRect, cycle: Int)?
+        for (index, bubble) in Self.bubbles.enumerated() {
+            let state = Self.state(of: bubble, at: time, in: size)
+            guard state.fade > 0.2, popped[index]?.cycle != state.cycle else { continue }
+            let distance = hypot(point.x - state.rect.midX, point.y - state.rect.midY)
+            // Small bubbles get a generous finger-sized target.
+            guard distance <= max(22, state.rect.width) else { continue }
+            if best == nil || distance < best!.distance { best = (index, distance, state.rect, state.cycle) }
+        }
+        guard let best else { return }
+        popped[best.index] = Popped(cycle: best.cycle, time: now, rect: best.rect)
+        pops += 1
+        PopSound.play()
+        UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.8)
+    }
+
+    private static var screenSize: CGSize {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        return scene?.screen.bounds.size ?? CGSize(width: 390, height: 844)
+    }
+}
+
+/// A short, soft "blup", made in code (no sound file). Ambient: silent with the ringer off.
+@MainActor
+enum PopSound {
+    private static var player: AVAudioPlayer?
+
+    static func play() {
+        if player == nil {
+            try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+            player = try? AVAudioPlayer(data: wav())
+            player?.volume = 0.6
+            player?.prepareToPlay()
+        }
+        player?.currentTime = 0
+        player?.play()
+    }
+
+    /// 90 ms sine sliding 950 → 320 Hz with a quick fade, 16-bit mono WAV.
+    private static func wav() -> Data {
+        let rate = 44_100
+        let count = rate * 90 / 1000
+        var samples = [Int16]()
+        samples.reserveCapacity(count)
+        var phase = 0.0
+        for n in 0..<count {
+            let t = Double(n) / Double(count)
+            let freq = 950 - 630 * t
+            phase += 2 * .pi * freq / Double(rate)
+            let envelope = min(1, t * 25) * pow(1 - t, 2.5)
+            samples.append(Int16(sin(phase) * envelope * 0.8 * Double(Int16.max)))
+        }
+        var data = Data()
+        func put<T: FixedWidthInteger>(_ v: T) { withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) } }
+        let bytes = samples.count * 2
+        data.append(contentsOf: Array("RIFF".utf8)); put(UInt32(36 + bytes))
+        data.append(contentsOf: Array("WAVE".utf8)); data.append(contentsOf: Array("fmt ".utf8))
+        put(UInt32(16)); put(UInt16(1)); put(UInt16(1)); put(UInt32(rate)); put(UInt32(rate * 2)); put(UInt16(2)); put(UInt16(16))
+        data.append(contentsOf: Array("data".utf8)); put(UInt32(bytes))
+        for s in samples { put(s) }
+        return data
     }
 }
 

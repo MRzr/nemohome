@@ -29,6 +29,7 @@ enum AppTab: Hashable {
 
 struct RootView: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var tab: AppTab = .today
     @State private var quickAdd = false
 
@@ -39,6 +40,10 @@ struct RootView: View {
             Tab("Domov", systemImage: "house.fill", value: AppTab.home) { HomeView() }
             Tab("Statistiky", systemImage: "chart.bar.fill", value: AppTab.statistics) { StatisticsView() }
         }
+        // Bubbles in the background pop when tapped (alongside whatever else the tap does).
+        .simultaneousGesture(SpatialTapGesture(coordinateSpace: .global).onEnded { tap in
+            BubbleField.shared.tap(at: tap.location, reduceMotion: reduceMotion)
+        })
         .overlay(alignment: .bottomTrailing) {
             if tab != .statistics {
                 Button { quickAdd = true } label: {

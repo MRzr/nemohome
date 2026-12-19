@@ -19,6 +19,9 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.12.0 – praskající bublinky
+- Bublinky v pozadí jdou prasknout: klepni na bublinku (stačí kousek vedle) a praskne s malým kroužkem a kapičkami, zvukem „blup“ a jemným zavibrováním. Zvuk je potichu, když je telefon ztlumený. Bublinka se vrátí při dalším kole.
+
 ### Verze 0.11.9 – oprava pádu při přijetí pozvánky
 - Po přijetí pozvánky se domácnost stahuje po částech; dokud nedorazili členové, aplikace sáhla do prázdného seznamu členů a spadla. Teď počká (a nic neukládá), dokud nejsou členové stažení, a „já“ má bezpečnou náhradu.
 
