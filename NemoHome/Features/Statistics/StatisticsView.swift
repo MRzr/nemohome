@@ -23,6 +23,7 @@ struct StatisticsView: View {
                     .pickerStyle(.segmented)
 
                     SummaryCard(start: start, today: today, period: period)
+                    ShellsCard()
                     // Landscape: habits and home side by side.
                     let columns = verticalSize == .compact ? 2 : 1
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16, alignment: .top), count: columns),
@@ -104,6 +105,61 @@ private struct SummaryCard: View {
         .padding(.vertical, 10)
         .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous))
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Nemo's shell collection and badges.
+private struct ShellsCard: View {
+    @Environment(AppStore.self) private var store
+    @State private var picked: Badge?
+
+    var body: some View {
+        let badges = store.badges
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("🐚").font(.largeTitle)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(store.shells) \(Czech.plural(store.shells, "mušle", "mušle", "mušlí"))")
+                            .font(.title3.bold().monospacedDigit())
+                        Text("Za každý splněný úkol a návyk jedna. Odznaky: \(badges.filter(\.isEarned).count) z \(badges.count)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 10) {
+                    ForEach(badges) { badge in
+                        Button { picked = badge } label: {
+                            VStack(spacing: 4) {
+                                ZStack {
+                                    Circle()
+                                        .fill(badge.isEarned ? Theme.brand.opacity(0.18) : Theme.subtle)
+                                        .frame(width: 50, height: 50)
+                                    Circle()
+                                        .trim(from: 0, to: badge.progress)
+                                        .stroke(badge.isEarned ? Theme.brand : Theme.sea.opacity(0.6),
+                                                style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                                        .rotationEffect(.degrees(-90))
+                                        .frame(width: 50, height: 50)
+                                    Text(badge.emoji).font(.title2)
+                                        .grayscale(badge.isEarned ? 0 : 1)
+                                        .opacity(badge.isEarned ? 1 : 0.45)
+                                }
+                                Text(badge.title).font(.caption2).lineLimit(2).multilineTextAlignment(.center)
+                                    .foregroundStyle(badge.isEarned ? .primary : .secondary)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(badge.title), \(badge.isEarned ? "získáno" : badge.detail)")
+                    }
+                }
+            }
+        }
+        .alert(item: $picked) { badge in
+            Alert(title: Text("\(badge.emoji) \(badge.title)"),
+                  message: Text(badge.isEarned ? "Získáno! \(badge.detail)."
+                                : "\(badge.detail). Hotovo \(Int(badge.progress * 100)) %."))
+        }
     }
 }
 
