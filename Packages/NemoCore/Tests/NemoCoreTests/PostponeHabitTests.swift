@@ -56,3 +56,26 @@ final class RoomIconTests: XCTestCase {
         }
     }
 }
+
+final class BackupTests: XCTestCase {
+    func testRoundTripAndLegacyFile() throws {
+        let today = LocalDate(2026, 12, 19)
+        let sample = SampleData.make(today: today)
+        let state = NemoState(planner: sample.planner, household: sample.household, members: sample.members,
+                              rooms: sample.rooms, categories: sample.categories, notificationSettings: NotificationSettings())
+        let me = sample.members.first?.id
+        let data = try NemoBackup(state: state, meID: me, appVersion: "0.11.5").encoded()
+        let back = try NemoBackup.decode(data)
+        XCTAssertEqual(back.meID, me)
+        XCTAssertEqual(back.appVersion, "0.11.5")
+        XCTAssertEqual(back.state.planner.habits.map(\.id), state.planner.habits.map(\.id))
+        XCTAssertEqual(back.state.planner.habitCompletions.count, state.planner.habitCompletions.count)
+        XCTAssertEqual(back.state.rooms.map(\.id), state.rooms.map(\.id))
+        // The old nemo-state.json (a bare state) is accepted too.
+        let legacy = try NemoBackup.decode(JSONEncoder().encode(state))
+        XCTAssertNil(legacy.meID)
+        XCTAssertEqual(legacy.state.members.map(\.id), state.members.map(\.id))
+        XCTAssertThrowsError(try NemoBackup.decode(Data("{}".utf8)))
+        XCTAssertEqual(NemoBackup.fileName(on: today), "NEMO-home-zaloha-2026-12-19.json")
+    }
+}
