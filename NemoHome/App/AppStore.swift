@@ -127,6 +127,7 @@ final class AppStore {
 
         // Writes only what differs from the database (everything on the first import).
         let saved = save()
+        if saved { UserDefaults.standard.set(true, forKey: "roomIconsByName0117") }
         if importFromJSON && saved, let jsonURL {
             // Keep the old file as a backup instead of deleting it.
             let backup = jsonURL.deletingLastPathComponent().appendingPathComponent("nemo-state.backup.json")
@@ -168,6 +169,11 @@ final class AppStore {
     private static func withMatchingIcons(_ rooms: [Room]) -> [Room] {
         rooms.map { room in
             var room = room
+            // 0.11.7: once, every room whose name we recognise gets its matching icon, whatever it had.
+            if !UserDefaults.standard.bool(forKey: "roomIconsByName0117"), let suggested = RoomIcons.suggestedSymbol(for: room.name) {
+                room.symbolName = suggested
+                return room
+            }
             guard room.symbolName == "house" || UIImage(systemName: room.symbolName) == nil else { return room }
             room.symbolName = RoomIcons.suggestedSymbol(for: room.name) ?? "house"
             return room

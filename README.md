@@ -19,6 +19,9 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.11.7 – ikonky místností podle názvu u všech
+- Jednorázově dostane každá místnost, jejíž název aplikace pozná (kuchyň, koupelna, ložnice…), odpovídající ikonku, i když už nějakou měla. Pak už se ručně vybraná ikonka nepřepisuje.
+
 ### Verze 0.11.6 – ikonky místností ve stylu Apple
 - Místnosti mají ikonku jako v Nastavení iPhonu: bílý plný symbol na barevném zaobleném čtverečku (`RoomIconBadge`) – na dlaždicích, v pořadí místností, ve statistikách i u domácích úkolů v seznamech.
 
