@@ -625,6 +625,25 @@ final class AppStore {
         toast = Toast(message: "\(new.emoji) Nový odznak: \(new.title)!", canUndo: false)
     }
 
+    // MARK: - Weekly report
+
+    /// The last 7 days (on Monday: the week that ended yesterday).
+    var weeklyReport: WeeklyReport {
+        WeeklyReport.build(planner: planner, members: members, end: WeeklyReport.weekEnd(for: today))
+    }
+
+    private(set) var closedWeeklyReport = UserDefaults.standard.string(forKey: "closedWeeklyReport")
+
+    /// On Sunday and Monday Today shows the report until it's closed.
+    var showsWeeklyReport: Bool {
+        WeeklyReport.isReportDay(today) && closedWeeklyReport != weeklyReport.key
+    }
+
+    func closeWeeklyReport() {
+        closedWeeklyReport = weeklyReport.key
+        UserDefaults.standard.set(closedWeeklyReport, forKey: "closedWeeklyReport")
+    }
+
     // MARK: - Seasonal chores
 
     /// Seasonal chores not added yet.

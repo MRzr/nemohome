@@ -92,6 +92,9 @@ struct TodayView: View {
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
         }
+        if store.showsWeeklyReport {
+            Section { WeeklyReportCard(report: store.weeklyReport) { store.closeWeeklyReport() } }
+        }
         if let tip = store.frequencySuggestions.first {
             Section { FrequencyTipCard(suggestion: tip) }
         }

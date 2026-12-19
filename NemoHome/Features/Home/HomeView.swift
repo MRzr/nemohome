@@ -238,6 +238,7 @@ struct RoomDetailView: View {
                 Section {
                     Button { adding = true } label: { Label("Přidat vlastní úkol", systemImage: "plus") }
                 }
+                RoomPhotoSection(room: room, existing: tasks.map(\.title), customizing: $customizingAI)
                 AIRoomSuggestionsSection(room: room, existing: tasks.map(\.title), customizing: $customizingAI)
                 let existing = Set(tasks.map { $0.title.lowercased() })
                 let suggestions = ChoreSuggestion.forRoom(named: room.name).filter { !existing.contains($0.title.lowercased()) }

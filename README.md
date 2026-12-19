@@ -19,6 +19,15 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.11.0 – týdenní shrnutí a úkoly z fotky
+
+- **Týden s Nemem:** v neděli v 19:00 upozornění a v neděli i v pondělí karta na Dnes: kolik je hotovo,
+  jak šly návyky (i proti minulému týdnu), co nejlépe, co vázne, kdo kolik udělal doma a jeden tip.
+  S Apple Intelligence k tomu Nemo napíše krátký vzkaz. Kdykoli i ze Statistik. (`WeeklyReport`)
+- **Podle fotky:** v detailu místnosti „Vyfotit“ / „Vybrat fotku“. iPhone fotku rozpozná sám (Vision) a podle
+  nalezených věcí (trouba, okno, kytky, postel…) navrhne úkoly; s Apple Intelligence přidá další nápady.
+  Fotka se nikam neposílá ani neukládá. (`PhotoChoreHints`, `PhotoRecognizer`)
+
 ### Verze 0.10.0 – Fáze 5: upozornění, spravedlnost, mušle, sezóna
 
 - **Upozornění:** ranní souhrn (čas v Nastavení › Notifikace), ve 20:00 připomenutí večerních návyků, které

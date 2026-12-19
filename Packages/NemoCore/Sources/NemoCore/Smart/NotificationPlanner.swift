@@ -15,6 +15,7 @@ public struct PlannedNotification: Hashable, Sendable, Identifiable {
 /// habit reminder, inside the quiet hours and the daily limit from Settings.
 public enum NotificationPlanner {
     public static let eveningHabitTime = TimeOfDay(20, 0)
+    public static let weeklyReportTime = TimeOfDay(19, 0)
 
     public static func plan(planner: Planner, settings: NotificationSettings, today: LocalDate, now: TimeOfDay,
                             memberID: UUID?, days: Int = 7) -> [PlannedNotification] {
@@ -44,6 +45,12 @@ public enum NotificationPlanner {
                                                       body: "Ještě tě čeká: \(names).", day: day,
                                                       time: eveningHabitTime, thread: "habits"))
                 }
+            }
+
+            if settings.morningSummaryEnabled && day.weekday == .sunday {
+                forDay.append(PlannedNotification(id: "nemo-plan-weekly-\(day)", title: "Týden s Nemem 🐠",
+                                                  body: "Podívej se, jak se ti tento týden dařilo, a na jeden tip na příští.",
+                                                  day: day, time: weeklyReportTime, thread: "summary"))
             }
 
             forDay = forDay
