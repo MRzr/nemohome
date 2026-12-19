@@ -20,6 +20,9 @@ public struct SeasonalChallenge: Identifiable, Hashable, Sendable {
 
     public let id: String
     public let emoji: String
+    /// SF Symbol and two colours of the challenge's temporary room.
+    public let symbol: String
+    public let colors: [String]
     public let title: String
     public let intro: String
     /// When it is offered, as days before the big day.
@@ -58,10 +61,12 @@ public struct SeasonalChallenge: Identifiable, Hashable, Sendable {
         }
     }
 
-    init(id: String, emoji: String, title: String, intro: String, offerFrom: Int, offerUntil: Int,
-         chores: [Chore], bigDay: @escaping @Sendable (Int) -> LocalDate) {
+    init(id: String, emoji: String, symbol: String, colors: [String], title: String, intro: String,
+         offerFrom: Int, offerUntil: Int, chores: [Chore], bigDay: @escaping @Sendable (Int) -> LocalDate) {
         self.id = id
         self.emoji = emoji
+        self.symbol = symbol
+        self.colors = colors
         self.title = title
         self.intro = intro
         self.offerFrom = offerFrom
@@ -85,7 +90,8 @@ public struct SeasonalChallenge: Identifiable, Hashable, Sendable {
 
     public static let all: [SeasonalChallenge] = [
         SeasonalChallenge(
-            id: "christmas", emoji: "🎄", title: "Vánoce s Nemem",
+            id: "christmas", emoji: "🎄", symbol: "tree.fill", colors: ["#D64545", "#2E8B57"],
+            title: "Vánoce s Nemem",
             intro: "Ať je doma na Štědrý den čisto, voňavo a nic nehoří na poslední chvíli.",
             offerFrom: 30, offerUntil: 5,
             chores: [
@@ -100,7 +106,8 @@ public struct SeasonalChallenge: Identifiable, Hashable, Sendable {
             ],
             bigDay: { LocalDate($0, 12, 24) }),
         SeasonalChallenge(
-            id: "easter", emoji: "🐣", title: "Velikonoční jaro",
+            id: "easter", emoji: "🐣", symbol: "hare.fill", colors: ["#F7C948", "#9AD07F"],
+            title: "Velikonoční jaro",
             intro: "Jarní provětrání a velikonoční výzdoba, než přijdou koledníci.",
             offerFrom: 21, offerUntil: 3,
             chores: [
@@ -113,7 +120,8 @@ public struct SeasonalChallenge: Identifiable, Hashable, Sendable {
             ],
             bigDay: { SeasonalChallenge.easter($0) }),
         SeasonalChallenge(
-            id: "spring", emoji: "🌷", title: "Jarní úklid",
+            id: "spring", emoji: "🌷", symbol: "camera.macro", colors: ["#F48FB1", "#81C784"],
+            title: "Jarní úklid",
             intro: "Svěží start: vyházet, co nepotřebujeme, a pustit dovnitř jaro.",
             offerFrom: 20, offerUntil: 2,
             chores: [
@@ -126,7 +134,8 @@ public struct SeasonalChallenge: Identifiable, Hashable, Sendable {
             ],
             bigDay: { LocalDate($0, 3, 31) }),
         SeasonalChallenge(
-            id: "summer", emoji: "🏖️", title: "Hurá na prázdniny",
+            id: "summer", emoji: "🏖️", symbol: "sun.max.fill", colors: ["#FFB74D", "#4FC3F7"],
+            title: "Hurá na prázdniny",
             intro: "Připravit domov na léto a výlety, ať se po prázdninách vracíme do pohody.",
             offerFrom: 21, offerUntil: 1,
             chores: [
@@ -139,7 +148,8 @@ public struct SeasonalChallenge: Identifiable, Hashable, Sendable {
             ],
             bigDay: { LocalDate($0, 7, 1) }),
         SeasonalChallenge(
-            id: "autumn", emoji: "🍂", title: "Podzimní hnízdění",
+            id: "autumn", emoji: "🍂", symbol: "leaf.fill", colors: ["#E07B39", "#A1662F"],
+            title: "Podzimní hnízdění",
             intro: "Útulno na zimu: teplo, pořádek a deky po ruce.",
             offerFrom: 20, offerUntil: 2,
             chores: [
@@ -154,11 +164,32 @@ public struct SeasonalChallenge: Identifiable, Hashable, Sendable {
 
     /// The challenge to offer today: active, not answered, and not already taken by someone else
     /// in the household (most of its chores exist).
-    public static func offer(on today: LocalDate, answered: Set<String>, existingTitles: Set<String>) -> SeasonalChallenge? {
-        all.first { challenge in
+    public static func offer(on today: LocalDate, answered: Set<String>, existingTitles: Set<String>,
+                             rooms: [Room] = []) -> SeasonalChallenge? {
+        // Only one challenge at a time.
+        if rooms.contains(where: { $0.isActiveChallenge(on: today) }) { return nil }
+        return all.first { challenge in
             guard let key = challenge.key(on: today), !answered.contains(key) else { return false }
             let taken = challenge.chores.filter { existingTitles.contains($0.title.lowercased()) }.count
             return taken * 2 < challenge.chores.count
+        }
+    }
+
+    public static func byID(_ id: String?) -> SeasonalChallenge? { all.first { $0.id == id } }
+
+    /// How a challenge room is doing: chores done of all, and whether it's complete.
+    public static func progress(of room: Room, planner: Planner) -> (done: Int, total: Int, skipped: Int) {
+        let ids = Set(planner.tasks.filter { $0.roomID == room.id && !$0.isDeleted }.map(\.id))
+        let occs = planner.occurrences.filter { ids.contains($0.taskID) }
+        return (occs.filter { $0.status == .done }.count, occs.count, occs.filter { $0.status == .skipped }.count)
+    }
+
+    /// Completed challenges (every chore done before the room closed), for the aquarium bonus.
+    public static func completed(rooms: [Room], planner: Planner) -> [SeasonalChallenge] {
+        rooms.compactMap { room in
+            guard room.isChallenge, let challenge = byID(room.challengeID) else { return nil }
+            let p = progress(of: room, planner: planner)
+            return p.total > 0 && p.done == p.total ? challenge : nil
         }
     }
 }

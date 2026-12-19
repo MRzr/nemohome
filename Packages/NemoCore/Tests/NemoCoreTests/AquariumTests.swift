@@ -67,4 +67,40 @@ final class AquariumTests: XCTestCase {
         let away = Vacation(start: today.adding(days: -5), end: today)
         XCTAssertEqual(Aquarium.build(planner: planner, memberID: me, today: today, vacation: away).daysIdle, 0)
     }
+
+    func testSkippingCostsAQuarterOfNotDoing() throws {
+        func health(skip: Bool) throws -> Double {
+            var planner = Planner()
+            let start = today.adding(days: -10)
+            planner.addHabit(Habit(name: "Voda", emoji: "💧", colorHex: "#000000", recurrence: .everyDay(from: start)))
+            for day in start.through(today) {
+                planner.setHabit(planner.habits[0].id, on: day, status: .done, now: day.at(hour: 9, minute: 0))
+            }
+            for i in 0..<4 {
+                let id = UUID()
+                planner.addTask(TaskItem(id: id, kind: .home, title: "Úkol \(i)"), date: today.adding(days: -3),
+                                actor: me, today: today.adding(days: -3))
+                if skip {
+                    let occ = planner.occurrences.first { $0.taskID == id }!
+                    _ = try planner.skip(occ.id, on: today.adding(days: -3), by: me, now: today.adding(days: -3).at(hour: 10, minute: 0))
+                }
+            }
+            return Aquarium.build(planner: planner, memberID: me, today: today).health
+        }
+        let full = Aquarium.build(planner: { var p = Planner()
+            let start = today.adding(days: -10)
+            p.addHabit(Habit(name: "Voda", emoji: "💧", colorHex: "#000000", recurrence: .everyDay(from: start)))
+            for day in start.through(today) { p.setHabit(p.habits[0].id, on: day, status: .done, now: day.at(hour: 9, minute: 0)) }
+            return p }(), memberID: me, today: today).health
+        let skipped = try health(skip: true), missed = try health(skip: false)
+        XCTAssertEqual(full - missed, 4 * Aquarium.missedChorePenalty, accuracy: 0.001)
+        XCTAssertEqual(full - skipped, 4 * Aquarium.missedChorePenalty * Aquarium.skipShare, accuracy: 0.001)
+    }
+
+    func testCompletedChallengeGivesBonus() {
+        let christmas = SeasonalChallenge.byID("christmas")!
+        let state = Aquarium.build(planner: Planner(), memberID: me, today: today, completedChallenges: [christmas])
+        XCTAssertEqual(state.plants.count, Aquarium.challengeBonus / Aquarium.homePerPlant)
+        XCTAssertTrue(state.treasures.contains("🎄"))
+    }
 }

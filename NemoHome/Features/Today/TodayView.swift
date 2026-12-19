@@ -82,6 +82,8 @@ struct TodayView: View {
     @AppStorage("todayOrder", store: .shared) private var orderString = TodaySection.defaultOrder
     @AppStorage("todaySort") private var sort: TodaySort = .together
     @AppStorage("todayShowDone") private var showDone = true
+    /// Whose household tasks Today shows: "all", "me" (mine + anyone's) or a member's id.
+    @AppStorage("todayPerson") private var person = "all"
     @State private var selected: LocalDate = .today()
     @State private var showSettings = false
     @State private var showSearch = false
@@ -106,14 +108,17 @@ struct TodayView: View {
         if toBuy > 0 {
             Section {
                 Button(action: openShopping) {
-                    Label {
+                    HStack(spacing: 10) {
+                        Image(systemName: "cart.fill").foregroundStyle(Theme.brand)
                         Text("V nákupním seznamu \(Self.itemsPhrase(toBuy))")
                             .font(.subheadline)
                             .foregroundStyle(.primary)
-                    } icon: {
-                        Image(systemName: "cart.fill").foregroundStyle(Theme.brand)
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
                     }
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 .accessibilityHint("Otevře nákupní seznam")
             }
         }
@@ -251,7 +256,7 @@ struct TodayView: View {
                 }
             }
             Spacer(minLength: 0)
-            SwimmingFish()
+            SwimmingFish(size: 112)
                 .padding(.top, 8)
         }
         .padding(18)
@@ -294,16 +299,20 @@ struct TodayView: View {
 
     /// What is still open today (overdue and undated reminders included).
     private var todayCounts: (habits: Int, home: Int, personal: Int) {
-        let open = entries(for: store.today).filter { !isClosed($0, on: store.today) }
+        let open = allEntries(for: store.today).filter { !isClosed($0, on: store.today) && isMine($0) }
         return (open.filter { section(of: $0) == .habits }.count,
                 open.filter { section(of: $0) == .home }.count,
                 open.filter { section(of: $0) == .personal }.count)
     }
 
     private var listHeader: some View {
-        Text(selected == store.today ? "Dnes" : CzechFormat.weekdayAndDate(selected))
-            .font(.subheadline.weight(.semibold))
-            .textCase(nil)
+        HStack {
+            Text(selected == store.today ? "Dnes" : CzechFormat.weekdayAndDate(selected))
+                .font(.subheadline.weight(.semibold))
+            Spacer()
+            if store.members.count > 1 { personMenu }
+        }
+        .textCase(nil)
     }
 
     private func emptyText(_ all: [DayEntry]) -> String {
@@ -338,6 +347,71 @@ struct TodayView: View {
     // MARK: - Data
 
     private func entries(for day: LocalDate) -> [DayEntry] {
+        allEntries(for: day).filter(shownForPerson)
+    }
+
+    /// Household chores are filtered by the chosen person; habits and reminders are always mine.
+    private func shownForPerson(_ entry: DayEntry) -> Bool {
+        guard person != "all" else { return true }
+        let task: TaskItem?
+        switch entry {
+        case .habit: return person == "me"
+        case .task(let occ): task = store.task(for: occ)
+        case .projected(let t, _): task = t
+        }
+        guard let task else { return true }
+        guard task.kind == .home else { return person == "me" }
+        if task.assigneeIDs.isEmpty { return true }
+        if person == "me" { return task.isAssigned(to: store.me.id) }
+        guard let id = UUID(uuidString: person) else { return true }
+        return task.isAssigned(to: id)
+    }
+
+    /// Mine for the counts at the top: household chores of someone else don't count.
+    private func isMine(_ entry: DayEntry) -> Bool {
+        switch entry {
+        case .habit: return true
+        case .task(let occ):
+            guard let task = store.task(for: occ), task.kind == .home, !task.assigneeIDs.isEmpty else { return true }
+            return task.isAssigned(to: store.me.id)
+        case .projected(let task, _):
+            return task.kind != .home || task.assigneeIDs.isEmpty || task.isAssigned(to: store.me.id)
+        }
+    }
+
+    private var personTitle: String {
+        switch person {
+        case "all": return "Všech"
+        case "me": return "Moje"
+        default:
+            return UUID(uuidString: person).flatMap { store.member($0) }?.displayName ?? "Všech"
+        }
+    }
+
+    private var personMenu: some View {
+        Menu {
+            Picker("Čí úkoly", selection: $person) {
+                Label("Všech", systemImage: "person.3").tag("all")
+                Label("Moje (a kohokoli)", systemImage: "person").tag("me")
+                ForEach(store.members.filter { $0.id != store.me.id }) { member in
+                    Text("\(member.avatarEmoji) \(member.displayName)").tag(member.id.uuidString)
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "person.2.fill")
+                Text("Úkoly: \(personTitle)")
+                Image(systemName: "chevron.down").font(.caption2.weight(.bold))
+            }
+            .font(.caption.weight(.semibold))
+            .padding(.horizontal, 10).padding(.vertical, 5)
+            .background(Theme.home.opacity(0.15), in: Capsule())
+            .foregroundStyle(Theme.home)
+        }
+        .accessibilityLabel("Čí úkoly zobrazit")
+    }
+
+    private func allEntries(for day: LocalDate) -> [DayEntry] {
         let today = store.today
         var result: [DayEntry] = []
 

@@ -10,7 +10,8 @@ struct AquariumCard: View {
 
     var body: some View {
         let state = Aquarium.build(planner: store.planner, memberID: store.me.id, today: store.today,
-                                   vacation: store.vacation)
+                                   vacation: store.vacation,
+                                   completedChallenges: SeasonalChallenge.completed(rooms: store.rooms, planner: store.planner))
         Card {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
@@ -43,7 +44,7 @@ struct AquariumCard: View {
                         }
                     }
                 }
-                Text("Úkoly doma sázejí rostlinky, návyky přivádějí kamarády, mušle padají na dno a odznaky přidávají poklady. Když pár dní nic neuděláš, voda se zakalí a rybky se schovají.")
+                Text("Úkoly doma sázejí rostlinky, návyky přivádějí kamarády, mušle padají na dno a odznaky přidávají poklady. Splněná sezónní výzva dá bonus. Když pár dní nic neuděláš, voda se zakalí a rybky se schovají; přeskočený úkol uškodí jen čtvrtinou.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

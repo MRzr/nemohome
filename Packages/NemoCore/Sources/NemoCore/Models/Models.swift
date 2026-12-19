@@ -65,13 +65,28 @@ public struct Room: Identifiable, Codable, Hashable, Sendable {
     public var symbolName: String
     public var colorHex: String
     public var sortIndex: Int
+    /// A seasonal challenge's temporary room ("christmas-2026"); nil for ordinary rooms.
+    public var challengeKey: String?
+    /// The challenge's big day; the room goes away after it.
+    public var endsOn: LocalDate?
 
-    public init(id: UUID = UUID(), name: String, symbolName: String, colorHex: String, sortIndex: Int) {
+    public init(id: UUID = UUID(), name: String, symbolName: String, colorHex: String, sortIndex: Int,
+                challengeKey: String? = nil, endsOn: LocalDate? = nil) {
         self.id = id
         self.name = name
         self.symbolName = symbolName
         self.colorHex = colorHex
         self.sortIndex = sortIndex
+        self.challengeKey = challengeKey
+        self.endsOn = endsOn
+    }
+
+    public var isChallenge: Bool { challengeKey != nil }
+    /// The challenge id without the year ("christmas").
+    public var challengeID: String? { challengeKey.map { String($0.split(separator: "-").first ?? "") } }
+    public func isActiveChallenge(on today: LocalDate) -> Bool {
+        guard isChallenge, let endsOn else { return false }
+        return !(endsOn < today)
     }
 
     /// Rooms offered when a household is created.

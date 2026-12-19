@@ -57,9 +57,14 @@ struct RoomsGrid: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 // Two tiles per row upright, four on its side.
+                // The seasonal challenge room: always first, full width.
+                ForEach(store.sortedRooms.filter(\.isChallenge)) { room in
+                    NavigationLink { RoomDetailView(roomID: room.id) } label: { RoomTile(room: room) }
+                        .buttonStyle(.plain)
+                }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: isWide ? 4 : 2),
                           spacing: 12) {
-                    ForEach(store.sortedRooms) { room in
+                    ForEach(store.sortedRooms.filter { !$0.isChallenge }) { room in
                         NavigationLink { RoomDetailView(roomID: room.id) } label: { RoomTile(room: room) }
                             .buttonStyle(.plain)
                     }
@@ -97,6 +102,14 @@ struct RoomTile: View {
     let room: Room
 
     var body: some View {
+        if room.isChallenge, let challenge = SeasonalChallenge.byID(room.challengeID) {
+            ChallengeRoomTile(room: room, challenge: challenge)
+        } else {
+            ordinary
+        }
+    }
+
+    @ViewBuilder private var ordinary: some View {
         let tasks = store.planner.activeTasks.filter { $0.roomID == room.id }
         let open = tasks.compactMap { store.planner.nextOpenOccurrence(of: $0.id) }
         let dueToday = open.filter { $0.effectiveDate == store.today }.count
@@ -123,6 +136,52 @@ struct RoomTile: View {
     }
 }
 
+/// A seasonal challenge's temporary room: wide, in the season's colours, with its progress.
+struct ChallengeRoomTile: View {
+    @Environment(AppStore.self) private var store
+    let room: Room
+    let challenge: SeasonalChallenge
+
+    var body: some View {
+        let progress = SeasonalChallenge.progress(of: room, planner: store.planner)
+        let daysLeft = room.endsOn.map { store.today.days(until: $0) } ?? 0
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top) {
+                Text(challenge.emoji).font(.system(size: 34))
+                Spacer()
+                Text(daysLeft <= 0 ? "Dnes končí" : "Ještě \(Czech.count(daysLeft, "den", "dny", "dní"))")
+                    .font(.caption.weight(.bold))
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(.white.opacity(0.25), in: Capsule())
+            }
+            Text("Sezónní výzva").font(.caption.weight(.semibold)).opacity(0.85)
+            Text(room.name).font(.headline).lineLimit(1)
+            ProgressView(value: Double(progress.done), total: Double(max(progress.total, 1)))
+                .tint(.white)
+            Text(progress.total > 0 && progress.done == progress.total
+                 ? "Splněno! Bonus do akvárka 🐠" : "\(progress.done) z \(progress.total) hotovo")
+                .font(.caption.weight(.medium))
+        }
+        .foregroundStyle(.white)
+        .padding(14)
+        .frame(maxWidth: .infinity, minHeight: 110, alignment: .topLeading)
+        .background {
+            RoundedRectangle(cornerRadius: Theme.corner, style: .continuous)
+                .fill(LinearGradient(colors: challenge.colors.map { Color(hex: $0) },
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+        }
+        .overlay(alignment: .bottomTrailing) {
+            Image(systemName: challenge.symbol)
+                .font(.system(size: 54))
+                .foregroundStyle(.white.opacity(0.18))
+                .padding(10)
+                .accessibilityHidden(true)
+        }
+        .softShadow()
+        .accessibilityElement(children: .combine)
+    }
+}
+
 struct RoomOrderView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -130,7 +189,7 @@ struct RoomOrderView: View {
     var body: some View {
         NavigationStack {
             List {
-                ForEach(store.sortedRooms) { room in
+                ForEach(store.sortedRooms.filter { !$0.isChallenge }) { room in
                     HStack(spacing: 12) {
                         RoomIconBadge(room: room, size: 30)
                         Text(room.name).foregroundStyle(.primary)
