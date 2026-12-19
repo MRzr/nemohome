@@ -362,6 +362,8 @@ public struct Habit: Identifiable, Codable, Hashable, Sendable {
     public var recurrence: RecurrenceRule
     /// How many check-ins per scheduled day (2 = morning and evening).
     public var timesPerDay: Int
+    /// Morning or evening (nil in data from before 0.4 = morning, or both when `timesPerDay` is 2).
+    public var partOfDay: PartOfDay?
     public var reminderTimes: [TimeOfDay]
     public var goal: String
     public var pausedRanges: [ClosedRange<LocalDate>]
@@ -385,6 +387,27 @@ public struct Habit: Identifiable, Codable, Hashable, Sendable {
         self.pausedRanges = pausedRanges
         self.isArchived = isArchived
         self.sortIndex = sortIndex
+    }
+
+    public enum PartOfDay: String, Codable, CaseIterable, Hashable, Sendable {
+        case morning, evening, both
+
+        public var czech: String {
+            switch self {
+            case .morning: "Ráno"
+            case .evening: "Večer"
+            case .both: "Ráno i večer"
+            }
+        }
+    }
+
+    /// When in the day the habit belongs.
+    public var timing: PartOfDay {
+        get { timesPerDay >= 2 ? .both : (partOfDay == .evening ? .evening : .morning) }
+        set {
+            partOfDay = newValue
+            timesPerDay = newValue == .both ? 2 : 1
+        }
     }
 
     public func isPaused(on day: LocalDate) -> Bool {

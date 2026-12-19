@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import WidgetKit
 import NemoCore
 
 /// Everything the app shows, plus the actions behind every button.
@@ -30,27 +31,22 @@ final class AppStore {
         let canUndo: Bool
     }
 
-    struct SavedState: Codable {
-        var planner: Planner
-        var household: Household
-        var members: [HouseholdMember]
-        var rooms: [Room]
-        var categories: [NemoCore.Category]
-        var notificationSettings: NotificationSettings
-    }
-
     init(inMemory: Bool = false) {
         let today = LocalDate.today()
         self.today = today
         if inMemory {
             fileURL = nil
         } else {
-            let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            fileURL = dir.appendingPathComponent("nemo-state.json")
+            let url = NemoStorage.stateURL()
+            // 0.4: the data moves to the App Group container shared with the widgets.
+            let legacy = NemoStorage.legacyURL()
+            if legacy != url, !FileManager.default.fileExists(atPath: url.path),
+               FileManager.default.fileExists(atPath: legacy.path) {
+                try? FileManager.default.copyItem(at: legacy, to: url)
+            }
+            fileURL = url
         }
-        if let fileURL, let data = try? Data(contentsOf: fileURL),
-           let saved = try? JSONDecoder().decode(SavedState.self, from: data) {
+        if let fileURL, let saved = NemoStorage.load(from: fileURL) {
             planner = saved.planner
             household = saved.household
             members = saved.members
@@ -84,18 +80,28 @@ final class AppStore {
 
     private func save() {
         guard let fileURL else { return }
-        let state = SavedState(planner: planner, household: household, members: members, rooms: rooms,
-                               categories: categories, notificationSettings: notificationSettings)
+        let state = NemoState(planner: planner, household: household, members: members, rooms: rooms,
+                              categories: categories, notificationSettings: notificationSettings)
         do {
-            let data = try JSONEncoder().encode(state)
-            try data.write(to: fileURL, options: .atomic)
+            try NemoStorage.save(state, to: fileURL)
+            WidgetCenter.shared.reloadAllTimelines()
         } catch {
             show("Uložení se nepovedlo: \(error.localizedDescription)", undo: false)
         }
     }
 
+    /// Picks up changes made from a widget (ticking something off on the Home Screen).
+    func reloadFromDisk() {
+        guard let fileURL, let saved = NemoStorage.load(from: fileURL) else { return }
+        planner = saved.planner
+        members = saved.members
+        rooms = saved.rooms
+        categories = saved.categories
+    }
+
     /// Called when the app becomes active, so "today" rolls over at midnight.
     func refreshDay() {
+        reloadFromDisk()
         let now = LocalDate.today()
         if now != today { today = now }
     }

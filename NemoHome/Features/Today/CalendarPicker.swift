@@ -1,78 +1,73 @@
 import SwiftUI
 import NemoCore
 
-struct CalendarView: View {
+/// Week (default) or month calendar shown on the Today tab. Tapping a day selects it;
+/// open tasks can be dragged from the list onto a day to move them.
+struct CalendarPicker: View {
     enum Mode: String, CaseIterable, Identifiable {
-        case month = "Měsíc"
         case week = "Týden"
+        case month = "Měsíc"
         var id: String { rawValue }
     }
 
     @Environment(AppStore.self) private var store
-    @State private var mode: Mode = .month
+    @Binding var selected: LocalDate
+    @AppStorage("calendarMode") private var mode: Mode = .week
     @State private var anchor: LocalDate = .today()
-    @State private var selected: LocalDate = .today()
 
     var body: some View {
         let days = visibleDays
         let info = DayInfo.build(store: store, days: days)
-
-        NavigationStack {
-            List {
-                Section {
-                    VStack(spacing: 12) {
-                        Picker("Zobrazení", selection: $mode) {
-                            ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
-                        }
-                        .pickerStyle(.segmented)
-
-                        HStack {
-                            Button { step(-1) } label: { Image(systemName: "chevron.left") }
-                                .accessibilityLabel("Předchozí")
-                            Spacer()
-                            Text(title).font(.headline)
-                            Spacer()
-                            Button { step(1) } label: { Image(systemName: "chevron.right") }
-                                .accessibilityLabel("Další")
-                        }
-                        .buttonStyle(.borderless)
-
-                        HStack(spacing: 0) {
-                            ForEach(Weekday.allCases, id: \.self) { w in
-                                Text(w.shortCzech).font(.caption2).foregroundStyle(.secondary).frame(maxWidth: .infinity)
-                            }
-                        }
-
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 7), spacing: 6) {
-                            ForEach(days, id: \.self) { day in
-                                DayCell(day: day, info: info[day] ?? DayInfo(),
-                                        inMonth: mode == .week || day.month == anchor.month,
-                                        isToday: day == store.today, isSelected: day == selected)
-                                    .onTapGesture { withAnimation(.snappy) { selected = day } }
-                                    .dropDestination(for: String.self) { items, _ in
-                                        move(items, to: day)
-                                    }
-                            }
-                        }
-
-                        StatusLegend(items: [("Návyky", Theme.habit), ("Osobní", Theme.personal), ("Domácnost", Theme.home),
-                                             ("Odloženo", Theme.postponed), ("Po termínu", Theme.overdue)])
-                    }
-                    .padding(.vertical, 6)
-                }
-
-                DayDetailSection(day: selected)
+        VStack(spacing: 10) {
+            HStack {
+                Button { step(-1) } label: { Image(systemName: "chevron.left") }
+                    .accessibilityLabel("Předchozí")
+                Spacer()
+                Text(title).font(.subheadline.weight(.semibold))
+                Spacer()
+                Button { step(1) } label: { Image(systemName: "chevron.right") }
+                    .accessibilityLabel("Další")
             }
-            .contentMargins(.bottom, 90, for: .scrollContent)
-            .navigationTitle("Kalendář")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+            .buttonStyle(.borderless)
+
+            HStack(spacing: 0) {
+                ForEach(Weekday.allCases, id: \.self) { w in
+                    Text(w.shortCzech).font(.caption2).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                }
+            }
+
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 7), spacing: 4) {
+                ForEach(days, id: \.self) { day in
+                    DayCell(day: day, info: info[day] ?? DayInfo(),
+                            inMonth: mode == .week || day.month == anchor.month,
+                            isToday: day == store.today, isSelected: day == selected)
+                        .onTapGesture { withAnimation(.snappy) { selected = day } }
+                        .dropDestination(for: String.self) { items, _ in move(items, to: day) }
+                }
+            }
+
+            HStack {
+                Picker("Zobrazení", selection: $mode.animation(.snappy)) {
+                    ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .frame(maxWidth: 180)
+                Spacer()
+                if selected != store.today || !visibleDays.contains(store.today) {
                     Button("Dnes") {
-                        anchor = store.today
-                        selected = store.today
+                        withAnimation(.snappy) {
+                            anchor = store.today
+                            selected = store.today
+                        }
                     }
+                    .buttonStyle(.borderless)
+                    .font(.subheadline.weight(.semibold))
                 }
             }
+        }
+        .padding(.vertical, 4)
+        .onChange(of: selected) { _, day in
+            if !visibleDays.contains(day) { anchor = day }
         }
     }
 
@@ -99,7 +94,7 @@ struct CalendarView: View {
     private func step(_ direction: Int) {
         withAnimation(.snappy) {
             anchor = mode == .month ? anchor.adding(months: direction, clampDay: 1) : anchor.adding(days: 7 * direction)
-            if mode == .week { selected = selected.adding(days: 7 * direction) }
+            selected = mode == .week ? selected.adding(days: 7 * direction) : anchor.startOfMonth
         }
     }
 
@@ -215,60 +210,3 @@ struct DayCell: View {
     }
 }
 
-/// Everything on the selected day. Open items can be dragged onto another day in the grid.
-struct DayDetailSection: View {
-    @Environment(AppStore.self) private var store
-    let day: LocalDate
-
-    var body: some View {
-        let open = store.planner.openOccurrences(on: day).sorted(by: store.occurrenceOrder)
-        let closed = store.planner.closedOccurrences(on: day)
-        let movedAway = store.planner.liveOccurrences.filter { $0.wasPostponed && $0.scheduledDate == day && $0.effectiveDate != day }
-        let projected = store.planner.activeTasks.filter { task in
-            task.isRecurring && store.planner.projectedDates(of: task.id, through: day).contains(day)
-        }
-        let habits = day <= store.today
-            ? store.habits(on: day)
-            : store.activeHabits.filter { !$0.isPausedNow && RecurrenceEngine.isScheduled(day, rule: $0.recurrence) }
-
-        Section {
-            let isEmpty = open.isEmpty && closed.isEmpty && movedAway.isEmpty && projected.isEmpty && habits.isEmpty
-            if isEmpty { EmptyHint(text: "Volný den", symbol: "sun.max") }
-
-            ForEach(open) { occ in
-                TaskRow(occurrence: occ).draggable(occ.id.uuidString)
-            }
-            ForEach(projected) { task in
-                HStack {
-                    Image(systemName: "repeat").foregroundStyle(.secondary)
-                    Text(task.title).foregroundStyle(.secondary)
-                    Spacer()
-                    Chip(text: "Plánováno")
-                }
-            }
-            if day <= store.today {
-                ForEach(habits) { HabitRow(habit: $0, day: day) }
-            } else {
-                ForEach(habits) { habit in
-                    HStack {
-                        HabitIcon(icon: habit.emoji, color: Color(hex: habit.colorHex), font: .body)
-                        Text(habit.name).foregroundStyle(.secondary)
-                    }
-                }
-            }
-            ForEach(closed) { TaskRow(occurrence: $0) }
-            ForEach(movedAway) { occ in
-                HStack {
-                    Image(systemName: "arrow.turn.up.right").foregroundStyle(Theme.postponed)
-                    Text(store.title(of: occ)).foregroundStyle(.secondary)
-                    Spacer()
-                    Chip(text: "Odloženo na \(CzechFormat.shortDate(occ.effectiveDate))", color: Theme.postponed)
-                }
-            }
-        } header: {
-            Text(CzechFormat.weekdayAndDate(day))
-        } footer: {
-            if !open.isEmpty { Text("Podrž úkol a přetáhni ho na jiný den v kalendáři.") }
-        }
-    }
-}

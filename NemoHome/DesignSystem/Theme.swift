@@ -109,3 +109,8 @@ enum CzechFormat {
 extension String {
     var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
 }
+
+extension UserDefaults {
+    /// Settings the widgets read too (for example the order of categories on Today).
+    static let shared = UserDefaults(suiteName: NemoStorage.appGroup) ?? .standard
+}

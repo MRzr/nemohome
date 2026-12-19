@@ -18,35 +18,21 @@ public struct ChoreSuggestion: Hashable, Sendable, Identifiable {
         self.every = every
     }
 
-    /// The rule for a chore starting on `start` (weekly chores fall on `start`'s weekday).
-    public func rule(from start: LocalDate) -> RecurrenceRule {
+    /// The chore's interval (2× a week becomes every 3 days, 3× a week every 2 days).
+    public var interval: ChoreInterval {
         switch every {
-        case .days(let n): return .everyDays(n, from: start)
-        case .weeks(let n): return .weekly(on: [start.weekday], every: n, from: start)
-        case .months(let n): return .monthly(every: n, day: .day(start.day), from: start)
-        case .timesPerWeek(let n):
-            // Spread over the week: 2× = Tue+Fri, 3× = Mon+Wed+Fri.
-            let days: Set<Weekday> = switch n {
-            case 2: [.tuesday, .friday]
-            case 3: [.monday, .wednesday, .friday]
-            default: Set(Weekday.allCases.prefix(max(1, min(7, n))))
-            }
-            return .weekly(on: days, from: start)
+        case .days(let n): return ChoreInterval(n, .days)
+        case .weeks(let n): return ChoreInterval(n, .weeks)
+        case .months(12): return ChoreInterval(1, .years)
+        case .months(let n): return ChoreInterval(n, .months)
+        case .timesPerWeek(let n): return ChoreInterval(max(1, 7 / max(1, n)), .days)
         }
     }
 
-    public var czechInterval: String {
-        switch every {
-        case .days(1): return "každý den"
-        case .days(let n): return Czech.plural(n, "každý", "každé", "každých") + " \(n) " + Czech.plural(n, "den", "dny", "dní")
-        case .weeks(1): return "1× týdně"
-        case .weeks(let n): return Czech.plural(n, "každý", "každé", "každých") + " \(n) " + Czech.plural(n, "týden", "týdny", "týdnů")
-        case .months(1): return "1× měsíčně"
-        case .months(12): return "1× ročně"
-        case .months(let n): return "1× za \(n) " + Czech.plural(n, "měsíc", "měsíce", "měsíců")
-        case .timesPerWeek(let n): return "\(n)× týdně"
-        }
-    }
+    /// The rule for a chore whose first date is `start`.
+    public func rule(from start: LocalDate) -> RecurrenceRule { interval.rule(from: start) }
+
+    public var czechInterval: String { interval.czech }
 
     public static func forRoom(named name: String) -> [ChoreSuggestion] {
         switch name {

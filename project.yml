@@ -16,11 +16,17 @@ targets:
       - path: NemoHome
     dependencies:
       - package: NemoCore
+      - target: NemoWidgets
+    entitlements:
+      path: NemoHome/NemoHome.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.cz.nemohome.app
     settings:
       base:
         PRODUCT_NAME: NEMO home
         PRODUCT_BUNDLE_IDENTIFIER: cz.nemohome.app
-        MARKETING_VERSION: "0.3.0"
+        MARKETING_VERSION: "0.4.0"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
@@ -34,6 +40,39 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: ""
+  NemoWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: NemoWidgets
+      - path: NemoHome/DesignSystem/Theme.swift
+    dependencies:
+      - package: NemoCore
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    entitlements:
+      path: NemoWidgets/NemoWidgets.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.cz.nemohome.app
+    info:
+      path: NemoWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: NEMO home
+        CFBundleDevelopmentRegion: cs
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_NAME: NemoWidgets
+        PRODUCT_BUNDLE_IDENTIFIER: cz.nemohome.app.widgets
+        MARKETING_VERSION: "0.4.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ""
+        SKIP_INSTALL: YES
 schemes:
   NemoHome:
     build:

@@ -41,7 +41,7 @@ struct SettingsView: View {
                     NavigationLink { HouseholdSettingsView() } label: {
                         LabeledContent("Domácnost a členové", value: store.household.name)
                     }
-                    NavigationLink { CategoriesView() } label: { Label("Kategorie úkolů a návyků", systemImage: "tag") }
+                    NavigationLink { CategoriesView() } label: { Label("Kategorie připomínek", systemImage: "tag") }
                 }
 
                 Section("Upozornění") {
@@ -81,7 +81,7 @@ struct SettingsView: View {
                         ForEach(Appearance.allCases) { Text($0.rawValue).tag($0) }
                     }
                     NavigationLink { TodayOrderView() } label: {
-                        Label("Pořadí na kartě Dnes", systemImage: "list.number")
+                        Label("Pořadí kategorií na kartě Dnes", systemImage: "list.number")
                     }
                 }
 
@@ -175,7 +175,7 @@ struct CategoriesView: View {
 
     var body: some View {
         List {
-            ForEach([NemoCore.Category.Scope.task, .habit], id: \.self) { scope in
+            ForEach([NemoCore.Category.Scope.task], id: \.self) { scope in
                 Section {
                     let items = store.categories.filter { $0.scope == scope }
                     if items.isEmpty { EmptyHint(text: "Zatím žádné kategorie") }
@@ -192,15 +192,11 @@ struct CategoriesView: View {
                     }
                     .onMove { store.moveCategories(scope: scope, from: $0, to: $1) }
                 } header: {
-                    Text(scope == .habit ? "Návyky" : "Osobní úkoly")
+                    Text("Připomínky (osobní úkoly)")
                 }
             }
             Section {
                 TextField("Název", text: $newName)
-                Picker("Pro", selection: $newScope) {
-                    Text("Osobní úkoly").tag(NemoCore.Category.Scope.task)
-                    Text("Návyky").tag(NemoCore.Category.Scope.habit)
-                }
                 ColorPickerRow(selection: $newColor)
                 Button("Přidat") {
                     store.addCategory(.init(name: newName.trimmingCharacters(in: .whitespaces), colorHex: newColor,
@@ -256,7 +252,7 @@ struct CategoryEditView: View {
 
 /// Lets the user reorder the sections on the Today tab.
 struct TodayOrderView: View {
-    @AppStorage("todayOrder") private var orderString = TodaySection.defaultOrder
+    @AppStorage("todayOrder", store: .shared) private var orderString = TodaySection.defaultOrder
 
     var body: some View {
         let order = TodaySection.order(from: orderString)
@@ -275,7 +271,7 @@ struct TodayOrderView: View {
                     orderString = TodaySection.store(updated)
                 }
             } footer: {
-                Text("Přetáhni sekce do pořadí, ve kterém je chceš vidět na kartě Dnes.")
+                Text("Platí, když máš na kartě Dnes zvolené řazení „Podle kategorií“.")
             }
             Section {
                 Button("Obnovit výchozí pořadí") { orderString = TodaySection.defaultOrder }
@@ -283,7 +279,7 @@ struct TodayOrderView: View {
             }
         }
         .environment(\.editMode, .constant(.active))
-        .navigationTitle("Pořadí na kartě Dnes")
+        .navigationTitle("Pořadí kategorií")
     }
 }
 
