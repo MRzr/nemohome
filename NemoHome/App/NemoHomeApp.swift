@@ -35,7 +35,7 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            Tab("Dnes", systemImage: "sun.max.fill", value: AppTab.today) { TodayView() }
+            Tab("Dnes", systemImage: "sun.max.fill", value: AppTab.today) { TodayView(openShopping: { tab = .shopping }) }
             Tab("Návyky", systemImage: "leaf.fill", value: AppTab.habits) { HabitsView() }
             Tab("Domov", systemImage: "house.fill", value: AppTab.home) { HomeView() }
             Tab("Nákup", systemImage: "cart.fill", value: AppTab.shopping) { ShoppingView() }
