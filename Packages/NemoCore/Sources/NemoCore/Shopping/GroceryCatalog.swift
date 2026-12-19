@@ -142,7 +142,13 @@ public enum GroceryCatalog {
         for entry in entries { builtInAisle[ShoppingItem.key(entry.name)] = entry.category }
         var knownByKey: [String: ShoppingItem] = [:]
         for item in known { knownByKey[item.key] = item }
-        let own = known.filter { $0.category == category && builtInAisle[$0.key] != category }
+        // A renamed built-in is found under its original catalogue name too.
+        for item in known { if let original = item.catalogName { knownByKey[ShoppingItem.key(original)] = item } }
+        let own = known.filter { item in
+            guard item.category == category else { return false }
+            if let original = item.catalogName, builtInAisle[ShoppingItem.key(original)] == category { return false }
+            return builtInAisle[item.key] != category
+        }
             .sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
             .map { Entry(name: $0.name, emoji: $0.emoji, category: category) }
         let builtIn: [Entry] = entries.compactMap { entry in

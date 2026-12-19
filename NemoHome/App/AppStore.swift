@@ -866,6 +866,7 @@ final class AppStore {
             shopping[i].emoji = item.emoji
             shopping[i].category = item.category
             shopping[i].note = item.note
+            if shopping[i].catalogName == nil { shopping[i].catalogName = item.catalogName }
             if item.isOnList, !shopping[i].isOnList {
                 shopping[i].isOnList = true
                 shopping[i].addedAt = item.addedAt
@@ -904,6 +905,13 @@ final class AppStore {
 
     func updateShoppingItem(_ item: ShoppingItem) {
         guard let i = shopping.firstIndex(where: { $0.id == item.id }) else { return }
+        var item = item
+        // Renaming a built-in thing: remember what it replaces so the original tile goes away.
+        let old = shopping[i]
+        if item.catalogName == nil, old.key != item.key,
+           GroceryCatalog.entries.contains(where: { ShoppingItem.key($0.name) == old.key }) {
+            item.catalogName = old.name
+        }
         shopping[i] = item
         save()
     }

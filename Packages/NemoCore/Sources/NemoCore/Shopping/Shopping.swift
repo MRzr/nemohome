@@ -74,10 +74,12 @@ public struct ShoppingItem: Identifiable, Codable, Hashable, Sendable {
     public var timesBought: Int
     /// Optional note like "2 ks" or "bez laktózy".
     public var note: String
+    /// The built-in catalogue name this item replaces, when the household renamed it.
+    public var catalogName: String?
 
     public init(id: UUID = UUID(), name: String, emoji: String, category: GroceryCategory, isOnList: Bool = true,
                 addedAt: Date = Date(), addedBy: UUID? = nil, lastBoughtAt: Date? = nil, timesBought: Int = 0,
-                note: String = "") {
+                note: String = "", catalogName: String? = nil) {
         self.id = id
         self.name = name
         self.emoji = emoji
@@ -88,6 +90,7 @@ public struct ShoppingItem: Identifiable, Codable, Hashable, Sendable {
         self.lastBoughtAt = lastBoughtAt
         self.timesBought = timesBought
         self.note = note
+        self.catalogName = catalogName
     }
 
     public var key: String { Self.key(name) }

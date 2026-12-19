@@ -13,6 +13,7 @@ struct ShoppingView: View {
     @State private var confirmAll = false
     @State private var dictating = false
     @State private var creating: ShoppingItem?
+    @State private var editingCatalog: ShoppingItem?
     @State private var noting: ShoppingItem?
     @State private var noteText = ""
     @State private var isWide = false
@@ -67,6 +68,7 @@ struct ShoppingView: View {
             }
             .sheet(item: $editing) { ShoppingItemEditor(item: $0) }
             .sheet(item: $creating) { ShoppingItemEditor(item: $0, isNew: true) }
+            .sheet(item: $editingCatalog) { ShoppingItemEditor(item: $0, fromCatalog: true) }
             .sheet(isPresented: $dictating) { ShoppingDictationSheet() }
             .alert("Poznámka", isPresented: Binding(get: { noting != nil }, set: { if !$0 { noting = nil } })) {
                 TextField("např. 2 ks, bez laktózy", text: $noteText)
@@ -221,6 +223,12 @@ struct ShoppingView: View {
                                 .contextMenu {
                                     if let item = store.shopping.first(where: { $0.key == ShoppingItem.key(entry.name) }) {
                                         menu(for: item, onList: onList)
+                                    } else {
+                                        Button {
+                                            editingCatalog = ShoppingItem(name: entry.name, emoji: entry.emoji,
+                                                                          category: entry.category, isOnList: false,
+                                                                          catalogName: entry.name)
+                                        } label: { Label("Upravit", systemImage: "pencil") }
                                     }
                                 }
                             }
@@ -312,6 +320,8 @@ struct ShoppingItemEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State var item: ShoppingItem
     var isNew = false
+    /// A built-in catalogue thing the household hasn't used yet: saving makes it theirs.
+    var fromCatalog = false
 
     var body: some View {
         NavigationStack {
@@ -345,7 +355,7 @@ struct ShoppingItemEditor: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Zrušit") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Uložit") {
-                        if isNew { store.addCustomShoppingItem(item) } else { store.updateShoppingItem(item) }
+                        if isNew || fromCatalog { store.addCustomShoppingItem(item) } else { store.updateShoppingItem(item) }
                         dismiss()
                     }
                     .disabled(item.name.trimmingCharacters(in: .whitespaces).isEmpty)
