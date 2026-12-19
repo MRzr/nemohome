@@ -20,7 +20,21 @@ public struct NemoState: Codable, Sendable {
         self.notificationSettings = notificationSettings
     }
 
-    public var currentMember: HouseholdMember? { members.first(where: \.isCurrentUser) ?? members.first }
+    /// The person using this device (chosen per device, see `NemoStorage.deviceMemberID`).
+    public var currentMember: HouseholdMember? { member(forDevice: NemoStorage.deviceMemberID) }
+
+    /// The member this device belongs to: the one chosen on this device, else the pre-0.8
+    /// `isCurrentUser` flag, else the first member.
+    public func member(forDevice id: UUID?) -> HouseholdMember? {
+        if let id, let chosen = members.first(where: { $0.id == id }) { return chosen }
+        return members.first(where: \.isCurrentUser) ?? members.first
+    }
+
+    /// True when this device has a member chosen and it belongs to this household.
+    public func knowsDeviceMember(_ id: UUID?) -> Bool {
+        guard let id else { return false }
+        return members.contains { $0.id == id && $0.status != .removed }
+    }
 }
 
 /// Where the state file lives.
@@ -28,6 +42,14 @@ public enum NemoStorage {
     /// Shared between the app and the widget extension (set in both targets' entitlements).
     public static let appGroup = "group.cz.nemohome.app"
     public static let fileName = "nemo-state.json"
+    static let deviceMemberKey = "currentMemberID"
+
+    /// Who uses this device. Kept per device (not in the shared household data), so Barbora's
+    /// and Matěj's iPhones each know who "já" is. Shared with the widgets via the App Group.
+    public static var deviceMemberID: UUID? {
+        get { (UserDefaults(suiteName: appGroup) ?? .standard).string(forKey: deviceMemberKey).flatMap(UUID.init) }
+        set { (UserDefaults(suiteName: appGroup) ?? .standard).set(newValue?.uuidString, forKey: deviceMemberKey) }
+    }
 
     /// The shared file, or the app's own Application Support when the App Group isn't available
     /// (for example before the capability is enabled in the developer account).

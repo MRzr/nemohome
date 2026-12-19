@@ -57,7 +57,11 @@ public enum RecordCodec {
         try add(state.household, state.household.id, .household, true)
         for m in state.members { try add(m, m.id, .member, true) }
         for r in state.rooms { try add(r, r.id, .room, true) }
-        for c in state.categories { try add(c, c.id, .category, false) }
+        for (index, c) in state.categories.enumerated() {
+            var stamped = c
+            stamped.sortIndex = index
+            try add(stamped, c.id, .category, false)
+        }
         for t in state.planner.tasks { try add(t, t.id, .task, sharedTasks.contains(t.id)) }
         for o in state.planner.occurrences { try add(o, o.id, .occurrence, sharedTasks.contains(o.taskID)) }
         for e in state.planner.events { try add(e, e.id, .event, sharedTasks.contains(e.taskID)) }
@@ -89,9 +93,14 @@ public enum RecordCodec {
                 .sorted { ($0.date, $0.slot, $0.id.uuidString) < ($1.date, $1.slot, $1.id.uuidString) })
         let settings = decode(NotificationSettings.self, .settings).first ?? NotificationSettings()
         let state = NemoState(planner: planner, household: household,
-                              members: decode(HouseholdMember.self, .member),
+                              members: decode(HouseholdMember.self, .member).sorted {
+                                  ($0.role == .owner ? 0 : 1, $0.displayName, $0.id.uuidString)
+                                      < ($1.role == .owner ? 0 : 1, $1.displayName, $1.id.uuidString)
+                              },
                               rooms: decode(Room.self, .room).sorted { $0.sortIndex < $1.sortIndex },
-                              categories: decode(Category.self, .category),
+                              categories: decode(Category.self, .category)
+                                  .sorted { ($0.sortIndex ?? .max, $0.name, $0.id.uuidString) < ($1.sortIndex ?? .max, $1.name, $1.id.uuidString) }
+                                  .map { var c = $0; c.sortIndex = nil; return c },
                               notificationSettings: settings)
         return (state, skipped)
     }

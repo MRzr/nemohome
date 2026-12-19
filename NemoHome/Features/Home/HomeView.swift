@@ -305,7 +305,7 @@ struct MembersView: View {
 
     /// Kdokoli first, then you, then everyone else.
     private var orderedMembers: [HouseholdMember] {
-        store.activeMembers.filter(\.isCurrentUser) + store.activeMembers.filter { !$0.isCurrentUser }
+        store.activeMembers.filter { store.isMe($0) } + store.activeMembers.filter { !store.isMe($0) }
     }
 
     var body: some View {
@@ -329,14 +329,14 @@ struct MembersView: View {
                               today: today) {
                     HStack(spacing: 8) {
                         MemberAvatar(member: member, size: 26)
-                        Text(member.displayName + (member.isCurrentUser ? " (ty)" : "")).font(.headline)
+                        Text(member.displayName + (store.isMe(member) ? " (ty)" : "")).font(.headline)
                     }
                 }
             }
             Section {
-                Label("Pozvání dalších členů přes iCloud přijde ve Fázi 4.", systemImage: "person.badge.plus")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                NavigationLink { HouseholdSettingsView() } label: {
+                    Label("Pozvat do domácnosti", systemImage: "person.badge.plus")
+                }
             }
         }
         .contentMargins(.bottom, 90, for: .scrollContent)

@@ -3,6 +3,7 @@ import NemoCore
 
 @main
 struct NemoHomeApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var store = AppStore()
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("appearance") private var appearance: Appearance = .system
@@ -69,6 +70,9 @@ struct RootView: View {
         }
         .animation(.spring(duration: 0.3), value: store.toast)
         .sensoryFeedback(.success, trigger: store.successTick)
+        .sheet(isPresented: Binding(get: { store.needsIdentity }, set: { _ in })) {
+            WhoAmIView()
+        }
         .confirmationDialog("Kdo to udělal?", isPresented: Binding(
             get: { store.askingWhoDid != nil },
             set: { if !$0 { store.askingWhoDid = nil } }

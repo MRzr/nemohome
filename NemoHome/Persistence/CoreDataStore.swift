@@ -1,45 +1,91 @@
 import CoreData
+import CloudKit
 import NemoCore
 
-/// The app's database: Core Data in the App Group container, shared with the widgets.
+/// The app's database: Core Data in the App Group container, shared with the widgets,
+/// mirrored to iCloud by `NSPersistentCloudKitContainer` (since 0.8).
 ///
-/// Built on `NSPersistentCloudKitContainer` and modelled the way CloudKit needs it
-/// (every attribute optional, no unique constraints, every relationship with an
-/// inverse), so Phase 4 only switches on iCloud sync and sharing.
+/// Two SQLite files:
+/// - `NemoHome.sqlite` – the private iCloud database. Holds your habits, personal reminders and
+///   settings, and the household you own (which you can share with others).
+/// - `NemoHome-shared.sqlite` – the shared iCloud database. Holds a household someone else
+///   shared with you, once you accept their invitation.
 ///
 /// Every domain value is one `NemoRecord` row holding the value's JSON (see `StoredRecord`).
-/// Household records hang off the shared root, private ones (habits, personal reminders,
-/// settings) off the private root: sharing the household later shares exactly those.
+/// Household records hang off a "household" root, private ones off the private root; sharing
+/// the household root (a `CKShare`) shares exactly the household records.
 final class CoreDataStore: @unchecked Sendable {
     static let fileName = "NemoHome.sqlite"
+    static let sharedFileName = "NemoHome-shared.sqlite"
+    static let cloudContainerID = "iCloud.cz.nemohome.app"
 
     let container: NSPersistentCloudKitContainer
+    let privateStore: NSPersistentStore
+    let sharedStore: NSPersistentStore
+    /// True when the stores are mirrored to iCloud (only the app; the widget reads locally).
+    let isCloudEnabled: Bool
 
-    private init(container: NSPersistentCloudKitContainer) {
+    private init(container: NSPersistentCloudKitContainer, privateStore: NSPersistentStore,
+                 sharedStore: NSPersistentStore, isCloudEnabled: Bool) {
         self.container = container
+        self.privateStore = privateStore
+        self.sharedStore = sharedStore
+        self.isCloudEnabled = isCloudEnabled
     }
 
-    /// Opens (or creates) the store. Returns nil if it can't be opened; callers fall back to JSON.
-    static func open(at url: URL = storeURL(), inMemory: Bool = false) -> CoreDataStore? {
+    /// Opens (or creates) the stores. `cloud` switches on iCloud mirroring (the app only).
+    /// Falls back to a local-only database when iCloud can't be set up; returns nil if
+    /// even that fails (callers then use the JSON file).
+    static func open(at url: URL = storeURL(), inMemory: Bool = false, cloud: Bool = false) -> CoreDataStore? {
+        if cloud, let store = load(at: url, inMemory: inMemory, cloud: true) { return store }
+        return load(at: url, inMemory: inMemory, cloud: false)
+    }
+
+    private static func load(at url: URL, inMemory: Bool, cloud: Bool) -> CoreDataStore? {
         let container = NSPersistentCloudKitContainer(name: "NemoHome", managedObjectModel: model)
-        let description = NSPersistentStoreDescription(url: inMemory ? URL(fileURLWithPath: "/dev/null") : url)
-        description.type = NSSQLiteStoreType
-        description.setOption(true as NSNumber, forKey: NSPersistentHistoryTrackingKey)
-        description.setOption(true as NSNumber, forKey: NSPersistentStoreRemoteChangeNotificationPostOptionKey)
-        description.shouldMigrateStoreAutomatically = true
-        description.shouldInferMappingModelAutomatically = true
-        // Phase 4 sets CloudKit options here (iCloud.cz.nemohome.app). Until then the store is local.
-        description.cloudKitContainerOptions = nil
-        container.persistentStoreDescriptions = [description]
+        let sharedURL = url.deletingLastPathComponent()
+            .appendingPathComponent(url.deletingPathExtension().lastPathComponent + "-shared.sqlite")
+
+        func description(_ url: URL, scope: CKDatabase.Scope) -> NSPersistentStoreDescription {
+            let d = NSPersistentStoreDescription(url: inMemory ? URL(fileURLWithPath: "/dev/null") : url)
+            d.type = NSSQLiteStoreType
+            d.setOption(true as NSNumber, forKey: NSPersistentHistoryTrackingKey)
+            d.setOption(true as NSNumber, forKey: NSPersistentStoreRemoteChangeNotificationPostOptionKey)
+            d.shouldMigrateStoreAutomatically = true
+            d.shouldInferMappingModelAutomatically = true
+            if cloud {
+                let options = NSPersistentCloudKitContainerOptions(containerIdentifier: cloudContainerID)
+                options.databaseScope = scope
+                d.cloudKitContainerOptions = options
+            } else {
+                d.cloudKitContainerOptions = nil
+            }
+            return d
+        }
+
+        // In memory both stores would share /dev/null, so tests use a second temporary file.
+        let privateDescription = description(url, scope: .private)
+        let sharedDescription = description(inMemory ? FileManager.default.temporaryDirectory
+            .appendingPathComponent("nemo-shared-\(UUID()).sqlite") : sharedURL, scope: .shared)
+        container.persistentStoreDescriptions = [privateDescription, sharedDescription]
 
         var failed = false
         container.loadPersistentStores { _, error in
             if error != nil { failed = true }
         }
-        guard !failed else { return nil }
+        guard !failed,
+              let privateStore = container.persistentStoreCoordinator.persistentStore(for: privateDescription.url!),
+              let sharedStore = container.persistentStoreCoordinator.persistentStore(for: sharedDescription.url!)
+        else {
+            for store in container.persistentStoreCoordinator.persistentStores {
+                try? container.persistentStoreCoordinator.remove(store)
+            }
+            return nil
+        }
         container.viewContext.automaticallyMergesChangesFromParent = true
         container.viewContext.mergePolicy = NSMergeByPropertyObjectTrumpMergePolicy
-        return CoreDataStore(container: container)
+        return CoreDataStore(container: container, privateStore: privateStore, sharedStore: sharedStore,
+                             isCloudEnabled: cloud)
     }
 
     static func storeURL() -> URL {
@@ -48,17 +94,82 @@ final class CoreDataStore: @unchecked Sendable {
 
     static var storeExists: Bool { FileManager.default.fileExists(atPath: storeURL().path) }
 
+    // MARK: - Roots
+
+    /// The roots whose records make up what the app shows.
+    private struct Roots {
+        /// The household in use: the one shared with you if you joined one, otherwise your own.
+        var household: [NSManagedObject]
+        var privateRoots: [NSManagedObject]
+        var joined: Bool
+
+        var all: [NSManagedObject] { household + privateRoots }
+    }
+
+    private func roots(in context: NSManagedObjectContext, create: Bool) throws -> Roots {
+        func fetch(shared: Bool, store: NSPersistentStore) throws -> [NSManagedObject] {
+            let request = NSFetchRequest<NSManagedObject>(entityName: "NemoRoot")
+            request.predicate = NSPredicate(format: "isShared == %@", NSNumber(value: shared))
+            request.sortDescriptors = [NSSortDescriptor(key: "createdAt", ascending: true)]
+            request.affectedStores = [store]
+            return try context.fetch(request)
+        }
+        func make(shared: Bool) -> NSManagedObject {
+            let root = NSEntityDescription.insertNewObject(forEntityName: "NemoRoot", into: context)
+            root.setValue(UUID(), forKey: "id")
+            root.setValue(shared, forKey: "isShared")
+            root.setValue(Date(), forKey: "createdAt")
+            context.assign(root, to: privateStore)
+            return root
+        }
+
+        let joined = try fetch(shared: true, store: sharedStore)
+        var own = try fetch(shared: true, store: privateStore)
+        var privateRoots = try fetch(shared: false, store: privateStore)
+        if create && joined.isEmpty && own.isEmpty { own = [make(shared: true)] }
+        if create && privateRoots.isEmpty { privateRoots = [make(shared: false)] }
+        // Only the oldest root of each kind counts. A reinstalled app starts with fresh roots and
+        // the real ones arrive from iCloud later; the older (real) ones then take over again.
+        return Roots(household: Array((joined.isEmpty ? own : joined).prefix(1)),
+                     privateRoots: Array(privateRoots.prefix(1)), joined: !joined.isEmpty)
+    }
+
+    /// The root of the household in use, from the main context (for sharing).
+    func householdRoot() -> NSManagedObject? {
+        let context = container.viewContext
+        var result: NSManagedObject?
+        context.performAndWait {
+            if let roots = try? roots(in: context, create: true) {
+                if context.hasChanges { try? context.save() }
+                result = roots.household.first
+            }
+        }
+        return result
+    }
+
+    /// True once you accepted someone else's household.
+    var hasJoinedHousehold: Bool {
+        let context = container.newBackgroundContext()
+        var joined = false
+        context.performAndWait { joined = (try? roots(in: context, create: false).joined) ?? false }
+        return joined
+    }
+
     // MARK: - Reading
 
-    /// Every record, freshly read from disk (picks up writes from the widget or, later, iCloud).
+    /// Every record in use, freshly read from disk (picks up writes from the widget and iCloud).
     func loadRecords() throws -> [StoredRecord] {
         let context = container.newBackgroundContext()
         var result: [StoredRecord] = []
         var thrown: Error?
         context.performAndWait {
             do {
+                let roots = try roots(in: context, create: false)
                 let request = NSFetchRequest<NSManagedObject>(entityName: "NemoRecord")
                 request.returnsObjectsAsFaults = false
+                // Records of the household in use and your private records. A household you
+                // had before joining another one stays in the database, just not shown.
+                request.predicate = NSPredicate(format: "root IN %@", roots.all)
                 let rows = try context.fetch(request)
                 // CloudKit can deliver the same record twice; the newest copy wins.
                 var newest: [String: (Date, StoredRecord)] = [:]
@@ -92,27 +203,41 @@ final class CoreDataStore: @unchecked Sendable {
         var thrown: Error?
         context.performAndWait {
             do {
+                let roots = try roots(in: context, create: true)
+                guard let householdRoot = roots.household.first, let privateRoot = roots.privateRoots.first else { return }
                 let ids = (changes.upserts + changes.deletions).map(\.id)
                 let request = NSFetchRequest<NSManagedObject>(entityName: "NemoRecord")
-                request.predicate = NSPredicate(format: "id IN %@", ids)
+                request.predicate = NSPredicate(format: "id IN %@ AND root IN %@", ids, roots.all)
                 var existing: [String: [NSManagedObject]] = [:]
                 for row in try context.fetch(request) {
                     guard let id = row.value(forKey: "id") as? UUID, let kind = row.value(forKey: "kind") as? String else { continue }
                     existing["\(kind)/\(id.uuidString)", default: []].append(row)
                 }
-                let sharedRoot = try root(shared: true, in: context)
-                let privateRoot = try root(shared: false, in: context)
                 let now = Date()
 
                 for record in changes.upserts {
-                    let rows = existing[record.key] ?? []
-                    let row = rows.first ?? NSEntityDescription.insertNewObject(forEntityName: "NemoRecord", into: context)
+                    let root = record.isShared ? householdRoot : privateRoot
+                    let targetStore = root.objectID.persistentStore ?? privateStore
+                    var rows = existing[record.key] ?? []
+                    // A row can't move between the private and the shared database: a value that
+                    // changed sides (a personal reminder that became shared) is written anew.
+                    let wrongStore = rows.filter { $0.objectID.persistentStore != targetStore }
+                    for row in wrongStore { context.delete(row) }
+                    rows.removeAll { $0.objectID.persistentStore != targetStore }
+
+                    let row: NSManagedObject
+                    if let first = rows.first {
+                        row = first
+                    } else {
+                        row = NSEntityDescription.insertNewObject(forEntityName: "NemoRecord", into: context)
+                        context.assign(row, to: targetStore)
+                    }
                     for duplicate in rows.dropFirst() { context.delete(duplicate) }
                     row.setValue(record.id, forKey: "id")
                     row.setValue(record.kind.rawValue, forKey: "kind")
                     row.setValue(record.payload, forKey: "payload")
                     row.setValue(now, forKey: "updatedAt")
-                    row.setValue(record.isShared ? sharedRoot : privateRoot, forKey: "root")
+                    row.setValue(root, forKey: "root")
                 }
                 for record in changes.deletions {
                     for row in existing[record.key] ?? [] { context.delete(row) }
@@ -131,16 +256,54 @@ final class CoreDataStore: @unchecked Sendable {
         try apply(RecordCodec.changes(from: current, to: records))
     }
 
-    private func root(shared: Bool, in context: NSManagedObjectContext) throws -> NSManagedObject {
-        let request = NSFetchRequest<NSManagedObject>(entityName: "NemoRoot")
-        request.predicate = NSPredicate(format: "isShared == %@", NSNumber(value: shared))
-        request.sortDescriptors = [NSSortDescriptor(key: "createdAt", ascending: true)]
-        if let found = try context.fetch(request).first { return found }
-        let root = NSEntityDescription.insertNewObject(forEntityName: "NemoRoot", into: context)
-        root.setValue(UUID(), forKey: "id")
-        root.setValue(shared, forKey: "isShared")
-        root.setValue(Date(), forKey: "createdAt")
-        return root
+    // MARK: - Sharing the household (iCloud)
+
+    var cloudContainer: CKContainer { CKContainer(identifier: Self.cloudContainerID) }
+
+    /// The invitation of the household in use, if it is shared already.
+    func existingShare() -> CKShare? {
+        guard isCloudEnabled, let root = householdRoot() else { return nil }
+        if let share = try? container.fetchShares(matching: [root.objectID])[root.objectID] { return share }
+        // A household shared with you: the share lives in the shared database.
+        return (try? container.fetchShares(in: sharedStore))?.first
+    }
+
+    /// Creates the invitation for your household (or returns the existing one).
+    func shareHousehold(title: String) async throws -> CKShare {
+        if let share = existingShare() { return share }
+        guard isCloudEnabled, let root = householdRoot() else { throw SharingError.iCloudOff }
+        let (_, share, _) = try await container.share([root], to: nil)
+        share[CKShare.SystemFieldKey.title] = title
+        try await container.persistUpdatedShare(share, in: privateStore)
+        return share
+    }
+
+    /// Accepts an invitation someone sent you (opened from Messages, Mail…).
+    func accept(_ metadata: CKShare.Metadata) async throws {
+        guard isCloudEnabled else { throw SharingError.iCloudOff }
+        _ = try await container.acceptShareInvitations(from: [metadata], into: sharedStore)
+    }
+
+    /// Saves a share changed in the iCloud sharing screen (participants, permissions).
+    func persist(_ share: CKShare) {
+        let store = isOwner(of: share) ? privateStore : sharedStore
+        container.persistUpdatedShare(share, in: store, completion: { _, _ in })
+    }
+
+    func isOwner(of share: CKShare) -> Bool {
+        share.currentUserParticipant?.role == .owner || share.owner.userIdentity.userRecordID?.recordName == CKCurrentUserDefaultName
+    }
+
+    /// You left a household someone shared with you: its copy is removed from this iPhone
+    /// (the owner and the others keep everything). Your own household shows again.
+    func leaveJoinedHousehold(_ share: CKShare) {
+        guard !isOwner(of: share) else { return }
+        container.purgeObjectsAndRecordsInZone(with: share.recordID.zoneID, in: sharedStore, completion: { _, _ in })
+    }
+
+    enum SharingError: LocalizedError {
+        case iCloudOff
+        var errorDescription: String? { "iCloud není v tomto iPhonu zapnutý nebo aplikace nemá iCloud oprávnění." }
     }
 
     private static func record(from row: NSManagedObject) -> StoredRecord? {
