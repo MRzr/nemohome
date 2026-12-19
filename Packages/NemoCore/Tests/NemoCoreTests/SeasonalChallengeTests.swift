@@ -37,4 +37,14 @@ final class SeasonalChallengeTests: XCTestCase {
         XCTAssertEqual(SeasonalChallenge.offer(on: LocalDate(2026, 6, 20), answered: [], existingTitles: [])?.id, "summer")
         XCTAssertEqual(SeasonalChallenge.offer(on: LocalDate(2027, 3, 10), answered: [], existingTitles: [])?.id, "easter")
     }
+
+    func testOnlyOneActiveChallenge() {
+        let today = LocalDate(2026, 12, 1)
+        let room = Room(name: "Jaro", symbolName: "leaf", colorHex: "#000000", sortIndex: -1,
+                        challengeKey: "spring-2026", endsOn: LocalDate(2026, 12, 10))
+        XCTAssertNil(SeasonalChallenge.offer(on: today, answered: [], existingTitles: [], rooms: [room]))
+        let ended = Room(name: "Jaro", symbolName: "leaf", colorHex: "#000000", sortIndex: -1,
+                         challengeKey: "spring-2026", endsOn: LocalDate(2026, 11, 30))
+        XCTAssertEqual(SeasonalChallenge.offer(on: today, answered: [], existingTitles: [], rooms: [ended])?.id, "christmas")
+    }
 }

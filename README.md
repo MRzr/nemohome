@@ -19,6 +19,14 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.16.0 – sezónní místnost, čí úkoly, větší Nemo
+- Přijatá sezónní výzva je dočasná místnost: vždy první, přes celou šířku, v barvách sezóny, s postupem a počtem dní do konce. Aktivní je vždy jen jedna; po velkém dni zmizí a nesplněné úkoly se přeskočí.
+- Splněná výzva = bonus do akvárka (počítá se jako 10 úkolů doma + poklad se znakem výzvy). Nesplněné úkoly a návyky za poslední týden akvárko kalí; přeskočení jen čtvrtinou.
+- Jednorázově: Báře se vánoční výzva nabídne znovu (už přijaté vánoční úkoly se přesunou do nové vánoční místnosti, nic se nemaže).
+- Dnes: volba „Úkoly: Všech / Moje / člen“ u seznamu; cizí úkoly domácnosti se nepočítají do „Dnes tě čeká“.
+- Řádek s nákupem na kartě Dnes je celý klikací (otevře Nákup).
+- Větší a detailnější Nemo (paprsky ploutví, lesk, duhovka, pusinka).
+
 ### Verze 0.15.1 – akvárko potřebuje péči
 - Když pár dní nic nesplníš, voda v akvárku se zakalí, na skle rostou řasy, rostliny povadnou, rybky se schovají a Nemo zpomalí. Stačí zase něco splnit a vyčistí se. Dny dovolené se nepočítají; nově začínající uživatel není trestán.
 

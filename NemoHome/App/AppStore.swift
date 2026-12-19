@@ -268,6 +268,8 @@ final class AppStore {
         reloadFromDisk()
         let now = LocalDate.today()
         if now != today { today = now }
+        migrateChallenges0160()
+        closeEndedChallenges()
     }
 
     // MARK: - Backup file
@@ -355,7 +357,12 @@ final class AppStore {
 
     func isMe(_ member: HouseholdMember) -> Bool { member.id == me.id }
     var activeMembers: [HouseholdMember] { members.filter { $0.status == .active } }
-    var sortedRooms: [Room] { rooms.sorted { $0.sortIndex < $1.sortIndex } }
+    /// Rooms in the user's order; an active seasonal challenge room always comes first and an
+    /// ended one is gone.
+    var sortedRooms: [Room] {
+        let visible = rooms.filter { !$0.isChallenge || $0.isActiveChallenge(on: today) }
+        return visible.filter(\.isChallenge) + visible.filter { !$0.isChallenge }.sorted { $0.sortIndex < $1.sortIndex }
+    }
 
     func task(_ id: UUID) -> TaskItem? { planner.task(id) }
     func task(for occ: TaskOccurrence) -> TaskItem? { planner.task(occ.taskID) }
@@ -606,7 +613,7 @@ final class AppStore {
     }
 
     func moveRooms(from source: IndexSet, to destination: Int) {
-        var ordered = sortedRooms
+        var ordered = sortedRooms.filter { !$0.isChallenge }
         ordered.move(fromOffsets: source, toOffset: destination)
         for (i, room) in ordered.enumerated() {
             if let idx = rooms.firstIndex(where: { $0.id == room.id }) { rooms[idx].sortIndex = i }
@@ -743,7 +750,7 @@ final class AppStore {
     /// The seasonal challenge to offer on Today, if any.
     var seasonalChallenge: SeasonalChallenge? {
         SeasonalChallenge.offer(on: today, answered: answeredChallenges,
-                                existingTitles: Set(planner.activeTasks.map { $0.title.lowercased() }))
+                                existingTitles: Set(planner.activeTasks.map { $0.title.lowercased() }), rooms: rooms)
     }
 
     private func answer(_ challenge: SeasonalChallenge) {
@@ -752,17 +759,16 @@ final class AppStore {
         UserDefaults.standard.set(Array(answeredChallenges), forKey: "answeredChallenges")
     }
 
-    /// Accepting adds the challenge's chores as one-off household tasks before the big day,
-    /// in a matching room when there is one.
+    /// Accepting opens a temporary seasonal room (first in the list, in the season's colours)
+    /// with the challenge's chores planned before the big day. It closes after the big day.
     func acceptChallenge(_ challenge: SeasonalChallenge) {
         let plan = challenge.plan(on: today)
+        guard let key = challenge.key(on: today), let bigDay = challenge.activeDay(on: today) else { return }
         answer(challenge)
+        let room = challengeRoom(challenge, key: key, endsOn: bigDay)
         perform("\(challenge.emoji) Výzva přijata: \(challenge.title)") { planner in
             for item in plan {
-                let room = item.chore.roomHint.flatMap { hint in
-                    rooms.first { ShoppingItem.key($0.name).contains(hint) }
-                }
-                var task = TaskItem(kind: .home, title: item.chore.title, roomID: room?.id, isShared: true)
+                var task = TaskItem(kind: .home, title: item.chore.title, roomID: room.id, isShared: true)
                 task.createdBy = me.id
                 _ = planner.addTask(task, date: item.date, lastDone: nil, actor: me.id, today: today)
             }
@@ -772,6 +778,54 @@ final class AppStore {
 
     func declineChallenge(_ challenge: SeasonalChallenge) {
         answer(challenge)
+    }
+
+    /// The challenge's room, created when missing.
+    private func challengeRoom(_ challenge: SeasonalChallenge, key: String, endsOn: LocalDate) -> Room {
+        if let existing = rooms.first(where: { $0.challengeKey == key }) { return existing }
+        let room = Room(name: challenge.title, symbolName: challenge.symbol, colorHex: challenge.colors[0],
+                        sortIndex: -1, challengeKey: key, endsOn: endsOn)
+        rooms.append(room)
+        return room
+    }
+
+    /// Challenge rooms whose big day has passed: leftover chores are skipped so they don't hang
+    /// around as overdue (the aquarium counts that as a skip).
+    func closeEndedChallenges() {
+        let ended = rooms.filter { $0.isChallenge && !$0.isActiveChallenge(on: today) }.map(\.id)
+        guard !ended.isEmpty else { return }
+        let leftovers = planner.liveOccurrences.filter { occ in
+            occ.isOpen && planner.task(occ.taskID).map { ended.contains($0.roomID ?? UUID()) } == true
+        }
+        guard !leftovers.isEmpty else { return }
+        perform(nil) { p in for occ in leftovers { _ = try p.skip(occ.id, on: today, by: me.id) } }
+    }
+
+    /// 0.16.0: Bára wants to see the new challenge design, so her Christmas challenge starts over
+    /// (once). Christmas chores already accepted move into the new Christmas room; nothing is deleted.
+    func migrateChallenges0160() {
+        let flag = "challengeMigration0160"
+        guard !UserDefaults.standard.bool(forKey: flag), activeMembers.contains(where: { $0.id == me.id }) else { return }
+        UserDefaults.standard.set(true, forKey: flag)
+        let name = ShoppingItem.key(me.displayName)
+        if name.hasPrefix("bar") {
+            answeredChallenges = answeredChallenges.filter { !$0.hasPrefix("christmas-") }
+            UserDefaults.standard.set(Array(answeredChallenges), forKey: "answeredChallenges")
+        }
+        guard let christmas = SeasonalChallenge.byID("christmas"), let key = christmas.key(on: today),
+              let bigDay = christmas.activeDay(on: today) else { return }
+        let titles = Set(christmas.chores.map { $0.title.lowercased() })
+        let accepted = planner.activeTasks.filter { titles.contains($0.title.lowercased()) }
+        guard !accepted.isEmpty else { return }
+        answeredChallenges.insert(key)
+        UserDefaults.standard.set(Array(answeredChallenges), forKey: "answeredChallenges")
+        let room = challengeRoom(christmas, key: key, endsOn: bigDay)
+        perform(nil) { p in
+            for var task in accepted where task.roomID != room.id {
+                task.roomID = room.id
+                try p.updateTask(task, today: today, by: me.id)
+            }
+        }
     }
 
     // MARK: - Smart suggestions

@@ -340,7 +340,15 @@ struct ClownfishShape: View {
                 context.fill(path, with: .color(orange))
                 context.stroke(path, with: .color(ink), style: line)
             }
-            // Tail.
+            func rays(_ from: CGPoint, _ tos: [CGPoint]) {
+                for to in tos {
+                    var ray = Path()
+                    ray.move(to: from)
+                    ray.addLine(to: to)
+                    context.stroke(ray, with: .color(deep.opacity(0.7)), style: StrokeStyle(lineWidth: 1 * k, lineCap: .round))
+                }
+            }
+            // Tail with a white-and-black trim and fin rays.
             var tail = Path()
             tail.move(to: p(74, 35))
             tail.addQuadCurve(to: p(96, 16), control: p(84, 22))
@@ -348,12 +356,19 @@ struct ClownfishShape: View {
             tail.addQuadCurve(to: p(96, 54), control: p(88, 44))
             tail.addQuadCurve(to: p(74, 35), control: p(84, 48))
             fin(tail)
+            rays(p(76, 35), [p(92, 21), p(89, 30), p(89, 40), p(92, 49)])
+            var tailTrim = Path()
+            tailTrim.move(to: p(94.5, 18))
+            tailTrim.addQuadCurve(to: p(89.5, 35), control: p(87, 26))
+            tailTrim.addQuadCurve(to: p(94.5, 52), control: p(87, 44))
+            context.stroke(tailTrim, with: .color(.white), style: StrokeStyle(lineWidth: 2 * k, lineCap: .round))
             // Dorsal fin.
             var dorsal = Path()
             dorsal.move(to: p(30, 16))
             dorsal.addQuadCurve(to: p(52, 6), control: p(38, 4))
             dorsal.addQuadCurve(to: p(66, 18), control: p(64, 8))
             fin(dorsal)
+            rays(p(48, 16), [p(38, 8), p(46, 6.5), p(55, 7.5), p(62, 12)])
             // Belly fin.
             var belly = Path()
             belly.move(to: p(40, 54))
@@ -378,6 +393,9 @@ struct ClownfishShape: View {
                     layer.stroke(band, with: .color(ink), style: StrokeStyle(lineWidth: 1.8 * k))
                 }
             }
+            // Glossy shine on the back.
+            context.fill(Path(ellipseIn: CGRect(origin: p(22, 16), size: CGSize(width: 40 * k, height: 7 * k))),
+                         with: .color(.white.opacity(0.3)))
             context.stroke(body, with: .color(ink), style: line)
 
             // Side fin, cheek, eye and smile.
@@ -388,15 +406,22 @@ struct ClownfishShape: View {
             fin(side)
             context.fill(Path(ellipseIn: CGRect(origin: p(10, 36), size: CGSize(width: 8 * k, height: 5 * k))),
                          with: .color(Color(hex: "#FF9EB5").opacity(0.75)))
-            context.fill(Path(ellipseIn: CGRect(origin: p(10, 20), size: CGSize(width: 13 * k, height: 13 * k))), with: .color(.white))
-            context.stroke(Path(ellipseIn: CGRect(origin: p(10, 20), size: CGSize(width: 13 * k, height: 13 * k))),
-                           with: .color(ink), style: StrokeStyle(lineWidth: 1.6 * k))
-            context.fill(Path(ellipseIn: CGRect(origin: p(12, 22.5), size: CGSize(width: 8 * k, height: 8 * k))), with: .color(ink))
-            context.fill(Path(ellipseIn: CGRect(origin: p(13.5, 23.5), size: CGSize(width: 3 * k, height: 3 * k))), with: .color(.white))
+            // Big friendly eye: white, orange-brown iris, pupil and two sparkles.
+            let eye = Path(ellipseIn: CGRect(origin: p(9.5, 19.5), size: CGSize(width: 14 * k, height: 14 * k)))
+            context.fill(eye, with: .color(.white))
+            context.stroke(eye, with: .color(ink), style: StrokeStyle(lineWidth: 1.6 * k))
+            context.fill(Path(ellipseIn: CGRect(origin: p(11.5, 22), size: CGSize(width: 9.5 * k, height: 9.5 * k))),
+                         with: .color(Color(hex: "#8A4B14")))
+            context.fill(Path(ellipseIn: CGRect(origin: p(13, 23.5), size: CGSize(width: 6.5 * k, height: 6.5 * k))), with: .color(ink))
+            context.fill(Path(ellipseIn: CGRect(origin: p(13.6, 23.8), size: CGSize(width: 3 * k, height: 3 * k))), with: .color(.white))
+            context.fill(Path(ellipseIn: CGRect(origin: p(17.4, 27.6), size: CGSize(width: 1.4 * k, height: 1.4 * k))), with: .color(.white))
+            // Smile with a little open mouth.
             var smile = Path()
-            smile.move(to: p(8, 40))
-            smile.addQuadCurve(to: p(15, 43), control: p(10, 44))
+            smile.move(to: p(7.5, 39.5))
+            smile.addQuadCurve(to: p(15.5, 42.5), control: p(10, 44.5))
             context.stroke(smile, with: .color(ink), style: StrokeStyle(lineWidth: 1.8 * k, lineCap: .round))
+            context.fill(Path(ellipseIn: CGRect(origin: p(9.3, 40.6), size: CGSize(width: 3.6 * k, height: 2.4 * k))),
+                         with: .color(Color(hex: "#E85D75")))
         }
         .frame(width: size * 1.15, height: size * 0.8)
         .accessibilityHidden(true)
