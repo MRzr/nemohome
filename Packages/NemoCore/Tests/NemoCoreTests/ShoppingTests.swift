@@ -28,6 +28,7 @@ final class ShoppingTests: XCTestCase {
 
         ShoppingList.markBought(milk, in: &items, now: t0.addingTimeInterval(100))
         XCTAssertEqual(ShoppingList.aisles(items).map(\.category), [.produce, .bakery])
+        ShoppingList.clearCart(&items)
         XCTAssertEqual(ShoppingList.recent(items, now: t0.addingTimeInterval(200)).map(\.name), ["Mléko"])
         XCTAssertEqual(items.first { $0.id == milk }?.timesBought, 1)
 

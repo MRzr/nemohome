@@ -382,6 +382,7 @@ struct NotificationSettingsView: View {
                 Toggle("Návyky", isOn: $settings.habitReminders)
                 Toggle("Přiřazení úkolu", isOn: $settings.assignments)
                 Toggle("Když někdo splní úkol domácnosti", isOn: $settings.sharedChanges)
+                Toggle("Když někdo přidá něco do nákupu", isOn: $settings.shoppingAdds)
             }
             Section {
                 DatePicker("Tichý režim od", selection: $quietStart, displayedComponents: .hourAndMinute)

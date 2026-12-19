@@ -30,7 +30,7 @@ struct ShoppingView: View {
                 if isWide {
                     // Landscape: the list on the left, recent and the catalogue on the right.
                     HStack(alignment: .top, spacing: 24) {
-                        ScrollView { VStack(spacing: 18) { addField; listSection(aisles) }.padding().padding(.bottom, 80) }
+                        ScrollView { VStack(spacing: 18) { addField; listSection(aisles); cartSection }.padding().padding(.bottom, 80) }
                         ScrollView { VStack(spacing: 18) { recentSection(recent); catalogueSection }.padding().padding(.bottom, 80) }
                     }
                 } else {
@@ -38,6 +38,7 @@ struct ShoppingView: View {
                         VStack(spacing: 18) {
                             addField
                             listSection(aisles)
+                            cartSection
                             recentSection(recent)
                             catalogueSection
                         }
@@ -109,6 +110,9 @@ struct ShoppingView: View {
             }
             .padding(12)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+            // A tap anywhere on the field (not only on the text) opens the keyboard.
+            .onTapGesture { typing = true }
             .softShadow()
 
             let suggestions = GroceryCatalog.suggestions(for: text, known: store.shopping)
@@ -142,7 +146,13 @@ struct ShoppingView: View {
     // MARK: List
 
     @ViewBuilder private func listSection(_ aisles: [(category: GroceryCategory, items: [ShoppingItem])]) -> some View {
-        if aisles.isEmpty {
+        if aisles.isEmpty && !ShoppingList.cart(store.shopping).isEmpty {
+            Label("Všechno nakoupeno 🎉", systemImage: "checkmark.circle.fill")
+                .font(.headline)
+                .foregroundStyle(Theme.brand)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+        } else if aisles.isEmpty {
             VStack(spacing: 6) {
                 Text("🛒").font(.system(size: 44))
                 Text("Seznam je prázdný").font(.headline)
@@ -170,6 +180,39 @@ struct ShoppingView: View {
                     }
                 }
             }
+        }
+    }
+
+    // MARK: Cart
+
+    /// Bought on this trip: greyed at the bottom; tap = back on the list, "Vyčistit koupené" clears.
+    @ViewBuilder private var cartSection: some View {
+        let cart = ShoppingList.cart(store.shopping)
+        if !cart.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    SectionHeader(title: "Koupeno", symbol: "checkmark.circle", color: .secondary)
+                    Spacer()
+                    Button {
+                        withAnimation(.snappy) { store.clearCart() }
+                    } label: {
+                        Label("Vyčistit koupené", systemImage: "trash")
+                            .font(.footnote.weight(.semibold))
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .tint(Theme.brand)
+                }
+                LazyVGrid(columns: columns, spacing: 10) {
+                    ForEach(cart) { item in
+                        ShoppingTile(emoji: item.emoji, name: item.name, note: item.note,
+                                     color: Color(hex: item.category.colorHex), isOnList: false, isBought: true) {
+                            withAnimation(.spring(duration: 0.35)) { store.unmarkBought(item) }
+                        }
+                    }
+                }
+            }
+            .transition(.opacity)
         }
     }
 
@@ -301,6 +344,7 @@ struct ShoppingTile: View {
     let note: String
     let color: Color
     let isOnList: Bool
+    var isBought = false
     let action: () -> Void
 
     var body: some View {
@@ -308,6 +352,7 @@ struct ShoppingTile: View {
             VStack(spacing: 6) {
                 Text(emoji).font(.system(size: 34))
                 Text(name)
+                    .strikethrough(isBought)
                     .font(.footnote.weight(.semibold))
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
@@ -328,9 +373,11 @@ struct ShoppingTile: View {
                     .strokeBorder(color.opacity(isOnList ? 0 : 0.35), lineWidth: 1.5)
             }
             .softShadow()
+            .opacity(isBought ? 0.55 : 1)
+            .saturation(isBought ? 0.2 : 1)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isOnList ? "\(name), na seznamu. Klepnutím označíš jako koupené." : "\(name). Klepnutím přidáš na seznam.")
+        .accessibilityLabel(isBought ? "\(name), koupeno. Klepnutím vrátíš na seznam." : isOnList ? "\(name), na seznamu. Klepnutím označíš jako koupené." : "\(name). Klepnutím přidáš na seznam.")
     }
 }
 
@@ -343,6 +390,12 @@ struct ShoppingItemEditor: View {
     /// A built-in catalogue thing the household hasn't used yet: saving makes it theirs.
     var fromCatalog = false
 
+    private var quantityText: String {
+        let parsed = ShoppingQuantity.parse(item.note)
+        guard let amount = parsed.amount else { return "–" }
+        return ShoppingQuantity.format(amount: amount, unit: parsed.unit, rest: "")
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -352,8 +405,33 @@ struct ShoppingItemEditor: View {
                 Section("Ikonka") {
                     EmojiField(emoji: $item.emoji, color: Color(hex: item.category.colorHex))
                 }
-                Section("Poznámka") {
-                    TextField("např. 2 ks, bez laktózy", text: $item.note)
+                Section("Množství a poznámka") {
+                    HStack(spacing: 12) {
+                        Button { item.note = ShoppingQuantity.step(item.note, by: -1) } label: {
+                            Image(systemName: "minus.circle.fill").font(.title2)
+                        }
+                        .accessibilityLabel("Méně")
+                        Text(quantityText).font(.headline.monospacedDigit()).frame(minWidth: 70)
+                        Button { item.note = ShoppingQuantity.step(item.note, by: 1) } label: {
+                            Image(systemName: "plus.circle.fill").font(.title2)
+                        }
+                        .accessibilityLabel("Více")
+                    }
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(Theme.brand)
+                    .frame(maxWidth: .infinity)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(ShoppingQuantity.presets, id: \.self) { preset in
+                                Button(preset) { item.note = ShoppingQuantity.apply(preset: preset, to: item.note) }
+                                    .font(.subheadline)
+                                    .padding(.horizontal, 12).padding(.vertical, 6)
+                                    .background(Theme.brand.opacity(0.14), in: Capsule())
+                                    .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                    TextField("např. 2×, bez laktózy", text: $item.note)
                 }
                 if isNew {
                     Section {

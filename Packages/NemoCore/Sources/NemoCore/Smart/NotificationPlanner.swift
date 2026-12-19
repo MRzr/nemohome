@@ -78,6 +78,8 @@ public enum HouseholdNews {
     public struct Item: Hashable, Sendable {
         public var title: String
         public var body: String
+        /// Shown without a sound (e.g. someone added something to the shopping list).
+        public var quiet: Bool = false
     }
 
     public static func items(old: NemoState, new: NemoState, me: UUID?, settings: NotificationSettings) -> [Item] {
@@ -101,6 +103,21 @@ public enum HouseholdNews {
                 let name = names[nudge.from] ?? "Někdo z domácnosti"
                 items.append(Item(title: "🐠 \(nudge.mood.czechName) \(nudge.mood.emoji)",
                                   body: "\(name) ti posílá \(nudge.mood.czechAccusative)."))
+            }
+        }
+
+        // Someone else added things to the shared shopping list: one quiet note per person.
+        if settings.shoppingAdds, let me {
+            let before = Dictionary(old.shopping.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            var added: [UUID: [String]] = [:]
+            for item in new.shopping where item.isOnList {
+                guard let who = item.addedBy, who != me, Date().timeIntervalSince(item.addedAt) < 6 * 3600 else { continue }
+                if let was = before[item.id], was.isOnList { continue }
+                added[who, default: []].append(item.name)
+            }
+            for (who, things) in added.sorted(by: { $0.key.uuidString < $1.key.uuidString }) {
+                let name = names[who] ?? "Někdo z domácnosti"
+                items.append(Item(title: "🛒 Nákupní seznam", body: "\(name) přidává: " + Czech.list(things) + ".", quiet: true))
             }
         }
 

@@ -19,6 +19,13 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.13.7 – košík, množství, zprávy o nákupu, zvuk rybičky
+- Koupené věci sjedou dolů do „Koupeno“ (přeškrtnuté, klepnutím zpět na seznam) a tlačítko „Vyčistit koupené“ je odklidí do „Naposledy nakupované“.
+- Detail potraviny: množství s předvolbami (1×, 2×, 500 g, 1 kg, 1 l…) a tlačítky −/+ (u gramů po 100).
+- Když někdo jiný přidá něco do nákupu, přijde nenápadné upozornění bez zvuku (vypnutelné v Notifikacích).
+- Klepnutí kamkoli do pole „Potřebuji…“ otevře klávesnici.
+- Nemo při dotyku udělá „blub-blip“.
+
 ### Verze 0.13.6 – co v ranním souhrnu
 - Nastavení › Notifikace › „Co v ranním souhrnu“: návyky, domácnost, připomínky, nákupní seznam; „Jen počet“ nebo „Výpis“ (jména věcí). Pod volbami ukázka na dnešek.
 

@@ -39,7 +39,8 @@ enum NotificationScheduler {
                 let content = UNMutableNotificationContent()
                 content.title = item.title
                 content.body = item.body
-                content.sound = .default
+                content.sound = item.quiet ? nil : .default
+            if item.quiet { content.interruptionLevel = .passive }
                 content.threadIdentifier = item.thread
                 var when = DateComponents()
                 when.year = item.day.year
