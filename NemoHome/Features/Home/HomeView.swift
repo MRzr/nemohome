@@ -195,6 +195,7 @@ struct RoomDetailView: View {
     @State private var adding = false
     @State private var confirmDelete = false
     @State private var customizing: ChoreSuggestion?
+    @State private var customizingAI: AIChoreIdea?
 
     var body: some View {
         if let room = store.room(roomID) {
@@ -233,6 +234,7 @@ struct RoomDetailView: View {
                 Section {
                     Button { adding = true } label: { Label("Přidat vlastní úkol", systemImage: "plus") }
                 }
+                AIRoomSuggestionsSection(room: room, existing: tasks.map(\.title), customizing: $customizingAI)
                 let existing = Set(tasks.map { $0.title.lowercased() })
                 let suggestions = ChoreSuggestion.forRoom(named: room.name).filter { !existing.contains($0.title.lowercased()) }
                 if !suggestions.isEmpty {
@@ -275,6 +277,9 @@ struct RoomDetailView: View {
             .sheet(isPresented: $adding) { TaskFormView(mode: .new(.home, roomID: roomID)) }
             .sheet(item: $customizing) { suggestion in
                 TaskFormView(mode: .new(.home, roomID: roomID, title: suggestion.title, interval: suggestion.interval))
+            }
+            .sheet(item: $customizingAI) { idea in
+                TaskFormView(mode: .new(.home, roomID: roomID, title: idea.title, interval: idea.interval))
             }
             .confirmationDialog("Smazat místnost \(room.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Smazat, úkoly přesunout do Koše", role: .destructive) {

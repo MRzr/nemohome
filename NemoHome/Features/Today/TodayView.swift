@@ -95,6 +95,9 @@ struct TodayView: View {
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
                 }
+                if let tip = store.frequencySuggestions.first {
+                    Section { FrequencyTipCard(suggestion: tip) }
+                }
                 Section { CalendarPicker(selected: $selected) }
 
                 switch sort {

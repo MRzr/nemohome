@@ -586,3 +586,55 @@ final class Phase4Tests: XCTestCase {
         XCTAssertFalse(state.knowsDeviceMember(nil))
     }
 }
+
+final class FrequencyAdvisorTests: XCTestCase {
+    let today = LocalDate(2026, 12, 19)
+
+    private func planner(every interval: ChoreInterval, history: [(scheduledDaysAgo: Int, status: OccurrenceStatus,
+                                                                    doneDaysAgo: Int?, postponed: Int)]) -> (Planner, UUID) {
+        let task = TaskItem(kind: .home, title: "Vytřít podlahu", recurrence: interval.rule(from: today.adding(days: -80)),
+                            isShared: true)
+        let occs = history.map { h in
+            TaskOccurrence(id: UUID(), taskID: task.id, scheduledDate: today.adding(days: -h.scheduledDaysAgo),
+                           status: h.status,
+                           closedAt: h.doneDaysAgo.map { today.adding(days: -$0).startOfDay().addingTimeInterval(3600 * 12) },
+                           postponeCount: h.postponed, titleSnapshot: task.title)
+        }
+        return (Planner(tasks: [task], occurrences: occs, events: [], habits: [], habitCompletions: []), task.id)
+    }
+
+    func testOftenPostponedWeeklyChoreGetsLongerInterval() throws {
+        // Weekly, but really done about every two weeks.
+        let (p, id) = planner(every: ChoreInterval(1, .weeks), history: [
+            (70, .done, 63, 2), (56, .done, 49, 1), (42, .skipped, nil, 0), (28, .done, 21, 3), (14, .done, 7, 1),
+        ])
+        let suggestion = try XCTUnwrap(FrequencyAdvisor.suggestions(planner: p, today: today).first)
+        XCTAssertEqual(suggestion.taskID, id)
+        XCTAssertEqual(suggestion.current, ChoreInterval(1, .weeks))
+        XCTAssertEqual(suggestion.suggested, ChoreInterval(2, .weeks))
+        XCTAssertEqual(suggestion.delayedCount, 5)
+        // Dismissed stays dismissed for the same interval.
+        XCTAssertTrue(FrequencyAdvisor.suggestions(planner: p, today: today, dismissed: [suggestion.key]).isEmpty)
+    }
+
+    func testOnTimeChoreGetsNoSuggestion() {
+        let (p, _) = planner(every: ChoreInterval(1, .weeks), history: [
+            (35, .done, 35, 0), (28, .done, 27, 0), (21, .done, 21, 0), (14, .done, 14, 0), (7, .done, 6, 0),
+        ])
+        XCTAssertTrue(FrequencyAdvisor.suggestions(planner: p, today: today).isEmpty)
+    }
+
+    func testOneBadWeekIsNotAPattern() {
+        let (p, _) = planner(every: ChoreInterval(1, .weeks), history: [
+            (35, .done, 35, 0), (28, .skipped, nil, 0), (21, .done, 14, 2), (14, .done, 14, 0), (7, .done, 7, 0),
+        ])
+        XCTAssertTrue(FrequencyAdvisor.suggestions(planner: p, today: today).isEmpty)
+    }
+
+    func testFriendlyIntervals() {
+        XCTAssertEqual(FrequencyAdvisor.interval(forDays: 3), ChoreInterval(3, .days))
+        XCTAssertEqual(FrequencyAdvisor.interval(forDays: 15), ChoreInterval(2, .weeks))
+        XCTAssertEqual(FrequencyAdvisor.interval(forDays: 65), ChoreInterval(2, .months))
+        XCTAssertEqual(FrequencyAdvisor.interval(forDays: 400), ChoreInterval(1, .years))
+    }
+}
