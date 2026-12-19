@@ -3,12 +3,14 @@ import NemoCore
 
 /// Nemo's aquarium: it fills up as you do things. Household chores plant seaweed and coral,
 /// habit check-ins bring fish friends, shells pile up on the sand and badges add treasures.
-/// This week's activity sets how many bubbles rise. Tap Nemo or a friend to hear them.
+/// This week's activity sets how many bubbles rise. Neglect clouds the water, grows algae,
+/// droops the plants and sends the fish into hiding. Tap Nemo or a friend to hear them.
 struct AquariumCard: View {
     @Environment(AppStore.self) private var store
 
     var body: some View {
-        let state = Aquarium.build(planner: store.planner, memberID: store.me.id, today: store.today)
+        let state = Aquarium.build(planner: store.planner, memberID: store.me.id, today: store.today,
+                                   vacation: store.vacation)
         Card {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
@@ -19,6 +21,9 @@ struct AquariumCard: View {
                         .padding(.horizontal, 10).padding(.vertical, 4)
                         .background(Theme.sea.opacity(0.18), in: Capsule())
                 }
+                Label(moodText(state), systemImage: state.health >= 0.45 ? "sparkles" : "drop.degreesign")
+                    .font(.subheadline)
+                    .foregroundStyle(state.health >= 0.45 ? Theme.sea : Color(hex: "#7A8B3C"))
                 AquariumTank(state: state)
                     .frame(height: 230)
                     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -38,11 +43,20 @@ struct AquariumCard: View {
                         }
                     }
                 }
-                Text("Úkoly doma sázejí rostlinky, návyky přivádějí kamarády, mušle padají na dno a odznaky přidávají poklady.")
+                Text("Úkoly doma sázejí rostlinky, návyky přivádějí kamarády, mušle padají na dno a odznaky přidávají poklady. Když pár dní nic neuděláš, voda se zakalí a rybky se schovají.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
         }
+    }
+}
+
+private func moodText(_ state: AquariumState) -> String {
+    switch state.mood {
+    case .sparkling: return "Voda jiskří a Nemo je nadšený"
+    case .fine: return "Nemo je spokojený"
+    case .cloudy: return "Voda se kalí, Nemo by uvítal trochu péče"
+    case .murky: return "Akvárko zarůstá řasami… Splň něco a vyčistí se"
     }
 }
 
@@ -61,6 +75,9 @@ private struct AquariumTank: View {
                     LinearGradient(colors: [Color(hex: "#8FDCF8"), Color(hex: "#3A9BDC"), Color(hex: "#2273B5")],
                                    startPoint: .top, endPoint: .bottom)
                     LightRays(t: t).blendMode(.softLight)
+                        .opacity(state.health)
+                    // Neglect: the water turns green-brown.
+                    Color(hex: "#6E7F35").opacity((1 - state.health) * 0.6)
 
                     // Plants behind, then sand, shells and treasures.
                     Canvas { gc, canvas in drawPlants(gc, canvas, t: t) }
@@ -82,7 +99,7 @@ private struct AquariumTank: View {
                     }
 
                     // Friends and Nemo.
-                    ForEach(Array(state.friends.enumerated()), id: \.offset) { i, friend in
+                    ForEach(Array(state.visibleFriends.enumerated()), id: \.offset) { i, friend in
                         let swim = path(i + 1, t: t, size: size)
                         Text(friend.emoji)
                             .font(.system(size: 26))
@@ -91,7 +108,7 @@ private struct AquariumTank: View {
                             .onTapGesture { FishSound.play() }
                             .accessibilityLabel(friend.name)
                     }
-                    let nemo = path(0, t: t, size: size)
+                    let nemo = path(0, t: t * (0.5 + 0.5 * state.health), size: size)
                     ClownfishShape(size: 46)
                         .scaleEffect(x: nemo.goingRight ? -1 : 1, y: 1)
                         .position(nemo.point)
@@ -100,7 +117,7 @@ private struct AquariumTank: View {
 
                     // Bubbles: more when the week was busy.
                     Canvas { gc, canvas in
-                        let count = 3 + Int(state.liveliness * 12)
+                        let count = 2 + Int(state.liveliness * state.health * 12)
                         for i in 0..<count {
                             let speed = 0.12 + 0.05 * frac(i, 0.29)
                             let p = (t * speed + frac(i, 0.71)).truncatingRemainder(dividingBy: 1)
@@ -113,6 +130,21 @@ private struct AquariumTank: View {
                         }
                     }
                     .allowsHitTesting(false)
+
+                    if state.health < 0.45 {
+                        Canvas { gc, canvas in
+                            let amount = Int((0.45 - state.health) / 0.45 * 40) + 6
+                            for i in 0..<amount {
+                                let onLeft = i % 2 == 0
+                                let x = onLeft ? canvas.width * 0.08 * frac(i, 0.3) : canvas.width * (1 - 0.08 * frac(i, 0.3))
+                                let y = canvas.height * frac(i, 0.77)
+                                let r = 4 + 9 * frac(i, 0.55)
+                                gc.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 1.6)),
+                                        with: .color(Color(hex: i % 3 == 0 ? "#5B7F2A" : "#7C9A3A").opacity(0.55)))
+                            }
+                        }
+                        .allowsHitTesting(false)
+                    }
 
                     if state.level == 1 {
                         Text("Splň první úkol doma nebo návyk a akvárko začne ožívat 🌱")
@@ -157,19 +189,21 @@ private struct AquariumTank: View {
         for (i, plant) in state.plants.enumerated() {
             let baseX = canvas.width * (0.05 + 0.9 * frac(i, 0.47))
             let baseY = canvas.height * 0.86
-            let height = canvas.height * (0.28 + 0.22 * frac(i, 0.13))
+            let height = canvas.height * (0.28 + 0.22 * frac(i, 0.13)) * (0.55 + 0.45 * state.health)
+            let droop = (1 - state.health) * 26
             let palette = colors[plant] ?? [.green, .green]
             let blades = plant == .grass ? 5 : (plant == .coral || plant == .fan ? 4 : 3)
             for b in 0..<blades {
                 var blade = Path()
                 let spread = (Double(b) - Double(blades - 1) / 2) * 7
-                let sway = sin(t * 1.3 + Double(i) + Double(b) * 0.7) * 8
+                let sway = sin(t * 1.3 + Double(i) + Double(b) * 0.7) * 8 * state.health + droop
                 let h = height * (0.75 + 0.25 * frac(i * 7 + b, 0.31))
                 blade.move(to: CGPoint(x: baseX + spread, y: baseY))
                 blade.addCurve(to: CGPoint(x: baseX + spread * 1.6 + sway, y: baseY - h),
                                control1: CGPoint(x: baseX + spread - 10, y: baseY - h * 0.35),
                                control2: CGPoint(x: baseX + spread + 10 + sway / 2, y: baseY - h * 0.7))
-                gc.stroke(blade, with: .color(palette[b % 2]),
+                let tint = state.health < 0.45 ? Color(hex: "#8D7B4A") : palette[b % 2]
+                gc.stroke(blade, with: .color(tint),
                           style: StrokeStyle(lineWidth: plant == .grass ? 3 : 6, lineCap: .round))
                 if plant == .coral || plant == .anemone {
                     let tip = CGPoint(x: baseX + spread * 1.6 + sway, y: baseY - h)

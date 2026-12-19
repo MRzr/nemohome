@@ -19,6 +19,9 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.15.1 – akvárko potřebuje péči
+- Když pár dní nic nesplníš, voda v akvárku se zakalí, na skle rostou řasy, rostliny povadnou, rybky se schovají a Nemo zpomalí. Stačí zase něco splnit a vyčistí se. Dny dovolené se nepočítají; nově začínající uživatel není trestán.
+
 ### Verze 0.15.0 – Nemovo akvárko
 - Ve Statistikách je živé akvárko: každých 5 úkolů doma zasadí rostlinku (řasy, korály, sasanky…), každých 10 splněných návyků přivede nového kamaráda (rybka, ježík, krevetka, chobotnička, želva…), každých 10 mušlí jedna mušle na dno a odznaky přidávají poklady. Čím víc toho za týden uděláš, tím víc bublinek. Nic se neodebírá.
 - Pod akvárkem je vidět, co přibude příště. Na Nema i kamarády jde klepnout.

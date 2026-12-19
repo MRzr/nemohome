@@ -34,4 +34,37 @@ final class AquariumTests: XCTestCase {
         XCTAssertTrue(state.treasures.contains("⭐️"))
         XCTAssertGreaterThan(state.level, 3)
     }
+
+    func testNeglectClouds() throws {
+        var planner = Planner()
+        let start = today.adding(days: -20)
+        planner.addHabit(Habit(name: "Voda", emoji: "💧", colorHex: "#000000", recurrence: .everyDay(from: start)))
+        let habit = planner.habits[0].id
+        for day in start.through(today.adding(days: -6)) {
+            planner.setHabit(habit, on: day, status: .done, now: day.at(hour: 9, minute: 0))
+        }
+        let neglected = Aquarium.build(planner: planner, memberID: me, today: today)
+        XCTAssertEqual(neglected.daysIdle, 6)
+        XCTAssertEqual(neglected.mood, .murky)
+        XCTAssertEqual(neglected.friends.count, 1, "earned friends stay in the collection")
+        XCTAssertEqual(neglected.next.first?.title, "🫧 Vyčistit vodu")
+
+        planner.setHabit(habit, on: today, status: .done, now: today.at(hour: 9, minute: 0))
+        let cared = Aquarium.build(planner: planner, memberID: me, today: today)
+        XCTAssertEqual(cared.daysIdle, 0)
+        XCTAssertGreaterThan(cared.health, neglected.health)
+    }
+
+    func testNewUserIsNotPunished() {
+        XCTAssertEqual(Aquarium.build(planner: Planner(), memberID: me, today: today).mood, .sparkling)
+    }
+
+    func testVacationDaysAreNotNeglect() {
+        var planner = Planner()
+        let start = today.adding(days: -20)
+        planner.addHabit(Habit(name: "Voda", emoji: "💧", colorHex: "#000000", recurrence: .everyDay(from: start)))
+        planner.setHabit(planner.habits[0].id, on: today.adding(days: -6), status: .done)
+        let away = Vacation(start: today.adding(days: -5), end: today)
+        XCTAssertEqual(Aquarium.build(planner: planner, memberID: me, today: today, vacation: away).daysIdle, 0)
+    }
 }
