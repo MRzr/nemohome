@@ -12,7 +12,7 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 | 1 | Architektura, datové modely, návrh obrazovek | hotovo |
 | 2 | UI prototyp se všemi hlavními obrazovkami a ukázkovými daty | hotovo, čeká na první sestavení v Xcode |
 | 3 | Core Data, plná perzistence, napojení na CloudKit model | hotovo (0.7.0) |
-| 4 | iCloud synchronizace a sdílení domácnosti (CKShare) | |
+| 4 | iCloud synchronizace a sdílení domácnosti (CKShare) | další |
 | 5 | Notifikace a ranní souhrn | |
 | 6 | Testy na zařízeních | |
 
