@@ -223,19 +223,60 @@ enum PopSound {
     }
 }
 
-/// Nemo's happy "blub-blip" when you touch him: two quick, round, rising chirps with a tiny
-/// wobble, like a cartoon fish giggling underwater. Made in code; three variants so it isn't
-/// the same every time. Ambient: silent with the ringer off.
+/// Nemo's voice when you touch him: four different cartoon-fish sounds, played in turn so every
+/// tap sounds different. Made in code from short sine "chirps" (no sound files). Ambient: silent
+/// with the ringer off.
 @MainActor
 enum FishSound {
     private static var players: [AVAudioPlayer] = []
     private static var next = 0
 
+    /// One chirp: start (s), length (s), frequency from → to (Hz), wobble depth.
+    struct Chirp: Sendable {
+        let start: Double, length: Double, from: Double, to: Double
+        var wobble = 0.03
+        var curve = 2.0
+    }
+
+    /// 1 "blub-blip" (giggly rise), 2 "blup-blup-blup" (bubbles), 3 "hihihi" (tickled),
+    /// 4 "bo-ing" (surprised boop down and up).
+    nonisolated static let voices: [[Chirp]] = [
+        [Chirp(start: 0, length: 0.09, from: 520, to: 820), Chirp(start: 0.12, length: 0.12, from: 700, to: 1250)],
+        [Chirp(start: 0, length: 0.07, from: 300, to: 620, wobble: 0, curve: 0.5),
+         Chirp(start: 0.1, length: 0.07, from: 360, to: 720, wobble: 0, curve: 0.5),
+         Chirp(start: 0.2, length: 0.08, from: 420, to: 860, wobble: 0, curve: 0.5)],
+        [Chirp(start: 0, length: 0.05, from: 1300, to: 1500, wobble: 0.05),
+         Chirp(start: 0.07, length: 0.05, from: 1150, to: 1350, wobble: 0.05),
+         Chirp(start: 0.14, length: 0.05, from: 1250, to: 1450, wobble: 0.05),
+         Chirp(start: 0.21, length: 0.07, from: 1100, to: 1600, wobble: 0.05)],
+        [Chirp(start: 0, length: 0.12, from: 900, to: 380, wobble: 0.02, curve: 1),
+         Chirp(start: 0.13, length: 0.18, from: 380, to: 1100, wobble: 0.08, curve: 1.6)],
+    ]
+
+    /// Too many taps: a wobbly, sinking "bleeuargh" with a gurgle.
+    nonisolated static let sick: [Chirp] = [
+        Chirp(start: 0, length: 0.38, from: 520, to: 150, wobble: 0.14, curve: 1),
+        Chirp(start: 0.05, length: 0.3, from: 260, to: 90, wobble: 0.2, curve: 1),
+        Chirp(start: 0.42, length: 0.06, from: 220, to: 420, wobble: 0, curve: 0.5),
+        Chirp(start: 0.5, length: 0.06, from: 200, to: 380, wobble: 0, curve: 0.5),
+    ]
+    private static var sickPlayer: AVAudioPlayer?
+
+    static func playSick() {
+        if sickPlayer == nil {
+            try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+            sickPlayer = try? AVAudioPlayer(data: wav(sick))
+            sickPlayer?.volume = 0.85
+        }
+        sickPlayer?.currentTime = 0
+        sickPlayer?.play()
+    }
+
     static func play() {
         if players.isEmpty {
             try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
-            players = [1.0, 1.15, 0.9].compactMap { pitch in
-                let p = try? AVAudioPlayer(data: wav(pitch: pitch))
+            players = voices.compactMap { voice in
+                let p = try? AVAudioPlayer(data: wav(voice))
                 p?.volume = 0.8
                 p?.prepareToPlay()
                 return p
@@ -248,16 +289,12 @@ enum FishSound {
         player.play()
     }
 
-    /// Two chirps (90 ms and 120 ms, 30 ms apart): soft sine sweeping up with a 28 Hz wobble
-    /// and a gentle octave, round attack and decay. 16-bit mono WAV.
-    nonisolated static func wav(pitch: Double) -> Data {
+    /// Soft sine chirps with a round envelope and a gentle octave. 16-bit mono WAV.
+    nonisolated static func wav(_ chirps: [Chirp]) -> Data {
         let rate = 44_100
-        let chirps: [(start: Double, length: Double, from: Double, to: Double)] = [
-            (0.0, 0.09, 520, 820), (0.12, 0.12, 700, 1250)
-        ]
-        let total = 0.26
+        let total = (chirps.map { $0.start + $0.length }.max() ?? 0.1) + 0.02
         let count = Int(Double(rate) * total)
-        var samples = [Int16](repeating: 0, count: count)
+        var samples = [Double](repeating: 0, count: count)
         for chirp in chirps {
             var phase = 0.0
             let first = Int(chirp.start * Double(rate))
@@ -265,12 +302,11 @@ enum FishSound {
             for n in 0..<length where first + n < count {
                 let t = Double(n) / Double(rate)
                 let x = t / chirp.length
-                let freq = pitch * (chirp.from + (chirp.to - chirp.from) * x * x) * (1 + 0.03 * sin(2 * .pi * 28 * t))
+                let sweep = pow(x, chirp.curve)
+                let freq = (chirp.from + (chirp.to - chirp.from) * sweep) * (1 + chirp.wobble * sin(2 * .pi * 28 * t))
                 phase += 2 * .pi * freq / Double(rate)
                 let envelope = sin(.pi * min(1, x * 1.15)) * (1 - 0.3 * x)
-                let value = (sin(phase) + 0.22 * sin(phase * 2)) * envelope * 0.7
-                let mixed = Double(samples[first + n]) / Double(Int16.max) + value
-                samples[first + n] = Int16(max(-1, min(1, mixed)) * Double(Int16.max))
+                samples[first + n] += (sin(phase) + 0.22 * sin(phase * 2)) * envelope * 0.7
             }
         }
         var data = Data()
@@ -280,8 +316,90 @@ enum FishSound {
         data.append(contentsOf: Array("WAVE".utf8)); data.append(contentsOf: Array("fmt ".utf8))
         put(UInt32(16)); put(UInt16(1)); put(UInt16(1)); put(UInt32(rate)); put(UInt32(rate * 2)); put(UInt16(2)); put(UInt16(16))
         data.append(contentsOf: Array("data".utf8)); put(UInt32(bytes))
-        for s in samples { put(s) }
+        for s in samples { put(Int16(max(-1, min(1, s)) * Double(Int16.max))) }
         return data
+    }
+}
+
+// MARK: - Clownfish
+
+/// Nemo himself: an orange clownfish (klaun očkatý) with three white bands edged in black,
+/// big friendly eye and a little smile. Drawn in code so it stays sharp at any size; faces left.
+struct ClownfishShape: View {
+    var size: CGFloat
+
+    var body: some View {
+        Canvas { context, canvas in
+            // Design space 100 × 70.
+            let k = min(canvas.width / 100, canvas.height / 70)
+            func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * k, y: y * k) }
+            let orange = Color(hex: "#FF7A1A"), deep = Color(hex: "#F25C05"), ink = Color(hex: "#1F1A17")
+            let line = StrokeStyle(lineWidth: 2.4 * k, lineCap: .round, lineJoin: .round)
+
+            func fin(_ path: Path) {
+                context.fill(path, with: .color(orange))
+                context.stroke(path, with: .color(ink), style: line)
+            }
+            // Tail.
+            var tail = Path()
+            tail.move(to: p(74, 35))
+            tail.addQuadCurve(to: p(96, 16), control: p(84, 22))
+            tail.addQuadCurve(to: p(91, 35), control: p(88, 26))
+            tail.addQuadCurve(to: p(96, 54), control: p(88, 44))
+            tail.addQuadCurve(to: p(74, 35), control: p(84, 48))
+            fin(tail)
+            // Dorsal fin.
+            var dorsal = Path()
+            dorsal.move(to: p(30, 16))
+            dorsal.addQuadCurve(to: p(52, 6), control: p(38, 4))
+            dorsal.addQuadCurve(to: p(66, 18), control: p(64, 8))
+            fin(dorsal)
+            // Belly fin.
+            var belly = Path()
+            belly.move(to: p(40, 54))
+            belly.addQuadCurve(to: p(52, 66), control: p(42, 64))
+            belly.addQuadCurve(to: p(58, 54), control: p(58, 60))
+            fin(belly)
+
+            // Body with three white bands.
+            let body = Path(ellipseIn: CGRect(origin: p(6, 13), size: CGSize(width: 74 * k, height: 44 * k)))
+            context.fill(body, with: .linearGradient(Gradient(colors: [orange, deep]),
+                                                      startPoint: p(40, 13), endPoint: p(40, 57)))
+            context.drawLayer { layer in
+                layer.clip(to: body)
+                for (x, width, bend) in [(CGFloat(29), CGFloat(9), CGFloat(5)), (47, 10, 3), (68, 7, 2)] {
+                    var band = Path()
+                    band.move(to: p(x - width / 2, 8))
+                    band.addQuadCurve(to: p(x - width / 2, 62), control: p(x - width / 2 - bend, 35))
+                    band.addLine(to: p(x + width / 2, 62))
+                    band.addQuadCurve(to: p(x + width / 2, 8), control: p(x + width / 2 - bend, 35))
+                    band.closeSubpath()
+                    layer.fill(band, with: .color(.white))
+                    layer.stroke(band, with: .color(ink), style: StrokeStyle(lineWidth: 1.8 * k))
+                }
+            }
+            context.stroke(body, with: .color(ink), style: line)
+
+            // Side fin, cheek, eye and smile.
+            var side = Path()
+            side.move(to: p(30, 38))
+            side.addQuadCurve(to: p(40, 48), control: p(40, 38))
+            side.addQuadCurve(to: p(30, 38), control: p(32, 46))
+            fin(side)
+            context.fill(Path(ellipseIn: CGRect(origin: p(10, 36), size: CGSize(width: 8 * k, height: 5 * k))),
+                         with: .color(Color(hex: "#FF9EB5").opacity(0.75)))
+            context.fill(Path(ellipseIn: CGRect(origin: p(10, 20), size: CGSize(width: 13 * k, height: 13 * k))), with: .color(.white))
+            context.stroke(Path(ellipseIn: CGRect(origin: p(10, 20), size: CGSize(width: 13 * k, height: 13 * k))),
+                           with: .color(ink), style: StrokeStyle(lineWidth: 1.6 * k))
+            context.fill(Path(ellipseIn: CGRect(origin: p(12, 22.5), size: CGSize(width: 8 * k, height: 8 * k))), with: .color(ink))
+            context.fill(Path(ellipseIn: CGRect(origin: p(13.5, 23.5), size: CGSize(width: 3 * k, height: 3 * k))), with: .color(.white))
+            var smile = Path()
+            smile.move(to: p(8, 40))
+            smile.addQuadCurve(to: p(15, 43), control: p(10, 44))
+            context.stroke(smile, with: .color(ink), style: StrokeStyle(lineWidth: 1.8 * k, lineCap: .round))
+        }
+        .frame(width: size * 1.15, height: size * 0.8)
+        .accessibilityHidden(true)
     }
 }
 
@@ -292,28 +410,86 @@ struct SwimmingFish: View {
     var size: CGFloat = 84
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var flips = 0
+    @State private var taps: [Date] = []
+    @State private var isSick = false
+    @State private var sickTurns = 0
 
     var body: some View {
-        Text("🐠")
-            .font(.system(size: size))
+        ClownfishShape(size: size)
+            // Poor Nemo goes green when tapped too much.
+            .hueRotation(.degrees(isSick ? 75 : 0))
+            .saturation(isSick ? 0.7 : 1)
             .rotation3DEffect(.degrees(Double(flips) * 360), axis: (x: 0, y: 1, z: 0))
             .animation(.spring(duration: 0.8, bounce: 0.4), value: flips)
+            .rotationEffect(.degrees(isSick ? Double(sickTurns % 2 == 0 ? -14 : 14) : 0))
+            .animation(isSick ? .easeInOut(duration: 0.18).repeatCount(9, autoreverses: true) : .default, value: sickTurns)
             .phaseAnimator(reduceMotion ? [0.0] : [0.0, 1.0]) { fish, phase in
                 fish
                     .offset(x: phase * -6, y: phase * -7)
                     .rotationEffect(.degrees(-8 + phase * 6))
             } animation: { _ in .easeInOut(duration: 1.6) }
             .overlay(alignment: .topLeading) {
-                if !reduceMotion {
+                if !reduceMotion && !isSick {
                     BubbleTrail().offset(x: -6, y: -14)
                 }
             }
-            .onTapGesture {
-                flips += 1
-                FishSound.play()
+            .overlay(alignment: .leading) {
+                if isSick { SickSplash(size: size).offset(x: -size * 0.05, y: size * 0.12) }
             }
+            .onTapGesture(perform: tap)
             .sensoryFeedback(.impact(flexibility: .soft), trigger: flips)
+            .sensoryFeedback(.error, trigger: isSick) { _, sick in sick }
             .accessibilityHidden(true)
+    }
+
+    /// Each tap: a flip and a sound. Seven taps within 3 seconds: Nemo gets seasick (bleh!),
+    /// turns green, wobbles and recovers after a moment.
+    private func tap() {
+        guard !isSick else { return }
+        let now = Date()
+        taps = taps.filter { now.timeIntervalSince($0) < 3 } + [now]
+        if taps.count >= 7 {
+            taps = []
+            withAnimation(.easeInOut(duration: 0.3)) { isSick = true }
+            sickTurns += 1
+            FishSound.playSick()
+            Task {
+                try? await Task.sleep(for: .seconds(3.2))
+                withAnimation(.easeInOut(duration: 0.6)) { isSick = false }
+            }
+        } else {
+            flips += 1
+            FishSound.play()
+        }
+    }
+}
+
+/// Green droplets spluttering out of Nemo's mouth and falling down.
+private struct SickSplash: View {
+    let size: CGFloat
+    @State private var start = Date()
+
+    var body: some View {
+        TimelineView(.animation) { context in
+            let t = context.date.timeIntervalSince(start)
+            Canvas { gc, canvas in
+                for i in 0..<14 {
+                    let delay = Double(i) * 0.09
+                    let age = t - delay
+                    guard age > 0, age < 1.4 else { continue }
+                    let spread = Double((i * 37) % 11) / 10 - 0.5
+                    let x = 12 - age * (40 + 30 * Double(i % 3)) * (0.6 + spread * 0.4)
+                    let y = canvas.height * 0.35 + age * age * 90 + spread * 8
+                    let r = 2.5 + Double(i % 3)
+                    gc.opacity = max(0, 1 - age / 1.4)
+                    gc.fill(Path(ellipseIn: CGRect(x: x, y: y, width: r * 2, height: r * 2.4)),
+                            with: .color(Color(hex: i % 2 == 0 ? "#8BC34A" : "#B5D334")))
+                }
+            }
+        }
+        .frame(width: size * 0.8, height: size)
+        .allowsHitTesting(false)
+        .onAppear { start = Date() }
     }
 }
 

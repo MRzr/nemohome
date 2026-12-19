@@ -734,6 +734,46 @@ final class AppStore {
         addTask(task, date: chore.nextDate(after: today))
     }
 
+    // MARK: - Seasonal challenges
+
+    /// Challenges answered on this device ("challenge-year"), accepted or "Teď ne".
+    private(set) var answeredChallenges: Set<String> =
+        Set(UserDefaults.standard.stringArray(forKey: "answeredChallenges") ?? [])
+
+    /// The seasonal challenge to offer on Today, if any.
+    var seasonalChallenge: SeasonalChallenge? {
+        SeasonalChallenge.offer(on: today, answered: answeredChallenges,
+                                existingTitles: Set(planner.activeTasks.map { $0.title.lowercased() }))
+    }
+
+    private func answer(_ challenge: SeasonalChallenge) {
+        guard let key = challenge.key(on: today) else { return }
+        answeredChallenges.insert(key)
+        UserDefaults.standard.set(Array(answeredChallenges), forKey: "answeredChallenges")
+    }
+
+    /// Accepting adds the challenge's chores as one-off household tasks before the big day,
+    /// in a matching room when there is one.
+    func acceptChallenge(_ challenge: SeasonalChallenge) {
+        let plan = challenge.plan(on: today)
+        answer(challenge)
+        perform("\(challenge.emoji) Výzva přijata: \(challenge.title)") { planner in
+            for item in plan {
+                let room = item.chore.roomHint.flatMap { hint in
+                    rooms.first { ShoppingItem.key($0.name).contains(hint) }
+                }
+                var task = TaskItem(kind: .home, title: item.chore.title, roomID: room?.id, isShared: true)
+                task.createdBy = me.id
+                _ = planner.addTask(task, date: item.date, lastDone: nil, actor: me.id, today: today)
+            }
+        }
+        successTick += 1
+    }
+
+    func declineChallenge(_ challenge: SeasonalChallenge) {
+        answer(challenge)
+    }
+
     // MARK: - Smart suggestions
 
     /// Suggestions the user answered "Nechat" to (per task and interval), kept on this device.

@@ -120,6 +120,9 @@ struct TodayView: View {
         if store.showsWeeklyReport {
             Section { WeeklyReportCard(report: store.weeklyReport) { store.closeWeeklyReport() } }
         }
+        if let challenge = store.seasonalChallenge {
+            Section { SeasonalChallengeCard(challenge: challenge) }
+        }
         if let tip = store.frequencySuggestions.first {
             Section { FrequencyTipCard(suggestion: tip) }
         }

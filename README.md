@@ -19,6 +19,11 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.14.0 – Nemo klaun, sezónní výzvy
+- Nemo je kreslený klaun očkatý; každé klepnutí jiný zvuk (4 hlasy). Když ho někdo klepe moc rychle (7× za 3 s), zezelená, zakymácí se a poblinká.
+- Úkol pro víc lidí ukazuje všechny ikonky překryté přes sebe.
+- Sezónní výzvy na kartě Dnes: Vánoce, Velikonoce, Jarní úklid, Hurá na prázdniny, Podzimní hnízdění. „Přijmout výzvu“ naplánuje tematické úkoly do domácnosti před velkým dnem (do odpovídající místnosti), „Teď ne“ výzvu skryje.
+
 ### Verze 0.13.8 – odznak u Nákupu
 - Nastavení › Vzhled › „Počet položek u karty Nákup“: zapíná/vypíná červené číslo na kartě Nákup.
 
