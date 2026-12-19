@@ -21,6 +21,7 @@ struct SettingsView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @AppStorage("appearance") private var appearance: Appearance = .system
+    @AppStorage("shoppingBadge") private var shoppingBadge = true
     @State private var confirmReset = false
     @State private var importingBackup = false
     @State private var pendingBackup: NemoBackup?
@@ -114,6 +115,9 @@ struct SettingsView: View {
                     }
                     NavigationLink { TodayOrderView() } label: {
                         Label("Pořadí kategorií na kartě Dnes", systemImage: "list.number")
+                    }
+                    Toggle(isOn: $shoppingBadge) {
+                        Label("Počet položek u karty Nákup", systemImage: "app.badge")
                     }
                 }
 
