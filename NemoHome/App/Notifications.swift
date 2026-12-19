@@ -24,7 +24,7 @@ enum NotificationScheduler {
     /// Replaces the planned notifications for the next week. Called after every change, so it
     /// waits a moment and only the last call of a burst does the work.
     static func reschedule(planner: Planner, settings: NotificationSettings, today: LocalDate, memberID: UUID?,
-                           shopping: [ShoppingItem] = []) {
+                           shopping: [ShoppingItem] = [], occasions: [Occasion] = []) {
         pending?.cancel()
         pending = Task {
             try? await Task.sleep(for: .seconds(1))
@@ -32,7 +32,7 @@ enum NotificationScheduler {
             let now = Calendar.current.dateComponents([.hour, .minute], from: Date())
             let plan = NotificationPlanner.plan(planner: planner, settings: settings, today: today,
                                                 now: TimeOfDay(now.hour ?? 0, now.minute ?? 0), memberID: memberID,
-                                                shopping: shopping)
+                                                shopping: shopping, occasions: occasions)
             let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix("nemo-plan-") }
             center.removePendingNotificationRequests(withIdentifiers: old)
             for item in plan {

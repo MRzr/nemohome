@@ -13,10 +13,12 @@ public struct NemoState: Codable, Sendable {
     public var nudges: [FishNudge]
     /// The shared shopping list and everything bought before.
     public var shopping: [ShoppingItem]
+    /// Birthdays, name days and anniversaries (shared with the household).
+    public var occasions: [Occasion]
 
     public init(planner: Planner, household: Household, members: [HouseholdMember], rooms: [Room],
                 categories: [Category], notificationSettings: NotificationSettings, nudges: [FishNudge] = [],
-                shopping: [ShoppingItem] = []) {
+                shopping: [ShoppingItem] = [], occasions: [Occasion] = []) {
         self.planner = planner
         self.household = household
         self.members = members
@@ -25,10 +27,11 @@ public struct NemoState: Codable, Sendable {
         self.notificationSettings = notificationSettings
         self.nudges = nudges
         self.shopping = shopping
+        self.occasions = occasions
     }
 
     private enum CodingKeys: String, CodingKey {
-        case planner, household, members, rooms, categories, notificationSettings, nudges, shopping
+        case planner, household, members, rooms, categories, notificationSettings, nudges, shopping, occasions
     }
 
     // Files and backups from before 0.12.1 have no fish.
@@ -42,6 +45,7 @@ public struct NemoState: Codable, Sendable {
         notificationSettings = try c.decode(NotificationSettings.self, forKey: .notificationSettings)
         nudges = try c.decodeIfPresent([FishNudge].self, forKey: .nudges) ?? []
         shopping = try c.decodeIfPresent([ShoppingItem].self, forKey: .shopping) ?? []
+        occasions = try c.decodeIfPresent([Occasion].self, forKey: .occasions) ?? []
     }
 
     /// The person using this device (chosen per device, see `NemoStorage.deviceMemberID`).

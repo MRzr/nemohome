@@ -23,6 +23,8 @@ final class AppStore {
     var nudges: [FishNudge] = []
     /// The shared shopping list (and everything bought before).
     var shopping: [ShoppingItem] = []
+    /// Birthdays, name days and anniversaries.
+    var occasions: [Occasion] = []
     var today: LocalDate
     var toast: Toast?
     /// Bumped on every completion; drives the success haptic.
@@ -99,6 +101,7 @@ final class AppStore {
         notificationSettings = state.notificationSettings
         nudges = state.nudges
         shopping = state.shopping
+        occasions = state.occasions
 
         // 0.10: telling you when someone else finishes a household chore is on by default.
         if !UserDefaults.standard.bool(forKey: "sharedChangesOn10") {
@@ -169,7 +172,7 @@ final class AppStore {
     private var currentState: NemoState {
         NemoState(planner: planner, household: household, members: members, rooms: rooms,
                   categories: categories, notificationSettings: notificationSettings,
-                  nudges: nudges.filter { $0.isFresh() }, shopping: shopping)
+                  nudges: nudges.filter { $0.isFresh() }, shopping: shopping, occasions: occasions)
     }
 
     @discardableResult
@@ -211,7 +214,7 @@ final class AppStore {
 
     func scheduleNotifications() {
         NotificationScheduler.reschedule(planner: planner, settings: notificationSettings, today: today, memberID: me.id,
-                                         shopping: shopping)
+                                         shopping: shopping, occasions: occasions)
     }
 
     /// Picks up changes made elsewhere (ticking something off in a widget).
@@ -255,6 +258,7 @@ final class AppStore {
         notificationSettings = state.notificationSettings
         nudges = state.nudges
         shopping = state.shopping
+        occasions = state.occasions
         // What someone else did in the shared household (arrives through iCloud).
         // (Not when a whole household just arrived after joining: that isn't news, it's everything.)
         if before.household.id == state.household.id {
@@ -292,6 +296,7 @@ final class AppStore {
         notificationSettings = state.notificationSettings
         nudges = state.nudges
         shopping = state.shopping
+        occasions = state.occasions
         if let meID = backup.meID, members.contains(where: { $0.id == meID }) { chooseMe(meID) }
         if save() {
             show("Záloha obnovena: \(Czech.count(planner.habits.count, "návyk", "návyky", "návyků")), "
@@ -1035,6 +1040,37 @@ final class AppStore {
     }
 
     // MARK: - Fish
+
+    // MARK: - Birthdays and anniversaries
+
+    func saveOccasion(_ occasion: Occasion) {
+        var o = occasion
+        o.name = o.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        o.giftIdea = o.giftIdea.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !o.name.isEmpty else { return }
+        if let i = occasions.firstIndex(where: { $0.id == o.id }) {
+            occasions[i] = o
+        } else {
+            o.createdBy = me.id
+            occasions.append(o)
+        }
+        save()
+        show("\(o.kind.emoji) Uloženo: \(o.name)", undo: false)
+    }
+
+    func deleteOccasion(_ occasion: Occasion) {
+        occasions.removeAll { $0.id == occasion.id }
+        save()
+    }
+
+    /// The gift idea goes to the shopping list (🎁, aisle Ostatní, note "pro Matěje").
+    func addGiftToShopping(_ occasion: Occasion) {
+        guard !occasion.giftIdea.isEmpty else { return }
+        let item = ShoppingItem(name: occasion.giftIdea, emoji: "🎁", category: .other, isOnList: true,
+                                note: "\(occasion.kind.czech): \(occasion.name)")
+        addCustomShoppingItem(item)
+        show("🎁 \(occasion.giftIdea) je v nákupu", undo: false)
+    }
 
     /// Sends a smiling or frowning fish to someone in the household; it pops up on their iPhone.
     func sendFish(_ mood: FishNudge.Mood, to member: HouseholdMember) {

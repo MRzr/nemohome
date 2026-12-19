@@ -5,6 +5,7 @@ import NemoCore
 /// habit check-ins bring fish friends, shells pile up on the sand and badges add treasures.
 /// This week's activity sets how many bubbles rise. Neglect clouds the water, grows algae,
 /// droops the plants and sends the fish into hiding. Tap Nemo or a friend to hear them.
+/// From 20:00 to 6:00 the tank goes to sleep: dark water, moonlight and glowing jellyfish.
 struct AquariumCard: View {
     @Environment(AppStore.self) private var store
 
@@ -22,7 +23,9 @@ struct AquariumCard: View {
                         .padding(.horizontal, 10).padding(.vertical, 4)
                         .background(Theme.sea.opacity(0.18), in: Capsule())
                 }
-                Label(moodText(state), systemImage: state.health >= 0.45 ? "sparkles" : "drop.degreesign")
+                let night = AquariumNight.isNight(Date())
+                Label(moodText(state, night: night),
+                      systemImage: night ? "moon.stars.fill" : (state.health >= 0.45 ? "sparkles" : "drop.degreesign"))
                     .font(.subheadline)
                     .foregroundStyle(state.health >= 0.45 ? Theme.sea : Color(hex: "#7A8B3C"))
                 AquariumTank(state: state)
@@ -52,7 +55,21 @@ struct AquariumCard: View {
     }
 }
 
-private func moodText(_ state: AquariumState) -> String {
+/// When the aquarium switches to its night look.
+enum AquariumNight {
+    static func isNight(_ date: Date, calendar: Calendar = .current) -> Bool {
+        let hour = calendar.component(.hour, from: date)
+        return hour >= 20 || hour < 6
+    }
+}
+
+private func moodText(_ state: AquariumState, night: Bool) -> String {
+    if night {
+        switch state.mood {
+        case .sparkling, .fine: return "Noc v akvárku: Nemo podřimuje a medúzy svítí"
+        case .cloudy, .murky: return "Nemo usíná v kalné vodě… zítra mu zkus udělat radost"
+        }
+    }
     switch state.mood {
     case .sparkling: return "Voda jiskří a Nemo je nadšený"
     case .fine: return "Nemo je spokojený"
@@ -71,12 +88,22 @@ private struct AquariumTank: View {
             let size = geo.size
             TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
                 let t = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
+                let night = AquariumNight.isNight(context.date)
                 ZStack(alignment: .topLeading) {
                     // Water and light.
                     LinearGradient(colors: [Color(hex: "#8FDCF8"), Color(hex: "#3A9BDC"), Color(hex: "#2273B5")],
                                    startPoint: .top, endPoint: .bottom)
                     LightRays(t: t).blendMode(.softLight)
-                        .opacity(state.health)
+                        .opacity(night ? 0 : state.health)
+                    if night {
+                        // Night: deep navy water and a soft moon glow from the surface.
+                        LinearGradient(colors: [Color(hex: "#1B2A5C"), Color(hex: "#0E1A3D"), Color(hex: "#070F26")],
+                                       startPoint: .top, endPoint: .bottom)
+                            .opacity(0.82)
+                        RadialGradient(colors: [Color(hex: "#FFF6C8").opacity(0.45), .clear],
+                                       center: UnitPoint(x: 0.8, y: 0), startRadius: 4, endRadius: size.width * 0.45)
+                            .allowsHitTesting(false)
+                    }
                     // Neglect: the water turns green-brown.
                     Color(hex: "#6E7F35").opacity((1 - state.health) * 0.6)
 
@@ -101,7 +128,7 @@ private struct AquariumTank: View {
 
                     // Friends and Nemo.
                     ForEach(Array(state.visibleFriends.enumerated()), id: \.offset) { i, friend in
-                        let swim = path(i + 1, t: t, size: size)
+                        let swim = path(i + 1, t: night ? t * 0.45 : t, size: size)
                         Text(friend.emoji)
                             .font(.system(size: 26))
                             .scaleEffect(x: swim.goingRight ? -1 : 1, y: 1)
@@ -109,12 +136,18 @@ private struct AquariumTank: View {
                             .onTapGesture { FishSound.play() }
                             .accessibilityLabel(friend.name)
                     }
-                    let nemo = path(0, t: t * (0.5 + 0.5 * state.health), size: size)
+                    let nemo = path(0, t: t * (0.5 + 0.5 * state.health) * (night ? 0.45 : 1), size: size)
                     ClownfishShape(size: 46)
                         .scaleEffect(x: nemo.goingRight ? -1 : 1, y: 1)
                         .position(nemo.point)
                         .onTapGesture { FishSound.play() }
                         .accessibilityLabel("Nemo")
+
+                    // Night: glowing jellyfish drifting up and down.
+                    if night {
+                        Canvas { gc, canvas in drawJellyfish(gc, canvas, t: t) }
+                            .allowsHitTesting(false)
+                    }
 
                     // Bubbles: more when the week was busy.
                     Canvas { gc, canvas in
@@ -176,6 +209,55 @@ private struct AquariumTank: View {
         let x = size.width * (0.5 + 0.38 * sin(a))
         let y = size.height * (0.18 + 0.5 * frac(i, 0.19)) + sin(a * 2.1) * 10
         return (CGPoint(x: x, y: y), cos(a) > 0)
+    }
+
+    /// Two or three translucent jellyfish: a glowing halo, a domed bell and wavy tentacles.
+    private func drawJellyfish(_ gc: GraphicsContext, _ canvas: CGSize, t: Double) {
+        let tints = [Color(hex: "#C9A7FF"), Color(hex: "#8FF3FF"), Color(hex: "#FFB3E6")]
+        let count = state.level >= 3 ? 3 : 2
+        for i in 0..<count {
+            let pulse = sin(t * 1.6 + Double(i) * 2.1)
+            let x = canvas.width * (0.2 + 0.3 * Double(i)) + sin(t * 0.25 + Double(i)) * 18
+            let y = canvas.height * (0.32 + 0.12 * frac(i, 0.71)) + sin(t * 0.5 + Double(i) * 1.7) * 14
+            let w = 26.0 + 6 * frac(i, 0.37)
+            let bellW = w * (1 + 0.08 * pulse)
+            let bellH = w * 0.62 * (1 - 0.08 * pulse)
+            let tint = tints[i % tints.count]
+
+            // Glow halo.
+            let halo = CGRect(x: x - w * 1.4, y: y - w * 1.1, width: w * 2.8, height: w * 2.6)
+            gc.fill(Path(ellipseIn: halo),
+                    with: .radialGradient(Gradient(colors: [tint.opacity(0.45), tint.opacity(0)]),
+                                          center: CGPoint(x: x, y: y), startRadius: 2, endRadius: w * 1.4))
+
+            // Tentacles.
+            for k in 0..<4 {
+                let startX = x - bellW * 0.35 + bellW * 0.7 * Double(k) / 3
+                var tentacle = Path()
+                tentacle.move(to: CGPoint(x: startX, y: y))
+                let len = w * (1.1 + 0.3 * frac(i * 5 + k, 0.29))
+                for step in 1...6 {
+                    let f = Double(step) / 6
+                    let wave = sin(t * 2.4 + Double(k) + f * 5) * 4 * f
+                    tentacle.addLine(to: CGPoint(x: startX + wave, y: y + len * f))
+                }
+                gc.stroke(tentacle, with: .color(tint.opacity(0.7)),
+                          style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
+            }
+
+            // Bell.
+            var bell = Path()
+            bell.move(to: CGPoint(x: x - bellW / 2, y: y))
+            bell.addCurve(to: CGPoint(x: x + bellW / 2, y: y),
+                          control1: CGPoint(x: x - bellW / 2, y: y - bellH * 1.35),
+                          control2: CGPoint(x: x + bellW / 2, y: y - bellH * 1.35))
+            bell.addQuadCurve(to: CGPoint(x: x - bellW / 2, y: y),
+                              control: CGPoint(x: x, y: y + bellH * 0.25))
+            gc.fill(bell, with: .linearGradient(Gradient(colors: [.white.opacity(0.85), tint.opacity(0.75)]),
+                                                startPoint: CGPoint(x: x, y: y - bellH),
+                                                endPoint: CGPoint(x: x, y: y)))
+            gc.stroke(bell, with: .color(.white.opacity(0.6)), lineWidth: 1)
+        }
     }
 
     private func drawPlants(_ gc: GraphicsContext, _ canvas: CGSize, t: Double) {

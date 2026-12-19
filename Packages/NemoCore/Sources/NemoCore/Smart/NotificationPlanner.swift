@@ -18,7 +18,8 @@ public enum NotificationPlanner {
     public static let weeklyReportTime = TimeOfDay(19, 0)
 
     public static func plan(planner: Planner, settings: NotificationSettings, today: LocalDate, now: TimeOfDay,
-                            memberID: UUID?, shopping: [ShoppingItem] = [], days: Int = 7) -> [PlannedNotification] {
+                            memberID: UUID?, shopping: [ShoppingItem] = [], occasions: [Occasion] = [],
+                            days: Int = 7) -> [PlannedNotification] {
         var result: [PlannedNotification] = []
         for offset in 0..<max(1, days) {
             let day = today.adding(days: offset)
@@ -31,6 +32,18 @@ public enum NotificationPlanner {
                                                       shopping: shopping, content: settings.morning) {
                     forDay.append(PlannedNotification(id: "nemo-plan-morning-\(day)", title: message.title, body: message.body,
                                                       day: day, time: settings.morningSummaryTime, thread: "summary"))
+                }
+            }
+
+            // Birthdays and anniversaries: a week ahead (time for a gift) and on the day.
+            for occasion in occasions {
+                for (ahead, when) in [(7, "Za týden"), (0, "Dnes")] where occasion.next(after: day.adding(days: ahead)) == day.adding(days: ahead) {
+                    let date = day.adding(days: ahead)
+                    var body = occasion.sentence(when: when, on: date) + "."
+                    if ahead > 0 && !occasion.giftIdea.isEmpty { body += " Nápad na dárek: \(occasion.giftIdea)." }
+                    forDay.append(PlannedNotification(id: "nemo-plan-occasion-\(occasion.id)-\(day)-\(ahead)",
+                                                      title: "\(occasion.kind.emoji) \(occasion.kind.czech)", body: body,
+                                                      day: day, time: settings.morningSummaryTime, thread: "occasions"))
                 }
             }
 

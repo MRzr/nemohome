@@ -19,6 +19,12 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.17.0 – narozeniny a výročí, noční akvárko
+- Domov › Členové › **Narozeniny a výročí**: narozeniny, svátky, výročí a další data (s rokem nebo bez), nápad na dárek.
+- Připomenutí týden předem (i s nápadem na dárek) a v den D v čase ranního souhrnu; na Dnes karta s blížícími se daty (7 dní) a tlačítko „Dárek do nákupu“.
+- Data jsou sdílená s domácností (nový druh záznamu `occasion`, bez změny CloudKit schématu).
+- Akvárko od 20:00 do 6:00 usíná: tmavá voda, měsíční svit, svítící medúzy a pomalejší rybky.
+
 ### Verze 0.16.0 – sezónní místnost, čí úkoly, větší Nemo
 - Přijatá sezónní výzva je dočasná místnost: vždy první, přes celou šířku, v barvách sezóny, s postupem a počtem dní do konce. Aktivní je vždy jen jedna; po velkém dni zmizí a nesplněné úkoly se přeskočí.
 - Splněná výzva = bonus do akvárka (počítá se jako 10 úkolů doma + poklad se znakem výzvy). Nesplněné úkoly a návyky za poslední týden akvárko kalí; přeskočení jen čtvrtinou.

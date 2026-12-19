@@ -122,6 +122,10 @@ struct TodayView: View {
                 .accessibilityHint("Otevře nákupní seznam")
             }
         }
+        let soon = Occasions.upcoming(store.occasions, today: store.today)
+        if !soon.isEmpty {
+            Section { OccasionsSoonCard(soon: soon) }
+        }
         if store.showsWeeklyReport {
             Section { WeeklyReportCard(report: store.weeklyReport) { store.closeWeeklyReport() } }
         }
