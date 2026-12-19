@@ -39,8 +39,12 @@ struct HabitFormView: View {
                 Section("Jak často") {
                     RecurrenceSection(draft: $recurrence, showAnchor: false, showDates: false)
                 }
-                Section("Ikona") {
-                    IconPicker(selection: $icon, color: Color(hex: colorHex))
+                Section {
+                    EmojiField(emoji: $icon, color: Color(hex: colorHex))
+                } header: {
+                    Text("Ikona")
+                } footer: {
+                    Text("Klepni a napiš libovolný emoji (na klávesnici přepni na 😀).")
                 }
                 Section("Barva") {
                     ColorPickerRow(selection: $colorHex)
@@ -107,5 +111,34 @@ struct HabitFormView: View {
         habit.recurrence = rule
         if existing == nil { store.addHabit(habit) } else { store.updateHabit(habit) }
         dismiss()
+    }
+}
+
+
+/// One emoji typed straight from the keyboard instead of picking from a grid.
+struct EmojiField: View {
+    @Binding var emoji: String
+    let color: Color
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 14) {
+            HabitIcon(icon: emoji, color: color, font: .largeTitle)
+                .frame(width: 56, height: 56)
+                .background(color.opacity(0.15), in: Circle())
+                .onTapGesture { focused = true }
+            TextField("Napiš emoji, třeba 🧘", text: $text)
+                .font(.title2)
+                .focused($focused)
+                .onChange(of: text) { _, new in
+                    // Keep only the last character typed (one emoji, even a combined one like 🧘‍♀️).
+                    guard let last = new.last else { return }
+                    let one = String(last)
+                    if one != text { text = one }
+                    emoji = one
+                }
+        }
+        .onAppear { text = emoji.hasPrefix("sf:") ? "" : emoji }
     }
 }
