@@ -481,6 +481,8 @@ public struct NotificationSettings: Codable, Hashable, Sendable {
     public var maxPerDay: Int
     /// "Režim dovolená" of this person (no reminders on those days).
     public var vacation: Vacation?
+    /// What the morning summary contains (nil = defaults, see `morning`).
+    public var morningContent: MorningContent?
 
     public init(morningSummaryEnabled: Bool = true, morningSummaryTime: TimeOfDay = .init(7, 0),
                 taskReminders: Bool = true, upcomingDeadlines: Bool = true, overdue: Bool = true,
