@@ -101,14 +101,9 @@ struct RoomTile: View {
         let open = tasks.compactMap { store.planner.nextOpenOccurrence(of: $0.id) }
         let dueToday = open.filter { $0.effectiveDate == store.today }.count
         let overdue = open.filter { $0.isOverdue(today: store.today) }.count
-        let color = Color(hex: room.colorHex)
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Image(systemName: room.symbolName)
-                    .font(.title3)
-                    .foregroundStyle(color)
-                    .frame(width: 38, height: 38)
-                    .background(color.opacity(0.15), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                RoomIconBadge(room: room, size: 40)
                 Spacer()
                 if overdue > 0 {
                     Text("\(overdue)").font(.caption.bold()).foregroundStyle(.white)
@@ -136,7 +131,10 @@ struct RoomOrderView: View {
         NavigationStack {
             List {
                 ForEach(store.sortedRooms) { room in
-                    Label(room.name, systemImage: room.symbolName).foregroundStyle(.primary)
+                    HStack(spacing: 12) {
+                        RoomIconBadge(room: room, size: 30)
+                        Text(room.name).foregroundStyle(.primary)
+                    }
                 }
                 .onMove { store.moveRooms(from: $0, to: $1) }
             }
@@ -172,11 +170,12 @@ struct RoomFormView: View {
                 Section("Ikona") {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5), spacing: 12) {
                         ForEach(Self.symbols, id: \.self) { s in
-                            Image(systemName: s)
+                            Image(systemName: RoomIconBadge.filled(s))
                                 .font(.title3)
+                                .foregroundStyle(symbol == s ? .white : Color(hex: colorHex))
                                 .frame(width: 44, height: 44)
-                                .background(symbol == s ? Color(hex: colorHex).opacity(0.25) : .clear,
-                                            in: RoundedRectangle(cornerRadius: 10))
+                                .background(symbol == s ? AnyShapeStyle(Color(hex: colorHex).gradient) : AnyShapeStyle(Color(hex: colorHex).opacity(0.12)),
+                                            in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                                 .onTapGesture { symbol = s; pickedByHand = true }
                                 .accessibilityAddTraits(.isButton)
                         }
