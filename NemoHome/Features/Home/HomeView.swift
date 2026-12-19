@@ -433,6 +433,9 @@ struct MembersView: View {
                 }
             }
             Section {
+                NavigationLink { OccasionsView() } label: {
+                    Label("Narozeniny a výročí", systemImage: "gift")
+                }
                 NavigationLink { HouseholdSettingsView() } label: {
                     Label("Pozvat do domácnosti", systemImage: "person.badge.plus")
                 }

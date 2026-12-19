@@ -8,7 +8,7 @@ import Foundation
 /// stays in plain Swift and is fully unit-tested.
 public struct StoredRecord: Hashable, Sendable {
     public enum Kind: String, CaseIterable, Sendable {
-        case household, member, room, category, task, occurrence, event, habit, habitCompletion, settings, nudge, shopping
+        case household, member, room, category, task, occurrence, event, habit, habitCompletion, settings, nudge, shopping, occasion
     }
 
     public var id: UUID
@@ -70,6 +70,7 @@ public enum RecordCodec {
         try add(state.notificationSettings, settingsID, .settings, false)
         for n in state.nudges { try add(n, n.id, .nudge, true) }
         for item in state.shopping { try add(item, item.id, .shopping, true) }
+        for o in state.occasions { try add(o, o.id, .occasion, true) }
         return result
     }
 
@@ -105,7 +106,8 @@ public enum RecordCodec {
                                   .map { var c = $0; c.sortIndex = nil; return c },
                               notificationSettings: settings,
                               nudges: decode(FishNudge.self, .nudge).sorted { ($0.sentAt, $0.id.uuidString) < ($1.sentAt, $1.id.uuidString) },
-                              shopping: decode(ShoppingItem.self, .shopping).sorted { ($0.addedAt, $0.id.uuidString) < ($1.addedAt, $1.id.uuidString) })
+                              shopping: decode(ShoppingItem.self, .shopping).sorted { ($0.addedAt, $0.id.uuidString) < ($1.addedAt, $1.id.uuidString) },
+                              occasions: decode(Occasion.self, .occasion).sorted { ($0.month, $0.day, $0.name) < ($1.month, $1.day, $1.name) })
         return (state, skipped)
     }
 
