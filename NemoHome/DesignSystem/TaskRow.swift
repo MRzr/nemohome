@@ -120,9 +120,17 @@ struct AssigneeAvatars: View {
 
     var body: some View {
         let members = (task?.assigneeIDs ?? []).compactMap { store.member($0) }
-        HStack(spacing: -6) {
-            ForEach(members) { MemberAvatar(member: $0, size: size) }
+        // Overlapping, each on a solid disc with a light ring, so two people read as two.
+        HStack(spacing: -size * 0.35) {
+            ForEach(Array(members.enumerated()), id: \.element.id) { index, member in
+                MemberAvatar(member: member, size: size)
+                    .background(Circle().fill(Theme.card))
+                    .overlay(Circle().stroke(Theme.card, lineWidth: 1.5).padding(-1.5))
+                    .zIndex(Double(members.count - index))
+            }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(members.map(\.displayName).joined(separator: " a "))
     }
 }
 
