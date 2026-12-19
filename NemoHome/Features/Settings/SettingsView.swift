@@ -64,7 +64,7 @@ struct SettingsView: View {
                         }
                     }
                     LabeledContent {
-                        Text("Jen v tomto zařízení")
+                        Text(store.isCloudEnabled ? (store.isInJoinedHousehold ? "Zapnuto, sdílená domácnost" : "Zapnuto") : "Jen v tomto zařízení")
                     } label: {
                         Label("iCloud synchronizace", systemImage: "icloud")
                     }
@@ -99,7 +99,9 @@ struct SettingsView: View {
                 Section {
                     LabeledContent("Verze", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–")
                 } footer: {
-                    Text("Synchronizace a sdílení přes iCloud přibudou ve Fázi 4. Do té doby se data ukládají jen v tomto iPhonu.")
+                    Text(store.isCloudEnabled
+                         ? "Data se zálohují a synchronizují přes tvůj iCloud. Domácnost můžeš sdílet v Nastavení › Domácnost."
+                         : "iCloud není pro aplikaci zapnutý, data jsou jen v tomto iPhonu.")
                 }
             }
             .navigationTitle("Nastavení")
@@ -140,7 +142,7 @@ struct ProfileEditView: View {
                 ColorPickerRow(selection: $member.colorHex)
             }
         }
-        .navigationTitle(member.isCurrentUser ? "Můj profil" : member.displayName)
+        .navigationTitle(store.isMe(member) ? "Můj profil" : member.displayName)
         .onDisappear { store.updateMember(member) }
     }
 }
@@ -160,7 +162,7 @@ struct HouseholdSettingsView: View {
                     NavigationLink { ProfileEditView(member: m) } label: {
                         HStack {
                             MemberAvatar(member: m, size: 30)
-                            Text(m.displayName)
+                            Text(m.displayName + (store.isMe(m) ? " (já)" : ""))
                             Spacer()
                             Text(m.role == .owner ? "Správce" : "Člen").foregroundStyle(.secondary)
                         }
@@ -169,8 +171,9 @@ struct HouseholdSettingsView: View {
             } header: {
                 Text("Členové")
             } footer: {
-                Text("Pozvánky přes iCloud, odebrání člena a synchronizace mezi telefony přibudou ve Fázi 4. Teď jde o ukázkové členy.")
+                Text("Člen je jméno v aplikaci (komu úkol patří). Kdo má k domácnosti přístup, řídí pozvánka níže.")
             }
+            HouseholdSharingSection()
         }
         .navigationTitle("Domácnost")
         .onAppear { name = store.household.name }

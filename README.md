@@ -12,12 +12,41 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 | 1 | Architektura, datové modely, návrh obrazovek | hotovo |
 | 2 | UI prototyp se všemi hlavními obrazovkami a ukázkovými daty | hotovo, čeká na první sestavení v Xcode |
 | 3 | Core Data, plná perzistence, napojení na CloudKit model | hotovo (0.7.0) |
-| 4 | iCloud synchronizace a sdílení domácnosti (CKShare) | další |
-| 5 | Notifikace a ranní souhrn | |
+| 4 | iCloud synchronizace a sdílení domácnosti (CKShare) | hotovo (0.8.0), čeká na test na dvou iPhonech |
+| 5 | Notifikace a ranní souhrn | další |
 | 6 | Testy na zařízeních | |
 
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
+
+### Verze 0.8.0 – Fáze 4: iCloud a sdílení domácnosti
+
+- Databáze se zrcadlí do iCloudu (`NSPersistentCloudKitContainer`, kontejner `iCloud.cz.nemohome.app`).
+  Bez iCloudu aplikace funguje dál jen v telefonu.
+- Dva soubory: `NemoHome.sqlite` (soukromý iCloud: tvoje návyky, osobní připomínky, nastavení a tvoje
+  domácnost) a `NemoHome-shared.sqlite` (domácnost, kterou ti někdo nasdílel).
+- Nastavení › Domácnost › **Pozvat do domácnosti**: Apple obrazovka sdílení (Zprávy, Mail, odkaz),
+  seznam pozvaných a jejich stav. Sdílí se úkoly domácnosti, členové a místnosti; návyky a osobní
+  připomínky zůstávají soukromé.
+- Přijetí pozvánky: klepnutím na odkaz se aplikace otevře a domácnost se stáhne. Pak se zeptá
+  **„Kdo jsi?“** (vybereš existujícího člena, nebo přidáš sebe).
+- „Já“ je teď uložené v každém iPhonu zvlášť (dřív ve sdílených datech, což by u dvou lidí nefungovalo).
+- Když správce sdílení ukončí, jeho data zůstanou; kdo odejde, tomu se vrátí jeho vlastní domácnost.
+- Opravy z buildu na Macu: testy (⌘U) mají správný TEST_HOST, členové a kategorie mají po načtení
+  z databáze stálé pořadí (kategorie podle tvého řazení).
+
+#### Nastavení iCloudu v Xcode (jednou)
+
+1. `xcodegen generate`, otevřít projekt, target **NemoHome → Signing & Capabilities**, Team = Matějův účet.
+2. Capability **iCloud** by se měla objevit sama (z `project.yml`). Zkontroluj, že je zaškrtnuté
+   **CloudKit** a v Containers kontejner `iCloud.cz.nemohome.app`. Když tam chybí nebo je červený,
+   klikni na **+**, zadej `iCloud.cz.nemohome.app` a pak na šipku obnovení.
+3. **Push Notifications** a **Background Modes → Remote notifications** jsou taky v `project.yml`;
+   jen zkontroluj, že nejsou červené.
+4. Na obou iPhonech musí být přihlášený iCloud a aplikace nainstalovaná z Xcode (vývojové prostředí
+   CloudKitu). Matějův iPhone musí být v jeho vývojářském účtu jako zařízení (Xcode to udělá sám při instalaci).
+5. Schéma CloudKitu se v development prostředí vytvoří samo při prvním uložení. Pro TestFlight/App Store
+   je potřeba ho v [CloudKit Console](https://icloud.developer.apple.com) nasadit do Production.
 
 ### Verze 0.7.0 – Fáze 3: databáze
 
@@ -123,5 +152,4 @@ V Nastavení je jdou kdykoli obnovit.
 `NemoCore` je zkompilovaná a otestovaná (43 testů). Pokud Xcode u UI hlásí chyby, pošli je prosím
 (stačí zkopírovat výpis z Issue navigatoru) a opravím je.
 
-Až dojde na Fázi 4 (iCloud), bude potřeba ještě: capability iCloud + CloudKit kontejner,
-Push Notifications, Background Modes a `CKSharingSupported` v Info.plist. Přesný postup je ve specifikaci.
+Pro iCloud a sdílení (od 0.8.0) viz „Nastavení iCloudu v Xcode“ výše.

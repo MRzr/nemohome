@@ -523,3 +523,50 @@ final class StoredRecordTests: XCTestCase {
         XCTAssertEqual(back.skipped, 1)
     }
 }
+
+final class Phase4Tests: XCTestCase {
+    let today = LocalDate(2026, 12, 19)
+
+    private func sampleState() -> NemoState {
+        let s = SampleData.make(today: today)
+        return NemoState(planner: s.planner, household: s.household, members: s.members, rooms: s.rooms,
+                         categories: s.categories, notificationSettings: NotificationSettings())
+    }
+
+    /// The database returns rows in any order; the state must come back the same every time.
+    func testOrderSurvivesShuffledRecords() throws {
+        var state = sampleState()
+        state.categories = [
+            Category(name: "Zahrada", colorHex: "#00AA00", symbolName: "leaf", scope: .task),
+            Category(name: "Auto", colorHex: "#0000AA", symbolName: "car", scope: .task),
+            Category(name: "Mazlíčci", colorHex: "#AA0000", symbolName: "pawprint", scope: .task),
+        ]
+        let records = try RecordCodec.records(from: state)
+        let first = try XCTUnwrap(RecordCodec.state(from: records.shuffled())).state
+        let second = try XCTUnwrap(RecordCodec.state(from: records.reversed())).state
+        // Categories keep the order the user set (not alphabetical), and come back clean.
+        XCTAssertEqual(first.categories, state.categories)
+        XCTAssertEqual(second.categories, state.categories)
+        // Members: owner first, then by name – the same on every load.
+        XCTAssertEqual(first.members, second.members)
+        XCTAssertEqual(first.members.first?.role, .owner)
+        // Round trip again: no changes to write.
+        XCTAssertTrue(RecordCodec.changes(from: records, to: try RecordCodec.records(from: first)).isEmpty)
+    }
+
+    /// Each iPhone has its own "já": the shared data can't say who holds the phone.
+    func testDeviceMemberChoice() {
+        var state = sampleState()
+        let matej = HouseholdMember(displayName: "Matěj", avatarEmoji: "🐳", colorHex: "#60A5FA")
+        state.members.append(matej)
+        let flagged = state.members.first(where: \.isCurrentUser)
+        // Nothing chosen yet: the old flag (migration), else the first member.
+        XCTAssertEqual(state.member(forDevice: nil)?.id, flagged?.id)
+        // Chosen on this device wins over the shared flag.
+        XCTAssertEqual(state.member(forDevice: matej.id)?.id, matej.id)
+        XCTAssertTrue(state.knowsDeviceMember(matej.id))
+        // A member of another household (before joining) isn't known: the app asks "Kdo jsi?".
+        XCTAssertFalse(state.knowsDeviceMember(UUID()))
+        XCTAssertFalse(state.knowsDeviceMember(nil))
+    }
+}

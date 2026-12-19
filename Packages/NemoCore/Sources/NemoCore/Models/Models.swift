@@ -43,7 +43,8 @@ public struct HouseholdMember: Identifiable, Codable, Hashable, Sendable {
     public var colorHex: String
     public var role: Role
     public var status: Status
-    /// The member is the person using this device.
+    /// Before 0.8: "the person using this device". Shared data can't know that, so it is only
+    /// read once to migrate; the device keeps its own choice in `NemoStorage.deviceMemberID`.
     public var isCurrentUser: Bool
 
     public init(id: UUID = UUID(), displayName: String, avatarEmoji: String, colorHex: String,
@@ -101,6 +102,9 @@ public struct Category: Identifiable, Codable, Hashable, Sendable {
     public var colorHex: String
     public var symbolName: String
     public var scope: Scope
+    /// Position in the list, written only into the stored record (the database keeps no order).
+    /// In memory the order is the array order and this stays nil.
+    var sortIndex: Int?
 
     public init(id: UUID = UUID(), name: String, colorHex: String, symbolName: String, scope: Scope) {
         self.id = id

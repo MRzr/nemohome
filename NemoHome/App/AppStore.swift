@@ -1,4 +1,5 @@
 import Foundation
+import CloudKit
 import Observation
 import WidgetKit
 import NemoCore
@@ -31,6 +32,16 @@ final class AppStore {
     private var persisted: [StoredRecord] = []
     private var remoteChangeObserver: NSObjectProtocol?
 
+    /// Who uses this iPhone (kept on the device, not in the shared household).
+    private(set) var deviceMemberID: UUID?
+    /// True once this iPhone joined a household someone else shared.
+    private(set) var isInJoinedHousehold = false
+    /// The running app's store, for invitations opened from Messages or Mail (see `SceneDelegate`).
+    static weak var live: AppStore?
+    /// Set while a joined household is still downloading: nothing is written until it is complete,
+    /// so a placeholder household can never end up in someone else's shared data.
+    private var holdSaves = false
+
     struct Toast: Identifiable, Equatable {
         let id = UUID()
         let message: String
@@ -52,7 +63,8 @@ final class AppStore {
                 try? FileManager.default.copyItem(at: legacy, to: url)
             }
             jsonURL = url
-            database = CoreDataStore.open()
+            // 0.8: mirrored to iCloud. Without iCloud (signed out, capability missing) it stays local.
+            database = CoreDataStore.open(cloud: true)
         }
 
         var loaded: NemoState?
@@ -60,6 +72,8 @@ final class AppStore {
         if let database, let records = try? database.loadRecords(), let decoded = RecordCodec.state(from: records) {
             loaded = decoded.state
             persisted = records
+        } else if database?.hasJoinedHousehold == true {
+            holdSaves = true
         } else if let jsonURL, let saved = NemoStorage.load(from: jsonURL) {
             // 0.7: first start with the database – bring everything over from the old file.
             loaded = saved
@@ -77,6 +91,14 @@ final class AppStore {
         rooms = state.rooms
         categories = state.categories
         notificationSettings = state.notificationSettings
+
+        // 0.8: "who am I" moves from the shared data to this device.
+        deviceMemberID = inMemory ? state.member(forDevice: nil)?.id : NemoStorage.deviceMemberID
+        if deviceMemberID == nil, let migrated = state.member(forDevice: nil)?.id {
+            deviceMemberID = migrated
+            NemoStorage.deviceMemberID = migrated
+        }
+        isInJoinedHousehold = database?.hasJoinedHousehold ?? false
 
         planner.purgeTrash(olderThan: 30)
         // Version 0.3: the demo household chores from 0.2 are moved to the trash once
@@ -105,7 +127,9 @@ final class AppStore {
             try? FileManager.default.moveItem(at: jsonURL, to: backup)
         }
 
-        // Changes written by the widget (and in Phase 4 by iCloud) arrive here.
+        if !inMemory { AppStore.live = self }
+
+        // Changes written by the widget and arriving from iCloud land here.
         if let coordinator = database?.container.persistentStoreCoordinator {
             remoteChangeObserver = NotificationCenter.default.addObserver(
                 forName: .NSPersistentStoreRemoteChange, object: coordinator, queue: .main
@@ -119,8 +143,11 @@ final class AppStore {
 
     /// Shown in Settings.
     var storageDescription: String {
-        database != nil ? "Databáze v telefonu" : "Záložní soubor"
+        guard let database else { return "Záložní soubor" }
+        return database.isCloudEnabled ? "Databáze + iCloud" : "Databáze v telefonu"
     }
+
+    var isCloudEnabled: Bool { database?.isCloudEnabled ?? false }
 
     // MARK: - Persistence
 
@@ -131,6 +158,7 @@ final class AppStore {
 
     @discardableResult
     private func save() -> Bool {
+        if holdSaves { return true }
         do {
             if let database {
                 let records = try RecordCodec.records(from: currentState)
@@ -153,9 +181,22 @@ final class AppStore {
     func reloadFromDisk() {
         let state: NemoState
         if let database {
-            guard let records = try? database.loadRecords(), Set(records) != Set(persisted),
-                  let decoded = RecordCodec.state(from: records) else { return }
+            isInJoinedHousehold = database.hasJoinedHousehold
+            guard let records = try? database.loadRecords(), Set(records) != Set(persisted) else { return }
+            guard let decoded = RecordCodec.state(from: records) else {
+                // Your household vanished from the database (iCloud removes it when sharing is
+                // stopped). The app still has everything, so it writes it back instead of losing it.
+                // Not while a joined household is still arriving: that would mix two households.
+                if isInJoinedHousehold {
+                    holdSaves = true
+                } else if !records.contains(where: { $0.kind == .household }) {
+                    persisted = records
+                    save()
+                }
+                return
+            }
             persisted = records
+            holdSaves = false
             state = decoded.state
         } else if let jsonURL, let saved = NemoStorage.load(from: jsonURL) {
             state = saved
@@ -218,7 +259,14 @@ final class AppStore {
 
     // MARK: - Lookups
 
-    var me: HouseholdMember { members.first(where: \.isCurrentUser) ?? members[0] }
+    var me: HouseholdMember {
+        members.first { $0.id == deviceMemberID } ?? members.first(where: \.isCurrentUser) ?? members[0]
+    }
+
+    /// True when this iPhone doesn't know which member it belongs to (after joining a household).
+    var needsIdentity: Bool { !members.contains { $0.id == deviceMemberID && $0.status != .removed } }
+
+    func isMe(_ member: HouseholdMember) -> Bool { member.id == me.id }
     var activeMembers: [HouseholdMember] { members.filter { $0.status == .active } }
     var sortedRooms: [Room] { rooms.sorted { $0.sortIndex < $1.sortIndex } }
 
@@ -504,6 +552,63 @@ final class AppStore {
         guard let i = members.firstIndex(where: { $0.id == member.id }) else { return }
         members[i] = member
         save()
+    }
+
+    /// "Kdo jsi?": this iPhone belongs to an existing member.
+    func chooseMe(_ memberID: UUID) {
+        deviceMemberID = memberID
+        NemoStorage.deviceMemberID = memberID
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// "Kdo jsi?": a new member joins the household and this iPhone belongs to them.
+    func joinAsNewMember(name: String, emoji: String, colorHex: String) {
+        let member = HouseholdMember(displayName: name, avatarEmoji: emoji, colorHex: colorHex)
+        members.append(member)
+        save()
+        chooseMe(member.id)
+    }
+
+    // MARK: - Sharing (iCloud)
+
+    /// The household's invitation, created the first time.
+    func householdShare() async throws -> CKShare {
+        guard let database else { throw CoreDataStore.SharingError.iCloudOff }
+        return try await database.shareHousehold(title: household.name)
+    }
+
+    /// The existing invitation, if the household is shared (or was shared with you).
+    func existingShare() -> CKShare? { database?.existingShare() }
+
+    var cloudContainer: CKContainer? { database?.cloudContainer }
+
+    func persist(_ share: CKShare) { database?.persist(share) }
+
+    /// Called when someone stops sharing in the iCloud sharing screen.
+    func sharingStopped(_ share: CKShare) {
+        guard let database else { return }
+        if database.isOwner(of: share) {
+            show("Domácnost už není sdílená. Tvoje data zůstávají.", undo: false)
+        } else {
+            database.leaveJoinedHousehold(share)
+            show("Odešla/odešel jsi ze sdílené domácnosti", undo: false)
+        }
+    }
+
+    /// Accepts an invitation opened from Messages, Mail or a link.
+    func acceptInvite(_ metadata: CKShare.Metadata) {
+        guard let database else { return }
+        Task {
+            do {
+                try await database.accept(metadata)
+                isInJoinedHousehold = true
+                show("Připojeno k domácnosti \(metadata.share[CKShare.SystemFieldKey.title] as? String ?? ""). Data se stahují…",
+                     undo: false)
+                reloadFromDisk()
+            } catch {
+                show("Pozvánku se nepodařilo přijmout: \(error.localizedDescription)", undo: false)
+            }
+        }
     }
 
     func renameHousehold(_ name: String) {
