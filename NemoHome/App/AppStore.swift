@@ -247,6 +247,31 @@ final class AppStore {
         if now != today { today = now }
     }
 
+    // MARK: - Backup file
+
+    /// Everything in one JSON file, to move data to another install (e.g. TestFlight).
+    func backupData() throws -> Data {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        return try NemoBackup(state: currentState, meID: deviceMemberID, appVersion: version).encoded()
+    }
+
+    /// Replaces all data with the backup's (the old data can be brought back with Zpět until the next change).
+    func restore(from backup: NemoBackup) {
+        let state = backup.state
+        undoSnapshot = nil
+        planner = state.planner
+        household = state.household
+        members = state.members
+        rooms = Self.withMatchingIcons(state.rooms)
+        categories = state.categories
+        notificationSettings = state.notificationSettings
+        if let meID = backup.meID, members.contains(where: { $0.id == meID }) { chooseMe(meID) }
+        if save() {
+            show("Záloha obnovena: \(Czech.count(planner.habits.count, "návyk", "návyky", "návyků")), "
+                 + Czech.count(planner.activeTasks.count, "úkol", "úkoly", "úkolů"), undo: false)
+        }
+    }
+
     func resetToSampleData() {
         let sample = SampleData.make(today: today)
         planner = sample.planner

@@ -1,4 +1,6 @@
 import SwiftUI
+import CoreTransferable
+import UniformTypeIdentifiers
 import NemoCore
 
 enum Appearance: String, CaseIterable, Identifiable {
@@ -20,6 +22,16 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("appearance") private var appearance: Appearance = .system
     @State private var confirmReset = false
+    @State private var importingBackup = false
+    @State private var pendingBackup: NemoBackup?
+    @State private var backupError: String?
+
+    private var pendingBackupTitle: String {
+        guard let b = pendingBackup else { return "" }
+        let date = b.createdAt.formatted(date: .abbreviated, time: .shortened)
+        return "Obnovit zálohu z \(date)? \(Czech.count(b.state.planner.habits.count, "návyk", "návyky", "návyků")), "
+            + Czech.count(b.state.planner.activeTasks.count, "úkol", "úkoly", "úkolů") + "."
+    }
     @State private var confirmDeleteHome = false
 
     var body: some View {
@@ -79,6 +91,13 @@ struct SettingsView: View {
                     } label: {
                         Label("Data pro widgety", systemImage: "square.grid.2x2")
                     }
+                    ShareLink(item: BackupFile(store: store),
+                              preview: SharePreview(NemoBackup.fileName(on: store.today), image: Image(systemName: "doc"))) {
+                        Label("Uložit zálohu do souboru", systemImage: "square.and.arrow.up")
+                    }
+                    Button { importingBackup = true } label: {
+                        Label("Obnovit ze zálohy…", systemImage: "square.and.arrow.down")
+                    }
                     Button(role: .destructive) { confirmDeleteHome = true } label: {
                         Label("Smazat všechny úkoly domácnosti", systemImage: "house.slash")
                     }
@@ -110,6 +129,31 @@ struct SettingsView: View {
             .confirmationDialog("Přesunout všechny úkoly domácnosti do Koše? Půjdou obnovit 30 dní.",
                                 isPresented: $confirmDeleteHome, titleVisibility: .visible) {
                 Button("Přesunout do Koše", role: .destructive) { store.deleteAllHomeTasks() }
+            }
+            .fileImporter(isPresented: $importingBackup, allowedContentTypes: [.json]) { result in
+                do {
+                    let url = try result.get()
+                    let access = url.startAccessingSecurityScopedResource()
+                    defer { if access { url.stopAccessingSecurityScopedResource() } }
+                    pendingBackup = try NemoBackup.decode(Data(contentsOf: url))
+                } catch {
+                    backupError = error.localizedDescription
+                }
+            }
+            .confirmationDialog(pendingBackupTitle,
+                                isPresented: Binding(get: { pendingBackup != nil }, set: { if !$0 { pendingBackup = nil } }),
+                                titleVisibility: .visible) {
+                Button("Nahradit data zálohou", role: .destructive) {
+                    if let pendingBackup { store.restore(from: pendingBackup) }
+                    pendingBackup = nil
+                }
+            } message: {
+                Text("Všechno, co je teď v aplikaci, se nahradí obsahem zálohy.")
+            }
+            .alert("Zálohu nejde načíst", isPresented: Binding(get: { backupError != nil }, set: { if !$0 { backupError = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(backupError ?? "")
             }
             .confirmationDialog("Nahradit všechna data ukázkovými? Tvoje změny se ztratí.", isPresented: $confirmReset,
                                 titleVisibility: .visible) {
@@ -353,5 +397,20 @@ struct NotificationSettingsView: View {
     private func time(_ date: Date) -> TimeOfDay {
         let c = Calendar.current.dateComponents([.hour, .minute], from: date)
         return TimeOfDay(c.hour ?? 0, c.minute ?? 0)
+    }
+}
+
+/// The backup as a file for the share sheet (Soubory, AirDrop, Mail…).
+struct BackupFile: Transferable {
+    let store: AppStore
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(exportedContentType: .json) { file in
+            let data = try await MainActor.run { try file.store.backupData() }
+            let name = await MainActor.run { NemoBackup.fileName(on: file.store.today) }
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+            try data.write(to: url, options: .atomic)
+            return SentTransferredFile(url)
+        }
     }
 }
