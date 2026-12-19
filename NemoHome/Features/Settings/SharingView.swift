@@ -38,6 +38,14 @@ struct HouseholdSharingSection: View {
                     }
                 }
                 .disabled(preparing)
+                if !store.isInJoinedHousehold {
+                    Button {
+                        sendLink()
+                    } label: {
+                        Label("Poslat odkaz (Zprávy, WhatsApp…)", systemImage: "link")
+                    }
+                    .disabled(preparing)
+                }
             }
             if let error {
                 Text(error).font(.footnote).foregroundStyle(Theme.overdue)
@@ -47,7 +55,7 @@ struct HouseholdSharingSection: View {
         } footer: {
             Text(store.isInJoinedHousehold
                  ? "Jsi ve sdílené domácnosti. Úkoly domácnosti, členové a místnosti se synchronizují; návyky a osobní připomínky zůstávají jen tvoje."
-                 : "Pozvánku pošleš přes Zprávy, Mail nebo odkaz. Sdílí se úkoly domácnosti, členové a místnosti. Návyky a osobní připomínky zůstávají jen tvoje.")
+                 : "Pozvánku pošleš přes Zprávy, Mail nebo odkaz. Kdo dostane odkaz, může se připojit. Sdílí se úkoly domácnosti, členové a místnosti. Návyky a osobní připomínky zůstávají jen tvoje.")
         }
         .task {
             accountStatus = try? await store.cloudContainer?.accountStatus()
@@ -73,7 +81,28 @@ struct HouseholdSharingSection: View {
                 share = created
                 present(created)
             } catch {
-                self.error = "Pozvánku se nepodařilo připravit: \(error.localizedDescription)"
+                self.error = "Pozvánku se nepodařilo připravit: \(CoreDataStore.explain(error))"
+            }
+            preparing = false
+        }
+    }
+
+    /// Plain link through the normal share sheet: works in any app, also when Apple's
+    /// invitation screen can't find the other person's iCloud.
+    private func sendLink() {
+        error = nil
+        preparing = true
+        Task {
+            do {
+                let url = try await store.invitationLink()
+                share = store.existingShare()
+                UIPasteboard.general.url = url
+                let text = "Pojď do naší domácnosti v NEMO home 🐠 \(url.absoluteString)"
+                if !CloudSharingPresenter.presentActivity(items: [text]) {
+                    error = "Odkaz je zkopírovaný, vlož ho do zprávy."
+                }
+            } catch {
+                self.error = "Odkaz se nepodařilo připravit: \(CoreDataStore.explain(error))"
             }
             preparing = false
         }
@@ -126,11 +155,23 @@ enum CloudSharingPresenter {
         guard let top = topViewController() else { return false }
         share[CKShare.SystemFieldKey.title] = title
         let controller = UICloudSharingController(share: share, container: container)
-        controller.availablePermissions = [.allowPrivate, .allowReadWrite]
+        // "Kdo má přístup": only invited people, or anyone with the link.
+        controller.availablePermissions = [.allowPrivate, .allowPublic, .allowReadWrite]
         let delegate = Delegate(share: share, title: title, store: store, onClose: onClose)
         current = delegate
         controller.delegate = delegate
         // iPad needs an anchor; on iPhone this is ignored.
+        controller.popoverPresentationController?.sourceView = top.view
+        controller.popoverPresentationController?.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY,
+                                                                     width: 1, height: 1)
+        top.present(controller, animated: true)
+        return true
+    }
+
+    /// The ordinary share sheet (Zprávy, WhatsApp, Mail, Kopírovat).
+    static func presentActivity(items: [Any]) -> Bool {
+        guard let top = topViewController() else { return false }
+        let controller = UIActivityViewController(activityItems: items, applicationActivities: nil)
         controller.popoverPresentationController?.sourceView = top.view
         controller.popoverPresentationController?.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY,
                                                                      width: 1, height: 1)

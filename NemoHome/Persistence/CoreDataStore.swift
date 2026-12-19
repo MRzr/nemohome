@@ -1,5 +1,6 @@
 import CoreData
 import CloudKit
+import os
 import NemoCore
 
 /// The app's database: Core Data in the App Group container, shared with the widgets,
@@ -287,8 +288,33 @@ final class CoreDataStore: @unchecked Sendable {
         return (try? container.fetchShares(in: sharedStore))?.first
     }
 
+    /// Runs an iCloud step but gives up after `seconds`, so the screen never spins forever.
+    static func withTimeout<T: Sendable>(_ seconds: Double, _ step: String,
+                                         _ work: @escaping @Sendable () async throws -> T) async throws -> T {
+        try await withThrowingTaskGroup(of: T.self) { group in
+            group.addTask { try await work() }
+            group.addTask {
+                try await Task.sleep(for: .seconds(seconds))
+                throw SharingError.timedOut(step)
+            }
+            defer { group.cancelAll() }
+            do {
+                let result = try await group.next()!
+                return result
+            } catch {
+                sharingLog.error("\(step, privacy: .public) failed: \(String(describing: error), privacy: .public)")
+                throw error
+            }
+        }
+    }
+
     /// Creates the invitation for your household (or returns the existing one).
     func shareHousehold(title: String) async throws -> CKShare {
+        let container = UncheckedBox(self)
+        return try await Self.withTimeout(30, "Vytvoření pozvánky") { try await container.value.createShare(title: title) }
+    }
+
+    private func createShare(title: String) async throws -> CKShare {
         if let share = existingShare() { return share }
         guard isCloudEnabled, let root = householdRoot() else { throw SharingError.iCloudOff }
         let (_, share, _) = try await container.share([root], to: nil)
@@ -309,6 +335,37 @@ final class CoreDataStore: @unchecked Sendable {
         container.persistUpdatedShare(share, in: store, completion: { _, _ in })
     }
 
+    /// An invitation link anyone can open (for when sending through Apple's screen fails,
+    /// e.g. the other person's iCloud can't be found by phone number).
+    func invitationLink(title: String) async throws -> URL {
+        let share = try await shareHousehold(title: title)
+        if share.publicPermission == .none {
+            share.publicPermission = .readWrite
+            let box = UncheckedBox((container, share, privateStore))
+            _ = try await Self.withTimeout(30, "Uložení odkazu") {
+                try await box.value.0.persistUpdatedShare(box.value.1, in: box.value.2)
+            }
+        }
+        guard let url = share.url else { throw SharingError.noLink }
+        return url
+    }
+
+    /// Readable Czech text for what iCloud answered.
+    static func explain(_ error: Error) -> String {
+        sharingLog.error("sharing error: \(String(describing: error), privacy: .public)")
+        guard let ck = error as? CKError else { return error.localizedDescription }
+        switch ck.code {
+        case .notAuthenticated: return "V iPhonu není přihlášený iCloud."
+        case .networkUnavailable, .networkFailure: return "Není připojení k internetu."
+        case .quotaExceeded: return "Na iCloudu došlo místo."
+        case .badContainer, .missingEntitlement, .permissionFailure:
+            return "Aplikace nemá přístup ke svému iCloud kontejneru (chyba \(ck.code.rawValue))."
+        case .serverRejectedRequest, .invalidArguments, .unknownItem:
+            return "iCloud pozvánku odmítl – nejspíš ještě není nasazené schéma databáze v produkci (chyba \(ck.code.rawValue))."
+        default: return "\(ck.localizedDescription) (chyba \(ck.code.rawValue))"
+        }
+    }
+
     func isOwner(of share: CKShare) -> Bool {
         share.currentUserParticipant?.role == .owner || share.owner.userIdentity.userRecordID?.recordName == CKCurrentUserDefaultName
     }
@@ -321,8 +378,14 @@ final class CoreDataStore: @unchecked Sendable {
     }
 
     enum SharingError: LocalizedError {
-        case iCloudOff
-        var errorDescription: String? { "iCloud není v tomto iPhonu zapnutý nebo aplikace nemá iCloud oprávnění." }
+        case iCloudOff, noLink, timedOut(String)
+        var errorDescription: String? {
+            switch self {
+            case .timedOut(let step): "\(step): iCloud neodpověděl do 30 sekund. Zkontroluj připojení; pokud to trvá, iCloud databáze aplikace ještě není připravená v produkci."
+            case .iCloudOff: "iCloud není v tomto iPhonu zapnutý nebo aplikace nemá iCloud oprávnění."
+            case .noLink: "iCloud zatím nevrátil odkaz na pozvánku. Zkus to za chvilku znovu."
+            }
+        }
     }
 
     private static func record(from row: NSManagedObject) -> StoredRecord? {
@@ -394,4 +457,12 @@ final class CoreDataStore: @unchecked Sendable {
         model.entities = [root, record]
         return model
     }()
+}
+
+let sharingLog = Logger(subsystem: "cz.nemohome.app", category: "sharing")
+
+/// Carries a non-Sendable value into a timed task (used only from the main actor flow).
+struct UncheckedBox<T>: @unchecked Sendable {
+    let value: T
+    init(_ value: T) { self.value = value }
 }

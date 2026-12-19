@@ -748,8 +748,14 @@ final class AppStore {
 
     func persist(_ share: CKShare) { database?.persist(share) }
 
+    /// A link anyone can open to join the household.
+    func invitationLink() async throws -> URL {
+        guard let database else { throw CoreDataStore.SharingError.iCloudOff }
+        return try await database.invitationLink(title: household.name)
+    }
+
     func sharingFailed(_ error: Error) {
-        show("Pozvánku se nepodařilo uložit: \(error.localizedDescription)", undo: false)
+        show("Pozvánku se nepodařilo uložit: \(CoreDataStore.explain(error))", undo: false)
     }
 
     /// Called when someone stops sharing in the iCloud sharing screen.
