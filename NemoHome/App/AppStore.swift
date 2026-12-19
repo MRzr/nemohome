@@ -805,6 +805,30 @@ final class AppStore {
         }
     }
 
+    // MARK: - Vacation
+
+    /// The vacation that is planned or running now (a finished one is forgotten).
+    var vacation: Vacation? {
+        guard let v = notificationSettings.vacation, v.end >= today else { return nil }
+        return v
+    }
+
+    func startVacation(from start: LocalDate, to end: LocalDate, movesHomeTasks: Bool) {
+        let v = Vacation(start: max(start, today), end: end, movesHomeTasks: movesHomeTasks)
+        notificationSettings.vacation = v
+        var moved = 0
+        perform(nil) { moved = $0.startVacation(v, actor: me.id) }
+        let chores = moved > 0 ? " Domácí úkoly (\(moved)) počkají do \(CzechFormat.shortDate(v.returnDay))." : ""
+        show("🏖️ Hezkou dovolenou! Návyky jsou v klidu.\(chores)", undo: false)
+    }
+
+    func endVacation() {
+        guard let v = notificationSettings.vacation else { return }
+        notificationSettings.vacation = nil
+        perform(nil) { $0.endVacation(v, today: today) }
+        show("Vítej zpátky! 🐠", undo: false)
+    }
+
     // MARK: - Fish
 
     /// Sends a smiling or frowning fish to someone in the household; it pops up on their iPhone.

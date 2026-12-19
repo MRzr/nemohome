@@ -22,6 +22,8 @@ public enum NotificationPlanner {
         var result: [PlannedNotification] = []
         for offset in 0..<max(1, days) {
             let day = today.adding(days: offset)
+            // On vacation: no summaries, no habit nudges.
+            if settings.vacation?.contains(day) == true { continue }
             var forDay: [PlannedNotification] = []
 
             if settings.morningSummaryEnabled {

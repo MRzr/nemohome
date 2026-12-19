@@ -19,6 +19,9 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.12.2 – režim dovolená
+- Nastavení › **Režim dovolená**: zvolíš od–do a jestli posunout i domácí úkoly. Návyky se na ty dny pozastaví: série nespadne a do statistik se dny nepočítají. Domácí úkoly z doby dovolené (i ty po termínu) se přesunou na den po návratu jako nově naplánované, takže se neberou jako odložené ani pozdě splněné. Upozornění během dovolené nechodí. Dovolenou jde ukončit dřív nebo zrušit.
+
 ### Verze 0.12.1 – rybičky pro ostatní
 - Domov › Členové: u každého dalšího člena je 🐠. Přes něj mu pošleš **usměvavou 😊** nebo **zamračenou 😠 rybičku**. Druhému iPhonu přijde upozornění „Barbora ti posílá usměvavou rybičku.“ a poslední rybička se mu ukáže nahoře v Členech.
 - Rybička je záznam ve sdílené domácnosti (`FishNudge`, druh `nudge` v existující entitě `NemoRecord`), takže schéma CloudKitu se nemění. Po 14 dnech se maže.
