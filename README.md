@@ -19,6 +19,11 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.11.3 – jednotné Apple ikonky místností
+- Místnost dostane ikonku podle názvu (Kuchyně → vidlička a nůž, Koupelna → sprcha, Garáž → auto…, `RoomIcons`); dokud ikonku nevybereš ručně, mění se s názvem. Existující místnosti s obecným domečkem se při spuštění přepnou na odpovídající ikonku.
+- Sezónní úkoly v Domově mají místo emoji Apple ikonky ve stejném stylu jako místnosti.
+- Na šířku je mezi oběma polovinami v Dnes mezera.
+
 ### Verze 0.11.2 – „Na zítra“ a opravená šířka
 - U návyku v Dnes je při potažení doleva tlačítko **Na zítra**: denní návyk se dnes jen přeskočí; návyk „jednou za X dní/týdnů“ posune celou řadu o den (historie a série zůstávají podle původního plánu, `Habit.earlierRules`).
 - Rozložení na dvě poloviny se teď řídí skutečnou šířkou obrazovky (na šířku, aspoň 560 bodů), ne velikostní třídou – funguje i na iPhonech, které na šířku hlásí „regular“ výšku.

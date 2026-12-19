@@ -138,7 +138,7 @@ struct TodayView: View {
             Group {
                 if isWide {
                     // Landscape: greeting and calendar on the left, the day's list on the right.
-                    HStack(alignment: .top, spacing: 0) {
+                    HStack(alignment: .top, spacing: 24) {
                         List { topSections }
                             .nemoListStyle(background: false)
                             .containerRelativeFrame(.horizontal) { width, _ in width * 0.42 }

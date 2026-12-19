@@ -142,15 +142,20 @@ struct RoomFormView: View {
     @State private var name = ""
     @State private var symbol = "house"
     @State private var colorHex = "#14A39A"
+    /// Until an icon is tapped, the icon follows the room's name (Kuchyně → vidlička a nůž).
+    @State private var pickedByHand = false
 
     static let symbols = ["house", "fork.knife", "sofa", "bed.double", "teddybear", "shower", "toilet", "door.left.hand.open",
                           "desktopcomputer", "wrench.and.screwdriver", "leaf", "car", "washer", "tshirt", "pawprint",
-                          "dumbbell", "books.vertical", "stairs", "sun.max", "archivebox"]
+                          "dumbbell", "books.vertical", "stairs", "sun.max", "archivebox", "camera.macro"]
 
     var body: some View {
         NavigationStack {
             Form {
                 TextField("Název místnosti", text: $name)
+                    .onChange(of: name) { _, new in
+                        if !pickedByHand, let suggested = RoomIcons.suggestedSymbol(for: new) { symbol = suggested }
+                    }
                 Section("Ikona") {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5), spacing: 12) {
                         ForEach(Self.symbols, id: \.self) { s in
@@ -159,7 +164,7 @@ struct RoomFormView: View {
                                 .frame(width: 44, height: 44)
                                 .background(symbol == s ? Color(hex: colorHex).opacity(0.25) : .clear,
                                             in: RoundedRectangle(cornerRadius: 10))
-                                .onTapGesture { symbol = s }
+                                .onTapGesture { symbol = s; pickedByHand = true }
                                 .accessibilityAddTraits(.isButton)
                         }
                     }
@@ -186,7 +191,10 @@ struct RoomFormView: View {
                 }
             }
             .onAppear {
-                if let r = existing { name = r.name; symbol = r.symbolName; colorHex = r.colorHex }
+                if let r = existing {
+                    name = r.name; symbol = r.symbolName; colorHex = r.colorHex
+                    pickedByHand = r.symbolName != "house"
+                }
             }
         }
     }

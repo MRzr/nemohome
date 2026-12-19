@@ -17,7 +17,11 @@ struct SeasonalChoresCard: View {
                         .foregroundStyle(.secondary)
                     ForEach(expanded ? chores : Array(chores.prefix(4))) { chore in
                         HStack(spacing: 10) {
-                            Text(chore.emoji).font(.title3)
+                            Image(systemName: chore.symbol)
+                                .font(.body)
+                                .foregroundStyle(Theme.home)
+                                .frame(width: 34, height: 34)
+                                .background(Theme.home.opacity(0.15), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(chore.title).font(.subheadline)
                                 Text("Každý rok \(chore.czechMonth) · příště \(CzechFormat.shortDate(chore.nextDate(after: store.today)))")

@@ -3,31 +3,32 @@ import Foundation
 /// Once-a-year chores tied to a season: they come back in the same month every year.
 public struct SeasonalChore: Identifiable, Hashable, Sendable {
     public var id: String { title }
-    public let emoji: String
+    /// SF Symbol, same style as the room icons.
+    public let symbol: String
     public let title: String
     public let month: Int
     public let day: Int
 
-    public init(_ emoji: String, _ title: String, month: Int, day: Int = 1) {
-        self.emoji = emoji
+    public init(_ symbol: String, _ title: String, month: Int, day: Int = 1) {
+        self.symbol = symbol
         self.title = title
         self.month = month
         self.day = day
     }
 
     public static let all: [SeasonalChore] = [
-        .init("🌷", "Jarní úklid", month: 3, day: 20),
-        .init("🪟", "Umýt okna (jaro)", month: 4, day: 10),
-        .init("🚗", "Přezout na letní pneumatiky", month: 4, day: 1),
-        .init("🌱", "Zasít a přesadit kytky", month: 4, day: 15),
-        .init("🧥", "Uklidit zimní oblečení", month: 5, day: 1),
-        .init("❄️", "Vyčistit klimatizaci / ventilátory", month: 6, day: 1),
-        .init("🔥", "Odvzdušnit radiátory", month: 9, day: 15),
-        .init("🪟", "Umýt okna (podzim)", month: 10, day: 1),
-        .init("🚗", "Přezout na zimní pneumatiky", month: 10, day: 15),
-        .init("🍂", "Vyčistit okapy", month: 11, day: 1),
-        .init("🎄", "Předvánoční úklid", month: 12, day: 10),
-        .init("🔋", "Vyměnit baterie v hlásičích kouře", month: 1, day: 15),
+        .init("sparkles", "Jarní úklid", month: 3, day: 20),
+        .init("window.vertical.closed", "Umýt okna (jaro)", month: 4, day: 10),
+        .init("car", "Přezout na letní pneumatiky", month: 4, day: 1),
+        .init("leaf", "Zasít a přesadit kytky", month: 4, day: 15),
+        .init("tshirt", "Uklidit zimní oblečení", month: 5, day: 1),
+        .init("fan", "Vyčistit klimatizaci / ventilátory", month: 6, day: 1),
+        .init("heater.vertical", "Odvzdušnit radiátory", month: 9, day: 15),
+        .init("window.vertical.closed", "Umýt okna (podzim)", month: 10, day: 1),
+        .init("snowflake", "Přezout na zimní pneumatiky", month: 10, day: 15),
+        .init("cloud.rain", "Vyčistit okapy", month: 11, day: 1),
+        .init("gift", "Předvánoční úklid", month: 12, day: 10),
+        .init("smoke", "Vyměnit baterie v hlásičích kouře", month: 1, day: 15),
     ]
 
     /// The next date of this chore on or after `today`.

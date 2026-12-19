@@ -101,10 +101,10 @@ final class Phase5Tests: XCTestCase {
     // MARK: Seasonal
 
     func testSeasonalChoreComesBackEveryYear() {
-        let windows = SeasonalChore("🪟", "Umýt okna", month: 4, day: 10)
+        let windows = SeasonalChore("window.vertical.closed", "Umýt okna", month: 4, day: 10)
         XCTAssertEqual(windows.nextDate(after: today), LocalDate(2027, 4, 10))
         XCTAssertEqual(windows.nextDate(after: LocalDate(2027, 4, 10)), LocalDate(2027, 4, 10))
-        let christmas = SeasonalChore("🎄", "Předvánoční úklid", month: 12, day: 20)
+        let christmas = SeasonalChore("gift", "Předvánoční úklid", month: 12, day: 20)
         XCTAssertEqual(christmas.nextDate(after: today), LocalDate(2026, 12, 20))
         let next = RecurrenceEngine.dates(of: windows.rule(today: today), from: today, through: LocalDate(2028, 12, 31))
         XCTAssertEqual(next, [LocalDate(2027, 4, 10), LocalDate(2028, 4, 10)])
