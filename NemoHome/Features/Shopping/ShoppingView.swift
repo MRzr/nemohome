@@ -14,6 +14,7 @@ struct ShoppingView: View {
     @State private var dictating = false
     @State private var creating: ShoppingItem?
     @State private var editingCatalog: ShoppingItem?
+    @AppStorage("shoppingRecentOpen") private var recentOpen = true
     @State private var noting: ShoppingItem?
     @State private var noteText = ""
     @State private var isWide = false
@@ -177,14 +178,33 @@ struct ShoppingView: View {
     @ViewBuilder private func recentSection(_ recent: [ShoppingItem]) -> some View {
         if !recent.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                SectionHeader(title: "Naposledy nakupované", symbol: "clock.arrow.circlepath", color: Theme.home)
-                LazyVGrid(columns: columns, spacing: 10) {
-                    ForEach(recent) { item in
-                        ShoppingTile(emoji: item.emoji, name: item.name, note: "",
-                                     color: Color(hex: item.category.colorHex), isOnList: false) {
-                            withAnimation(.spring(duration: 0.35)) { store.putBack(item) }
+                Button {
+                    withAnimation(.snappy) { recentOpen.toggle() }
+                } label: {
+                    HStack {
+                        SectionHeader(title: "Naposledy nakupované", symbol: "clock.arrow.circlepath", color: Theme.home)
+                        Spacer()
+                        Text(recentOpen ? "Skrýt" : "Ukázat \(recent.count)")
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(.secondary)
+                        Image(systemName: "chevron.down")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .rotationEffect(.degrees(recentOpen ? 0 : -90))
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(recentOpen ? "Skrýt naposledy nakupované" : "Ukázat naposledy nakupované")
+                if recentOpen {
+                    LazyVGrid(columns: columns, spacing: 10) {
+                        ForEach(recent) { item in
+                            ShoppingTile(emoji: item.emoji, name: item.name, note: "",
+                                         color: Color(hex: item.category.colorHex), isOnList: false) {
+                                withAnimation(.spring(duration: 0.35)) { store.putBack(item) }
+                            }
+                            .contextMenu { menu(for: item, onList: false) }
                         }
-                        .contextMenu { menu(for: item, onList: false) }
                     }
                 }
             }
