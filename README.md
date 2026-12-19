@@ -1,0 +1,67 @@
+# NEMO home
+
+Nativní iOS aplikace (iOS 18+, SwiftUI) pro osobní návyky, připomínky a správu domácnosti.
+Ikona: rybička před domečkem.
+
+Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
+
+## Stav
+
+| Fáze | Obsah | Stav |
+| --- | --- | --- |
+| 1 | Architektura, datové modely, návrh obrazovek | hotovo |
+| 2 | UI prototyp se všemi hlavními obrazovkami a ukázkovými daty | hotovo, čeká na první sestavení v Xcode |
+| 3 | Core Data, plná perzistence, napojení na CloudKit model | další |
+| 4 | iCloud synchronizace a sdílení domácnosti (CKShare) | |
+| 5 | Notifikace a ranní souhrn | |
+| 6 | Testy na zařízeních | |
+
+Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
+statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
+
+## Struktura
+
+```
+project.yml              XcodeGen specifikace (z ní vznikne NemoHome.xcodeproj)
+NemoHome/                aplikace (SwiftUI)
+  App/                   vstupní bod, AppStore (stav + všechny akce)
+  DesignSystem/          barvy, komponenty, řádek úkolu a návyku
+  Features/              Today, Habits, Home, Calendar, Statistics, Settings, QuickAdd
+  Resources/             Assets (ikona aplikace, akcentová barva)
+Packages/NemoCore/       čistá business logika bez UI, s unit testy
+  Recurrence/            RecurrenceRule + RecurrenceEngine
+  Planner/               akce nad úkoly (splnit, přeskočit, odložit, vrátit, upravit, smazat)
+  Stats/                 streaky, úspěšnost, statistiky úkolů a domácnosti, CSV export
+  QuickAdd/              rozpoznání „vyčistit troubu každé 2 měsíce kuchyně“
+tools/make_icon.py       vygeneruje ikonu aplikace (Python + Pillow)
+```
+
+## Sestavení na Macu (pro Matěje)
+
+Potřeba: macOS s Xcode 16 nebo novějším, [Homebrew](https://brew.sh).
+
+1. Naklonuj repozitář:
+   ```sh
+   git clone https://github.com/MRzr/nemohome.git && cd nemohome
+   ```
+2. Nainstaluj XcodeGen a vygeneruj projekt:
+   ```sh
+   brew install xcodegen
+   xcodegen generate
+   open NemoHome.xcodeproj
+   ```
+3. V Xcode vyber target **NemoHome → Signing & Capabilities**, zaškrtni *Automatically manage signing*
+   a jako **Team** vyber svůj Apple Developer účet. Pokud bundle ID `cz.nemohome.app` nejde zaregistrovat,
+   změň ho (např. `cz.<tvoje-jmeno>.nemohome`) i v `project.yml`.
+4. Vyber simulátor (např. iPhone 16) nebo připojený iPhone a stiskni **⌘R**.
+5. Logické testy: `cd Packages/NemoCore && swift test` (nebo otevři balíček v Xcode a ⌘U).
+
+Při prvním spuštění se načtou ukázková data (domácnost, místnosti, úkoly, návyky s historií).
+V Nastavení je jdou kdykoli obnovit.
+
+**Kód aplikace zatím nikdo nesestavil v Xcode** (vznikal na Linuxu, kde iOS SDK není). Logika v
+`NemoCore` je zkompilovaná a otestovaná (43 testů). Pokud Xcode u UI hlásí chyby, pošli je prosím
+(stačí zkopírovat výpis z Issue navigatoru) a opravím je.
+
+Až dojde na Fázi 4 (iCloud), bude potřeba ještě: capability iCloud + CloudKit kontejner,
+Push Notifications, Background Modes a `CKSharingSupported` v Info.plist. Přesný postup je ve specifikaci.

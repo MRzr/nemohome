@@ -1,0 +1,389 @@
+import Foundation
+import Observation
+import NemoCore
+
+/// Everything the app shows, plus the actions behind every button.
+///
+/// Phase 2 keeps the state in a JSON file in Application Support, so the prototype
+/// already remembers changes. Phase 3 swaps this for Core Data + CloudKit behind the
+/// same API; the views won't change.
+@Observable
+@MainActor
+final class AppStore {
+    var planner: Planner
+    var household: Household
+    var members: [HouseholdMember]
+    var rooms: [Room]
+    var categories: [NemoCore.Category]
+    var notificationSettings: NotificationSettings
+    var today: LocalDate
+    var toast: Toast?
+    /// Bumped on every completion; drives the success haptic.
+    var successTick = 0
+
+    private var undoSnapshot: Planner?
+    private let fileURL: URL?
+
+    struct Toast: Identifiable, Equatable {
+        let id = UUID()
+        let message: String
+        let canUndo: Bool
+    }
+
+    struct SavedState: Codable {
+        var planner: Planner
+        var household: Household
+        var members: [HouseholdMember]
+        var rooms: [Room]
+        var categories: [NemoCore.Category]
+        var notificationSettings: NotificationSettings
+    }
+
+    init(inMemory: Bool = false) {
+        let today = LocalDate.today()
+        self.today = today
+        if inMemory {
+            fileURL = nil
+        } else {
+            let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            fileURL = dir.appendingPathComponent("nemo-state.json")
+        }
+        if let fileURL, let data = try? Data(contentsOf: fileURL),
+           let saved = try? JSONDecoder().decode(SavedState.self, from: data) {
+            planner = saved.planner
+            household = saved.household
+            members = saved.members
+            rooms = saved.rooms
+            categories = saved.categories
+            notificationSettings = saved.notificationSettings
+        } else {
+            let sample = SampleData.make(today: today)
+            planner = sample.planner
+            household = sample.household
+            members = sample.members
+            rooms = sample.rooms
+            categories = sample.categories
+            notificationSettings = NotificationSettings()
+        }
+        planner.purgeTrash(olderThan: 30)
+    }
+
+    static let preview = AppStore(inMemory: true)
+
+    // MARK: - Persistence
+
+    private func save() {
+        guard let fileURL else { return }
+        let state = SavedState(planner: planner, household: household, members: members, rooms: rooms,
+                               categories: categories, notificationSettings: notificationSettings)
+        do {
+            let data = try JSONEncoder().encode(state)
+            try data.write(to: fileURL, options: .atomic)
+        } catch {
+            show("Uložení se nepovedlo: \(error.localizedDescription)", undo: false)
+        }
+    }
+
+    /// Called when the app becomes active, so "today" rolls over at midnight.
+    func refreshDay() {
+        let now = LocalDate.today()
+        if now != today { today = now }
+    }
+
+    func resetToSampleData() {
+        let sample = SampleData.make(today: today)
+        planner = sample.planner
+        household = sample.household
+        members = sample.members
+        rooms = sample.rooms
+        categories = sample.categories
+        save()
+        show("Ukázková data obnovena", undo: false)
+    }
+
+    // MARK: - Toast + undo
+
+    private func show(_ message: String, undo: Bool = true) {
+        toast = Toast(message: message, canUndo: undo && undoSnapshot != nil)
+    }
+
+    /// Runs a planner change with an undo snapshot and saves.
+    private func perform(_ message: String?, _ change: (inout Planner) throws -> Void) {
+        let before = planner
+        do {
+            try change(&planner)
+            undoSnapshot = before
+            save()
+            if let message { show(message) }
+        } catch {
+            planner = before
+            show("Akci nelze provést", undo: false)
+        }
+    }
+
+    func undo() {
+        guard let snapshot = undoSnapshot else { return }
+        planner = snapshot
+        undoSnapshot = nil
+        toast = nil
+        save()
+    }
+
+    // MARK: - Lookups
+
+    var me: HouseholdMember { members.first(where: \.isCurrentUser) ?? members[0] }
+    var activeMembers: [HouseholdMember] { members.filter { $0.status == .active } }
+    var sortedRooms: [Room] { rooms.sorted { $0.sortIndex < $1.sortIndex } }
+
+    func task(_ id: UUID) -> TaskItem? { planner.task(id) }
+    func task(for occ: TaskOccurrence) -> TaskItem? { planner.task(occ.taskID) }
+    func room(_ id: UUID?) -> Room? { id.flatMap { id in rooms.first { $0.id == id } } }
+    func member(_ id: UUID?) -> HouseholdMember? { id.flatMap { id in members.first { $0.id == id } } }
+    func category(_ id: UUID?) -> NemoCore.Category? { id.flatMap { id in categories.first { $0.id == id } } }
+
+    func title(of occ: TaskOccurrence) -> String {
+        occ.overrideTitle ?? task(for: occ)?.title ?? occ.titleSnapshot
+    }
+
+    // MARK: - Today
+
+    var summary: DailySummary { DailySummary.build(planner: planner, today: today, memberID: me.id) }
+
+    var overdue: [TaskOccurrence] { planner.overdueOccurrences(today: today) }
+
+    /// Today's occurrences of one kind: open first, then done/skipped.
+    func todayOccurrences(_ kind: TaskItem.Kind) -> [TaskOccurrence] {
+        let open = planner.openOccurrences(on: today)
+        let closed = planner.closedOccurrences(on: today)
+        return (open + closed).filter { task(for: $0)?.kind == kind }.sorted(by: occurrenceOrder)
+    }
+
+    func upcoming(days: Int = 7) -> [TaskOccurrence] {
+        planner.upcomingOccurrences(after: today, through: today.adding(days: days))
+    }
+
+    /// Open before closed; then by time, priority and title.
+    func occurrenceOrder(_ a: TaskOccurrence, _ b: TaskOccurrence) -> Bool {
+        if a.isOpen != b.isOpen { return a.isOpen }
+        if a.effectiveDate != b.effectiveDate { return a.effectiveDate < b.effectiveDate }
+        let ta = a.overrideTime ?? task(for: a)?.dueTime
+        let tb = b.overrideTime ?? task(for: b)?.dueTime
+        if ta != tb { return (ta ?? TimeOfDay(24, 0)) < (tb ?? TimeOfDay(24, 0)) }
+        let pa = task(for: a)?.priority ?? .none, pb = task(for: b)?.priority ?? .none
+        if pa != pb { return pa > pb }
+        return title(of: a).localizedCompare(title(of: b)) == .orderedAscending
+    }
+
+    var activeHabits: [Habit] {
+        planner.habits.filter { !$0.isArchived }.sorted { $0.sortIndex < $1.sortIndex }
+    }
+
+    /// Habits that belong on a given day (scheduled, or quota habits still short of their target).
+    func habits(on day: LocalDate) -> [Habit] {
+        activeHabits.filter { habit in
+            let status = habitStatus(habit, on: day)
+            return status != .notScheduled && status != .paused
+        }
+    }
+
+    func habitStatus(_ habit: Habit, on day: LocalDate) -> HabitDayStatus {
+        HabitStats.status(of: habit, on: day, today: today, completions: planner.habitCompletions)
+    }
+
+    func habitSummary(_ habit: Habit) -> HabitSummary {
+        HabitStats.summary(of: habit, today: today, completions: planner.habitCompletions)
+    }
+
+    func doneSlots(_ habit: Habit, on day: LocalDate) -> Int {
+        Set(planner.habitCompletions.filter { $0.habitID == habit.id && $0.date == day && $0.status == .done }.map(\.slot)).count
+    }
+
+    // MARK: - Task actions
+
+    func complete(_ occ: TaskOccurrence, note: String = "") {
+        perform("Splněno: \(title(of: occ))") {
+            _ = try $0.complete(occ.id, on: today, by: me.id, note: note)
+        }
+        successTick += 1
+    }
+
+    func skip(_ occ: TaskOccurrence) {
+        perform("Přeskočeno: \(title(of: occ))") { _ = try $0.skip(occ.id, on: today, by: me.id) }
+    }
+
+    func postpone(_ occ: TaskOccurrence, to date: LocalDate) {
+        perform("Přesunuto na \(CzechFormat.relative(date, today: today).lowercased())") {
+            try $0.postpone(occ.id, to: date, by: me.id)
+        }
+    }
+
+    func postponeToTomorrow(_ occ: TaskOccurrence) {
+        postpone(occ, to: max(today, occ.effectiveDate).adding(days: 1))
+    }
+
+    func reopen(_ occ: TaskOccurrence) {
+        perform("Vráceno mezi otevřené") { try $0.reopen(occ.id, by: me.id) }
+    }
+
+    func setNote(_ note: String, on occ: TaskOccurrence) {
+        perform(nil) { try $0.setNote(note, on: occ.id) }
+    }
+
+    func editOccurrenceOnly(_ occ: TaskOccurrence, title: String?, time: TimeOfDay?, date: LocalDate?) {
+        perform("Upraven jen tento výskyt") {
+            try $0.editOccurrenceOnly(occ.id, title: title, time: time, date: date, by: me.id)
+        }
+    }
+
+    func addTask(_ task: TaskItem, date: LocalDate) {
+        var task = task
+        task.createdBy = me.id
+        perform("Přidáno: \(task.title)") { _ = $0.addTask(task, date: date, actor: me.id) }
+    }
+
+    func updateTask(_ task: TaskItem) {
+        perform("Uloženo") { try $0.updateTask(task, today: today, by: me.id) }
+    }
+
+    func deleteTask(_ taskID: UUID) {
+        let name = task(taskID)?.title ?? ""
+        perform("Smazáno: \(name)") { try $0.deleteTask(taskID) }
+    }
+
+    func restoreTask(_ taskID: UUID) {
+        perform("Obnoveno") { try $0.restoreTask(taskID) }
+    }
+
+    func duplicateTask(_ taskID: UUID) {
+        perform("Zduplikováno") { _ = try $0.duplicateTask(taskID, today: today, actor: me.id) }
+    }
+
+    func emptyTrash() {
+        perform("Koš vysypán") { $0.purgeTrash(olderThan: 0, now: Date().addingTimeInterval(1)) }
+    }
+
+    // MARK: - Habit actions
+
+    /// One tap: marks the next check-in done; when all are done, a tap clears the day.
+    func toggleHabit(_ habit: Habit, on day: LocalDate? = nil) {
+        let day = day ?? today
+        let done = doneSlots(habit, on: day)
+        if done >= habit.timesPerDay {
+            perform(nil) { p in
+                for slot in 0..<habit.timesPerDay { p.setHabit(habit.id, on: day, slot: slot, status: nil) }
+            }
+        } else {
+            perform(done + 1 == habit.timesPerDay ? "\(habit.emoji) \(habit.name) splněno" : nil) {
+                $0.setHabit(habit.id, on: day, slot: done, status: .done)
+            }
+            successTick += 1
+        }
+    }
+
+    func setHabit(_ habit: Habit, on day: LocalDate, status: HabitCheckStatus?) {
+        let message: String? = switch status {
+        case .done: "Splněno"
+        case .skipped: "Přeskočeno – nepočítá se jako splněné"
+        case .missed: "Zapsáno jako nesplněné"
+        case nil: nil
+        }
+        perform(message) { p in
+            for slot in 0..<max(1, habit.timesPerDay) { p.setHabit(habit.id, on: day, slot: slot, status: status) }
+        }
+    }
+
+    func addHabit(_ habit: Habit) {
+        var habit = habit
+        habit.sortIndex = (planner.habits.map(\.sortIndex).max() ?? -1) + 1
+        perform("Návyk přidán") { $0.addHabit(habit) }
+    }
+
+    func updateHabit(_ habit: Habit) { perform("Uloženo") { $0.updateHabit(habit) } }
+    func deleteHabit(_ habit: Habit) { perform("Návyk smazán") { $0.deleteHabit(habit.id) } }
+    func pauseHabit(_ habit: Habit) { perform("Návyk pozastaven, historie zůstává") { $0.pauseHabit(habit.id, from: today) } }
+    func resumeHabit(_ habit: Habit) { perform("Návyk znovu běží") { $0.resumeHabit(habit.id, on: today) } }
+
+    func moveHabits(_ visible: [Habit], from source: IndexSet, to destination: Int) {
+        var ordered = visible
+        ordered.move(fromOffsets: source, toOffset: destination)
+        let visibleIDs = Set(visible.map(\.id))
+        ordered += activeHabits.filter { !visibleIDs.contains($0.id) }
+        perform(nil) { p in
+            for (i, habit) in ordered.enumerated() {
+                if let idx = p.habits.firstIndex(where: { $0.id == habit.id }) { p.habits[idx].sortIndex = i }
+            }
+        }
+    }
+
+    // MARK: - Rooms, categories, settings
+
+    func addRoom(_ room: Room) {
+        var room = room
+        room.sortIndex = (rooms.map(\.sortIndex).max() ?? -1) + 1
+        rooms.append(room)
+        save()
+        show("Místnost přidána", undo: false)
+    }
+
+    func updateRoom(_ room: Room) {
+        guard let i = rooms.firstIndex(where: { $0.id == room.id }) else { return }
+        rooms[i] = room
+        save()
+    }
+
+    /// Deletes the room; its chores go to the trash (restorable for 30 days).
+    func deleteRoom(_ room: Room) {
+        let taskIDs = planner.activeTasks.filter { $0.roomID == room.id }.map(\.id)
+        perform(nil) { p in for id in taskIDs { try p.deleteTask(id) } }
+        rooms.removeAll { $0.id == room.id }
+        save()
+        show("Místnost smazána, úkoly jsou v Koši", undo: false)
+    }
+
+    func moveRooms(from source: IndexSet, to destination: Int) {
+        var ordered = sortedRooms
+        ordered.move(fromOffsets: source, toOffset: destination)
+        for (i, room) in ordered.enumerated() {
+            if let idx = rooms.firstIndex(where: { $0.id == room.id }) { rooms[idx].sortIndex = i }
+        }
+        save()
+    }
+
+    func addCategory(_ category: NemoCore.Category) {
+        categories.append(category)
+        save()
+    }
+
+    func deleteCategory(_ category: NemoCore.Category) {
+        categories.removeAll { $0.id == category.id }
+        save()
+    }
+
+    func updateNotificationSettings(_ settings: NotificationSettings) {
+        notificationSettings = settings
+        save()
+    }
+
+    func updateMember(_ member: HouseholdMember) {
+        guard let i = members.firstIndex(where: { $0.id == member.id }) else { return }
+        members[i] = member
+        save()
+    }
+
+    func renameHousehold(_ name: String) {
+        household.name = name
+        save()
+    }
+
+    // MARK: - Search
+
+    func search(_ text: String) -> [TaskItem] {
+        let query = text.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { return [] }
+        return planner.activeTasks.filter {
+            $0.title.localizedStandardContains(query) || $0.notes.localizedStandardContains(query)
+                || (room($0.roomID)?.name.localizedStandardContains(query) ?? false)
+        }
+    }
+}

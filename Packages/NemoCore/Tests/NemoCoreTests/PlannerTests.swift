@@ -219,3 +219,42 @@ final class HabitStatsTests: XCTestCase {
         XCTAssertEqual(s.totalDone, 9)
     }
 }
+
+final class QuickParserTests: XCTestCase {
+    let today = LocalDate(2026, 12, 19) // Saturday
+    let parser = QuickParser(roomNames: Room.presets().map(\.name))
+
+    func testRecurringChoreWithRoom() {
+        let r = parser.parse("vyčistit troubu každé 2 měsíce kuchyně", today: today)
+        XCTAssertEqual(r.title, "Vyčistit troubu")
+        XCTAssertEqual(r.roomName, "Kuchyně")
+        XCTAssertEqual(r.rule?.frequency, .monthly(interval: 2, day: .day(19)))
+    }
+
+    func testDateTimeAndPriority() {
+        let r = parser.parse("koupit dárek zítra 18:00 !", today: today)
+        XCTAssertEqual(r.title, "Koupit dárek")
+        XCTAssertEqual(r.date, LocalDate(2026, 12, 20))
+        XCTAssertEqual(r.time, TimeOfDay(18, 0))
+        XCTAssertEqual(r.priority, .high)
+        XCTAssertNil(r.rule)
+    }
+
+    func testWeekdayDateAndQuota() {
+        XCTAssertEqual(parser.parse("zavolat na úřad v pondělí", today: today).date, LocalDate(2026, 12, 21))
+        let r = parser.parse("cvičení 3× týdně", today: today)
+        XCTAssertEqual(r.title, "Cvičení")
+        XCTAssertEqual(r.rule?.frequency, .timesPerWeek(3))
+    }
+
+    func testNamedWeekdayRuleAndLocativeRoom() {
+        let r = parser.parse("vyčistit sprchový kout každý čtvrtek v koupelně", today: today)
+        XCTAssertEqual(r.title, "Vyčistit sprchový kout")
+        XCTAssertEqual(r.roomName, "Koupelna")
+        XCTAssertEqual(r.rule?.frequency, .weekly(interval: 1, weekdays: [.thursday]))
+    }
+
+    func testExplicitDate() {
+        XCTAssertEqual(parser.parse("zaplatit pojistku 5.1.", today: today).date, LocalDate(2027, 1, 5))
+    }
+}

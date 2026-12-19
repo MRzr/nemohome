@@ -1,0 +1,220 @@
+import SwiftUI
+import NemoCore
+
+/// Rounded card used for every section on Today and in details.
+struct Card<Content: View>: View {
+    var padding: CGFloat = Theme.padding
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) { content }
+            .padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+    }
+}
+
+struct SectionHeader: View {
+    let title: String
+    var symbol: String? = nil
+    var color: Color = .secondary
+    var trailing: String? = nil
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if let symbol {
+                Image(systemName: symbol).foregroundStyle(color)
+            }
+            Text(title).font(.headline)
+            Spacer()
+            if let trailing {
+                Text(trailing).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct ProgressRing: View {
+    let progress: Double
+    var lineWidth: CGFloat = 8
+    var color: Color = Theme.brand
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(color.opacity(0.18), lineWidth: lineWidth)
+            Circle()
+                .trim(from: 0, to: max(0.001, min(1, progress)))
+                .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .animation(.spring(duration: 0.5), value: progress)
+        }
+        .accessibilityLabel("Dokončeno \(Int(progress * 100)) procent")
+    }
+}
+
+struct MemberAvatar: View {
+    let member: HouseholdMember
+    var size: CGFloat = 24
+
+    var body: some View {
+        Text(member.avatarEmoji)
+            .font(.system(size: size * 0.6))
+            .frame(width: size, height: size)
+            .background(Color(hex: member.colorHex).opacity(0.25), in: Circle())
+            .overlay(Circle().stroke(Color(hex: member.colorHex), lineWidth: 1.5))
+            .accessibilityLabel(member.displayName)
+    }
+}
+
+struct Chip: View {
+    let text: String
+    var symbol: String? = nil
+    var color: Color = .secondary
+
+    var body: some View {
+        HStack(spacing: 3) {
+            if let symbol { Image(systemName: symbol) }
+            Text(text).lineLimit(1)
+        }
+        .font(.caption)
+        .foregroundStyle(color)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 3)
+        .background(color.opacity(0.12), in: Capsule())
+    }
+}
+
+/// Bottom toast with an optional Undo button. Disappears after 4 s.
+struct ToastView: View {
+    let toast: AppStore.Toast
+    let undo: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(toast.message)
+                .font(.subheadline)
+                .lineLimit(2)
+            Spacer(minLength: 0)
+            if toast.canUndo {
+                Button("Zpět", action: undo)
+                    .font(.subheadline.bold())
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+        .padding(.horizontal)
+    }
+}
+
+/// Picks a date for "Odložit na konkrétní datum" or moving in the calendar.
+struct DatePickSheet: View {
+    let title: String
+    let initial: LocalDate
+    let onPick: (LocalDate) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var date = Date()
+
+    var body: some View {
+        NavigationStack {
+            DatePicker(title, selection: $date, displayedComponents: .date)
+                .datePickerStyle(.graphical)
+                .environment(\.locale, CzechFormat.locale)
+                .padding()
+                .navigationTitle(title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Zrušit") { dismiss() } }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Přesunout") {
+                            onPick(LocalDate(date: date))
+                            dismiss()
+                        }
+                    }
+                }
+        }
+        .presentationDetents([.medium, .large])
+        .onAppear { date = initial.startOfDay() }
+    }
+}
+
+/// Simple empty state inside a card.
+struct EmptyHint: View {
+    let text: String
+    var symbol: String = "checkmark.circle"
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol).foregroundStyle(Theme.done)
+            Text(text).foregroundStyle(.secondary)
+        }
+        .font(.subheadline)
+        .padding(.vertical, 6)
+    }
+}
+
+/// Grid of small squares for a habit's history (done / skipped / missed / paused).
+struct HabitHeatmap: View {
+    let habit: Habit
+    let days: [LocalDate]
+    let status: (LocalDate) -> HabitDayStatus
+    var cell: CGFloat = 14
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(cell), spacing: 4), count: 7), spacing: 4) {
+            ForEach(days, id: \.self) { day in
+                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                    .fill(color(for: status(day)))
+                    .frame(width: cell, height: cell)
+                    .accessibilityLabel("\(CzechFormat.shortDate(day)): \(label(for: status(day)))")
+            }
+        }
+    }
+
+    func color(for status: HabitDayStatus) -> Color {
+        let base = Color(hex: habit.colorHex)
+        switch status {
+        case .done: return base
+        case .partial: return base.opacity(0.5)
+        case .skipped: return Theme.skipped.opacity(0.5)
+        case .missed: return Theme.overdue.opacity(0.35)
+        case .paused: return Theme.subtle
+        case .pending: return base.opacity(0.15)
+        case .notScheduled: return Theme.subtle.opacity(0.5)
+        }
+    }
+
+    func label(for status: HabitDayStatus) -> String {
+        switch status {
+        case .done: return "splněno"
+        case .partial: return "částečně"
+        case .skipped: return "přeskočeno"
+        case .missed: return "nesplněno"
+        case .paused: return "pozastaveno"
+        case .pending: return "čeká"
+        case .notScheduled: return "nenaplánováno"
+        }
+    }
+}
+
+/// Legend for heatmaps and the calendar.
+struct StatusLegend: View {
+    var items: [(String, Color)] = [
+        ("Splněno", Theme.done), ("Přeskočeno", Theme.skipped), ("Nesplněno", Theme.overdue), ("Odloženo", Theme.postponed),
+    ]
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ForEach(items.indices, id: \.self) { i in
+                HStack(spacing: 4) {
+                    Circle().fill(items[i].1).frame(width: 8, height: 8)
+                    Text(items[i].0)
+                }
+            }
+        }
+        .font(.caption2)
+        .foregroundStyle(.secondary)
+    }
+}
