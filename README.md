@@ -19,6 +19,10 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.11.4 – dvě poloviny všude a sezónní úkoly s místností
+- Na šířku (iPhone Duo) jsou na dvě poloviny všechny karty: Návyky (ráno | večer), Domov (členové | místnosti), Statistiky (přehled | návyky a domácnost).
+- Plus u sezónního úkolu otevře malý formulář: místnost (pneumatiky předvybere garáž, okapy zahradu…) a kdo to má na starosti (i více lidí).
+
 ### Verze 0.11.3 – jednotné Apple ikonky místností
 - Místnost dostane ikonku podle názvu (Kuchyně → vidlička a nůž, Koupelna → sprcha, Garáž → auto…, `RoomIcons`); dokud ikonku nevybereš ručně, mění se s názvem. Existující místnosti s obecným domečkem se při spuštění přepnou na odpovídající ikonku.
 - Sezónní úkoly v Domově mají místo emoji Apple ikonky ve stejném stylu jako místnosti.

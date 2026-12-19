@@ -8,34 +8,48 @@ struct HabitsView: View {
     @State private var editing: Habit?
     @State private var adding = false
     @State private var deleting: Habit?
+    @State private var isWide = false
 
     var body: some View {
         let habits = store.activeHabits
         NavigationStack {
-            List {
-                if habits.isEmpty {
-                    ContentUnavailableView {
-                        Label("Zatím žádné návyky", systemImage: "leaf")
-                    } description: {
-                        Text("Přidej první návyk, třeba ranní protažení nebo čtení před spaním.")
-                    } actions: {
-                        Button("Přidat návyk") { adding = true }
-                    }
-                }
-                ForEach(habits) { habit in
-                    Button { editing = habit } label: { HabitListRow(habit: habit) }
-                        .buttonStyle(.plain)
-                        .swipeActions {
-                            Button(role: .destructive) { deleting = habit } label: { Label("Smazat", systemImage: "trash") }
+            Group {
+                if isWide && !habits.isEmpty {
+                    // Landscape: morning habits on the left, evening ones on the right.
+                    HStack(alignment: .top, spacing: 24) {
+                        List {
+                            Section("Ráno") { rows(habits.filter { $0.timing != .evening }, movable: false) }
                         }
+                        .contentMargins(.bottom, 90, for: .scrollContent)
+                        .nemoListStyle(background: false)
+                        List {
+                            Section("Večer") { rows(habits.filter { $0.timing != .morning }, movable: false) }
+                        }
+                        .contentMargins(.bottom, 90, for: .scrollContent)
+                        .nemoListStyle(background: false)
+                    }
+                    .background(SeaBackground())
+                } else {
+                    List {
+                        if habits.isEmpty {
+                            ContentUnavailableView {
+                                Label("Zatím žádné návyky", systemImage: "leaf")
+                            } description: {
+                                Text("Přidej první návyk, třeba ranní protažení nebo čtení před spaním.")
+                            } actions: {
+                                Button("Přidat návyk") { adding = true }
+                            }
+                        }
+                        rows(habits, movable: true)
+                    }
+                    .contentMargins(.bottom, 90, for: .scrollContent)
+                    .nemoListStyle()
                 }
-                .onMove { store.moveHabits(habits, from: $0, to: $1) }
             }
-            .contentMargins(.bottom, 90, for: .scrollContent)
-            .nemoListStyle()
+            .tracksWideLayout($isWide)
             .navigationTitle("Návyky")
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { if !habits.isEmpty { EditButton() } }
+                ToolbarItem(placement: .topBarLeading) { if !habits.isEmpty && !isWide { EditButton() } }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { adding = true } label: { Image(systemName: "plus") }
                         .accessibilityLabel("Přidat návyk")
@@ -51,6 +65,23 @@ struct HabitsView: View {
                     deleting = nil
                 }
             }
+        }
+    }
+}
+
+extension HabitsView {
+    @ViewBuilder fileprivate func rows(_ habits: [Habit], movable: Bool) -> some View {
+        let list = ForEach(habits) { habit in
+            Button { editing = habit } label: { HabitListRow(habit: habit) }
+                .buttonStyle(.plain)
+                .swipeActions {
+                    Button(role: .destructive) { deleting = habit } label: { Label("Smazat", systemImage: "trash") }
+                }
+        }
+        if movable {
+            list.onMove { store.moveHabits(habits, from: $0, to: $1) }
+        } else {
+            list
         }
     }
 }

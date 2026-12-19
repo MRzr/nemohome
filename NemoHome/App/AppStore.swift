@@ -671,8 +671,9 @@ final class AppStore {
             .sorted { $0.nextDate(after: today) < $1.nextDate(after: today) }
     }
 
-    func addSeasonal(_ chore: SeasonalChore) {
-        let task = TaskItem(kind: .home, title: chore.title, recurrence: chore.rule(today: today), isShared: true)
+    func addSeasonal(_ chore: SeasonalChore, roomID: UUID? = nil, assigneeIDs: [UUID] = []) {
+        let task = TaskItem(kind: .home, title: chore.title, roomID: roomID, recurrence: chore.rule(today: today),
+                            assigneeIDs: assigneeIDs, isShared: true)
         addTask(task, date: chore.nextDate(after: today))
     }
 
