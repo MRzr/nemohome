@@ -40,36 +40,8 @@ struct RoomsGrid: View {
     @State private var reordering = false
 
     var body: some View {
-        let todayHome = store.todayOccurrences(.home).filter(\.isOpen)
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Card {
-                    VStack(alignment: .leading, spacing: 8) {
-                        SectionHeader(title: "Dnes v domácnosti", symbol: "house.fill", color: Theme.home,
-                                      trailing: "\(todayHome.count)")
-                        if todayHome.isEmpty {
-                            EmptyHint(text: "Dnes je doma hotovo")
-                        } else {
-                            ForEach(todayHome) { occ in
-                                HStack {
-                                    Text(store.title(of: occ))
-                                    Spacer()
-                                    if let room = store.room(store.task(for: occ)?.roomID) {
-                                        Image(systemName: room.symbolName).foregroundStyle(Color(hex: room.colorHex))
-                                    }
-                                    AssigneeAvatars(task: store.task(for: occ), size: 22)
-                                    Button { store.complete(occ) } label: {
-                                        Image(systemName: "circle").font(.title3).foregroundStyle(Theme.home)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityLabel("Splnit \(store.title(of: occ))")
-                                }
-                                .font(.subheadline)
-                            }
-                        }
-                    }
-                }
-
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                     ForEach(store.sortedRooms) { room in
                         NavigationLink { RoomDetailView(roomID: room.id) } label: { RoomTile(room: room) }
@@ -240,7 +212,7 @@ struct RoomDetailView: View {
                     ForEach(tasks) { task in
                         if let occ = store.planner.nextOpenOccurrence(of: task.id) {
                             VStack(alignment: .leading, spacing: 4) {
-                                TaskRow(occurrence: occ, showDate: true)
+                                TaskRow(occurrence: occ, showDate: true, showRoom: false, showIcon: false)
                                 HStack(spacing: 6) {
                                     if let rule = task.recurrence {
                                         Text(ChoreInterval(rule: rule).czech)
@@ -291,6 +263,7 @@ struct RoomDetailView: View {
                 }
             }
             .contentMargins(.bottom, 90, for: .scrollContent)
+            .nemoListStyle()
             .navigationTitle(room.name)
             .toolbar {
                 Menu {
@@ -327,6 +300,8 @@ extension RoomDetailView {
 
 struct MembersView: View {
     @Environment(AppStore.self) private var store
+    /// Sections (member id, or nil for "Kdokoli") that also show the coming days.
+    @State private var showingFuture: Set<UUID?> = []
 
     /// Kdokoli first, then you, then everyone else.
     private var orderedMembers: [HouseholdMember] {
@@ -334,36 +309,28 @@ struct MembersView: View {
     }
 
     var body: some View {
-        let horizon = store.today.adding(days: 7)
+        let today = store.today
+        // Today's open tasks plus anything overdue; the future only on request.
         let open = store.planner.liveOccurrences
-            .filter { $0.isOpen && !$0.isUndated && $0.effectiveDate <= horizon }
+            .filter { $0.isOpen && !$0.isUndated }
             .sorted { $0.effectiveDate < $1.effectiveDate }
         List {
-            let unassigned = open.filter {
+            memberSection(key: nil, tasks: open.filter {
                 guard let task = store.task(for: $0) else { return false }
                 return task.kind == .home && task.assigneeIDs.isEmpty
-            }
-            Section {
-                if unassigned.isEmpty { EmptyHint(text: "Nic, co by mohl udělat kdokoli") }
-                ForEach(unassigned) { TaskRow(occurrence: $0, showDate: true) }
-            } header: {
+            }, today: today) {
                 HStack(spacing: 8) {
                     Text("👥").font(.title3)
                     Text("Kdokoli").font(.headline)
                 }
-                .textCase(nil)
             }
             ForEach(orderedMembers) { member in
-                let mine = open.filter { store.task(for: $0)?.isAssigned(to: member.id) == true }
-                Section {
-                    if mine.isEmpty { EmptyHint(text: "Tento týden nic přiřazeného") }
-                    ForEach(mine) { TaskRow(occurrence: $0, showDate: true) }
-                } header: {
+                memberSection(key: member.id, tasks: open.filter { store.task(for: $0)?.isAssigned(to: member.id) == true },
+                              today: today) {
                     HStack(spacing: 8) {
                         MemberAvatar(member: member, size: 26)
                         Text(member.displayName + (member.isCurrentUser ? " (ty)" : "")).font(.headline)
                     }
-                    .textCase(nil)
                 }
             }
             Section {
@@ -373,5 +340,39 @@ struct MembersView: View {
             }
         }
         .contentMargins(.bottom, 90, for: .scrollContent)
+            .nemoListStyle()
+    }
+}
+
+extension MembersView {
+    @ViewBuilder
+    fileprivate func memberSection<Header: View>(key: UUID?, tasks: [TaskOccurrence], today: LocalDate,
+                                                 @ViewBuilder header: () -> Header) -> some View {
+        let todays = tasks.filter { $0.effectiveDate <= today }
+        let future = tasks.filter { $0.effectiveDate > today }
+        let expanded = showingFuture.contains(key)
+        Section {
+            if todays.isEmpty {
+                EmptyHint(text: "Dnes nic 🎉", symbol: "sun.max")
+            }
+            ForEach(todays) { TaskRow(occurrence: $0, showDate: $0.effectiveDate != today) }
+            if expanded {
+                ForEach(future) { TaskRow(occurrence: $0, showDate: true) }
+                if future.isEmpty { EmptyHint(text: "Ani v dalších dnech nic není") }
+            }
+            if todays.isEmpty || expanded {
+                Button {
+                    withAnimation {
+                        if expanded { showingFuture.remove(key) } else { showingFuture.insert(key) }
+                    }
+                } label: {
+                    Label(expanded ? "Skrýt budoucí úkoly" : "Zobrazit budoucí úkoly?",
+                          systemImage: expanded ? "chevron.up" : "calendar.badge.clock")
+                        .font(.subheadline)
+                }
+            }
+        } header: {
+            header().textCase(nil)
+        }
     }
 }

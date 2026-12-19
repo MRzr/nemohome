@@ -32,6 +32,7 @@ struct HabitsView: View {
                 .onMove { store.moveHabits(habits, from: $0, to: $1) }
             }
             .contentMargins(.bottom, 90, for: .scrollContent)
+            .nemoListStyle()
             .navigationTitle("Návyky")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { if !habits.isEmpty { EditButton() } }

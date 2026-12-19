@@ -16,7 +16,7 @@ enum TodaySection: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
-        case .habits: return "flame.fill"
+        case .habits: return "leaf.fill"
         case .home: return "house.fill"
         case .personal: return "checklist"
         }
@@ -90,7 +90,11 @@ struct TodayView: View {
         let visible = showDone ? entries : entries.filter { !isClosed($0) }
         NavigationStack {
             List {
-                Section { header }
+                Section {
+                    header
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                }
                 Section { CalendarPicker(selected: $selected) }
 
                 switch sort {
@@ -122,6 +126,7 @@ struct TodayView: View {
                 }
             }
             .contentMargins(.bottom, 90, for: .scrollContent)
+            .nemoListStyle()
             .navigationTitle("Dnes")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -157,39 +162,62 @@ struct TodayView: View {
 
     private var header: some View {
         let left = todayCounts
-        return VStack(alignment: .leading, spacing: 8) {
-            Text(CzechFormat.weekdayAndDate(store.today))
-                .font(.title2.bold())
-            if left.habits + left.home + left.personal == 0 {
-                Text("Dnes už tě nic nečeká. Užij si den. 🎉")
+        return HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(greetingTitle)
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
-            } else {
-                Text("Dnes tě čeká:")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                VStack(alignment: .leading, spacing: 4) {
-                    if left.habits > 0 {
-                        countLine(Czech.count(left.habits, "osobní návyk", "osobní návyky", "osobních návyků"), .habits)
-                    }
-                    if left.home > 0 {
-                        countLine(Czech.count(left.home, "úkol doma", "úkoly doma", "úkolů doma"), .home)
-                    }
-                    if left.personal > 0 {
-                        countLine(Czech.count(left.personal, "připomínka", "připomínky", "připomínek"), .personal)
+                Text(CzechFormat.weekdayAndDate(store.today))
+                    .font(.title2.bold())
+                if left.habits + left.home + left.personal == 0 {
+                    Text("Dnes už tě nic nečeká. Užij si den! 🎉")
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("Dnes tě čeká:")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 5) {
+                        if left.habits > 0 {
+                            countLine(Czech.count(left.habits, "osobní návyk", "osobní návyky", "osobních návyků"), .habits)
+                        }
+                        if left.home > 0 {
+                            countLine(Czech.count(left.home, "úkol doma", "úkoly doma", "úkolů doma"), .home)
+                        }
+                        if left.personal > 0 {
+                            countLine(Czech.count(left.personal, "připomínka", "připomínky", "připomínek"), .personal)
+                        }
                     }
                 }
             }
+            Spacer(minLength: 0)
+            Text("🐠")
+                .font(.system(size: 54))
+                .rotationEffect(.degrees(-8))
+                .accessibilityHidden(true)
         }
-        .padding(.vertical, 4)
+        .padding(18)
+        .background(Theme.greeting, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+    }
+
+    private var greetingTitle: String {
+        let hour = Calendar.current.component(.hour, from: Date())
+        let name = store.me.displayName
+        switch hour {
+        case 5..<10: return "Dobré ráno, \(name) ☀️"
+        case 10..<18: return "Ahoj, \(name) 👋"
+        default: return "Dobrý večer, \(name) 🌙"
+        }
     }
 
     private func countLine(_ text: String, _ section: TodaySection) -> some View {
-        Label {
-            Text(text)
-        } icon: {
-            Image(systemName: section.symbol).foregroundStyle(section.color)
+        HStack(spacing: 8) {
+            Image(systemName: section.symbol)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.white)
+                .frame(width: 22, height: 22)
+                .background(section.color, in: Circle())
+            Text(text).font(.body.weight(.medium))
         }
-        .font(.body)
     }
 
     /// What is still open today (overdue and undated reminders included).
@@ -222,8 +250,9 @@ struct TodayView: View {
                 .draggable(occ.id.uuidString)
         case .projected(let task, _):
             NavigationLink { TaskDetailView(taskID: task.id) } label: {
-                HStack(spacing: 12) {
+                HStack(spacing: 10) {
                     Image(systemName: "circle.dashed").font(.title2).foregroundStyle(Theme.color(for: task.kind))
+                    TaskIcon(task: task)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(task.title)
                         Chip(text: "Naplánováno podle opakování", symbol: "repeat")
@@ -306,10 +335,23 @@ struct TodayView: View {
         }
     }
 
+    private func roomIndex(_ entry: DayEntry) -> Int? {
+        let task: TaskItem?
+        switch entry {
+        case .habit: return nil
+        case .task(let occ): task = store.task(for: occ)
+        case .projected(let t, _): task = t
+        }
+        guard let task, task.kind == .home else { return nil }
+        return store.room(task.roomID)?.sortIndex ?? Int.max
+    }
+
     private func sorted(_ items: [DayEntry]) -> [DayEntry] {
         items.sorted { a, b in
             let ca = isClosed(a), cb = isClosed(b)
             if ca != cb { return !ca }
+            // Household chores are grouped by room (in the room order from Domov).
+            if sort == .category, let ra = roomIndex(a), let rb = roomIndex(b), ra != rb { return ra < rb }
             if sort != .alphabet {
                 let ka = timeKey(a), kb = timeKey(b)
                 if ka != kb { return ka < kb }

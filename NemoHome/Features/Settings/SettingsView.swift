@@ -68,6 +68,12 @@ struct SettingsView: View {
                     } label: {
                         Label("iCloud synchronizace", systemImage: "icloud")
                     }
+                    LabeledContent {
+                        Text(NemoStorage.isSharedContainerAvailable ? "Propojeno" : "Chybí App Group")
+                            .foregroundStyle(NemoStorage.isSharedContainerAvailable ? Theme.done : Theme.overdue)
+                    } label: {
+                        Label("Data pro widgety", systemImage: "square.grid.2x2")
+                    }
                     Button(role: .destructive) { confirmDeleteHome = true } label: {
                         Label("Smazat všechny úkoly domácnosti", systemImage: "house.slash")
                     }

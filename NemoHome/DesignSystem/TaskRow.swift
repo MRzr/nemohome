@@ -79,7 +79,8 @@ struct TaskCheckButton: View {
 /// Small labels under a task title (date, time, room, priority, postponed…).
 struct TaskChips {
     @MainActor
-    static func chips(for occurrence: TaskOccurrence, store: AppStore, showDate: Bool, compact: Bool = false) -> [Chip] {
+    static func chips(for occurrence: TaskOccurrence, store: AppStore, showDate: Bool, compact: Bool = false,
+                      showRoom: Bool = true) -> [Chip] {
         let task = store.task(for: occurrence)
         var chips: [Chip] = []
         if occurrence.isUndated && occurrence.isOpen {
@@ -94,7 +95,9 @@ struct TaskChips {
             chips.append(Chip(text: time.formatted, symbol: "clock"))
         }
         if let room = store.room(task?.roomID) {
-            chips.append(Chip(text: compact ? "" : room.name, symbol: room.symbolName, color: Color(hex: room.colorHex)))
+            if showRoom {
+                chips.append(Chip(text: compact ? "" : room.name, symbol: room.symbolName, color: Color(hex: room.colorHex)))
+            }
         } else if let category = store.category(task?.categoryID), !compact {
             chips.append(Chip(text: category.name, color: Color(hex: category.colorHex)))
         }
@@ -128,32 +131,37 @@ struct AssigneeAvatars: View {
     }
 }
 
-/// One task occurrence in a list: tap the circle = done, swipe right = done,
-/// swipe left = tomorrow / date / skip, long press = edit, duplicate, note, delete.
+/// One task occurrence in a list: circle on the left = done, then its icon and name.
+/// Swipe right = done, swipe left = skip / tomorrow, long press = more.
 struct TaskRow: View {
     @Environment(AppStore.self) private var store
     let occurrence: TaskOccurrence
     var showDate = false
+    var showRoom = true
+    var showIcon = true
     @State private var pickingDate = false
 
     var body: some View {
         let closed = !occurrence.isOpen
-        let chips = TaskChips.chips(for: occurrence, store: store, showDate: showDate)
+        let chips = TaskChips.chips(for: occurrence, store: store, showDate: showDate, showRoom: showRoom)
         let task = store.task(for: occurrence)
-        HStack(alignment: .center, spacing: 12) {
+        HStack(alignment: .center, spacing: 10) {
             TaskCheckButton(occurrence: occurrence)
             NavigationLink {
                 TaskDetailView(taskID: occurrence.taskID)
             } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(store.title(of: occurrence))
-                        .strikethrough(closed)
-                        .foregroundStyle(closed ? .secondary : .primary)
-                    if !chips.isEmpty || !(task?.assigneeIDs.isEmpty ?? true) {
-                        HStack(spacing: 6) {
-                            ForEach(chips.indices, id: \.self) { i in chips[i] }
-                            Spacer(minLength: 0)
-                            AssigneeAvatars(task: task)
+                HStack(spacing: 10) {
+                    if showIcon, let task { TaskIcon(task: task) }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(store.title(of: occurrence))
+                            .strikethrough(closed)
+                            .foregroundStyle(closed ? .secondary : .primary)
+                        if !chips.isEmpty || !(task?.assigneeIDs.isEmpty ?? true) {
+                            HStack(spacing: 6) {
+                                ForEach(chips.indices, id: \.self) { i in chips[i] }
+                                Spacer(minLength: 0)
+                                AssigneeAvatars(task: task)
+                            }
                         }
                     }
                 }
@@ -171,20 +179,42 @@ struct TaskRow: View {
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             if occurrence.isOpen {
+                Button { store.postponeToTomorrow(occurrence) } label: { Label("Na zítra", systemImage: "sunrise") }
+                    .tint(Theme.postponed)
                 Button { store.skip(occurrence) } label: { Label("Přeskočit", systemImage: "forward.end") }
                     .tint(Theme.skipped)
-                Button { pickingDate = true } label: { Label("Datum", systemImage: "calendar") }
-                    .tint(Theme.personal)
-                Button { store.postponeToTomorrow(occurrence) } label: { Label("Zítra", systemImage: "sunrise") }
-                    .tint(Theme.postponed)
             }
         }
         .modifier(TaskActions(occurrence: occurrence, pickingDate: $pickingDate))
     }
 }
 
-/// A habit in a list: the circle on the left marks it done (morning + evening habits take two taps),
-/// tapping the name opens the habit's settings.
+/// The little picture in front of a task: the room's symbol for chores, the category for reminders.
+struct TaskIcon: View {
+    @Environment(AppStore.self) private var store
+    let task: TaskItem
+    var size: CGFloat = 34
+
+    var body: some View {
+        let (symbol, color): (String, Color) = {
+            if task.kind == .home {
+                if let room = store.room(task.roomID) { return (room.symbolName, Color(hex: room.colorHex)) }
+                return ("house.fill", Theme.home)
+            }
+            if let c = store.category(task.categoryID) { return ("bell.fill", Color(hex: c.colorHex)) }
+            return ("bell.fill", Theme.personal)
+        }()
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.45, weight: .semibold))
+            .foregroundStyle(color)
+            .frame(width: size, height: size)
+            .background(color.opacity(0.16), in: RoundedRectangle(cornerRadius: size * 0.32, style: .continuous))
+            .accessibilityHidden(true)
+    }
+}
+
+/// A habit in a list, checked off exactly like a task: circle on the left, then its icon and name.
+/// Morning + evening habits fill the circle in two taps. Tapping the name opens its settings.
 struct HabitRow: View {
     @Environment(AppStore.self) private var store
     let habit: Habit
@@ -197,53 +227,55 @@ struct HabitRow: View {
         let done = store.doneSlots(habit, on: day)
         let color = Color(hex: habit.colorHex)
         let canCheck = day <= store.today
-        HStack(spacing: 12) {
+        let closed = status == .done || status == .skipped
+        HStack(spacing: 10) {
             Button { store.toggleHabit(habit, on: day) } label: {
-                ZStack {
-                    Circle().fill(color.opacity(status == .done ? 1 : 0.15))
-                    if habit.timesPerDay > 1 && status != .done {
-                        ProgressRing(progress: Double(done) / Double(habit.timesPerDay), lineWidth: 3, color: color)
-                            .padding(2)
-                    }
-                    HabitIcon(icon: habit.emoji, color: status == .done ? .white : color)
-                }
-                .frame(width: 36, height: 36)
+                Image(systemName: status == .done ? "checkmark.circle.fill"
+                      : status == .skipped ? "forward.end.circle.fill"
+                      : done > 0 ? "circle.lefthalf.filled" : "circle")
+                    .font(.title2)
+                    .foregroundStyle(status == .done ? Theme.done : status == .skipped ? Theme.skipped : Theme.habit)
+                    .contentTransition(.symbolEffect(.replace))
             }
             .buttonStyle(.plain)
             .disabled(!canCheck)
+            .opacity(canCheck ? 1 : 0.4)
             .accessibilityLabel(status == .done ? "Zrušit splnění \(habit.name)" : "Splnit \(habit.name)")
 
             Button { editing = true } label: {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(habit.name)
-                        .strikethrough(status == .done)
-                        .foregroundStyle(status == .done || status == .skipped ? .secondary : .primary)
-                    HStack(spacing: 6) {
-                        Chip(text: habit.timesPerDay > 1 ? "Ráno i večer \(done)/2" : habit.timing.czech,
-                             symbol: habit.timing == .evening ? "moon" : "sun.max", color: Theme.habit)
-                        if status == .skipped { Chip(text: "Přeskočeno", color: Theme.skipped) }
+                HStack(spacing: 10) {
+                    HabitIcon(icon: habit.emoji, color: color)
+                        .frame(width: 34, height: 34)
+                        .background(color.opacity(0.16), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(habit.name)
+                            .strikethrough(closed)
+                            .foregroundStyle(closed ? .secondary : .primary)
+                        HStack(spacing: 6) {
+                            Chip(text: habit.timesPerDay > 1 ? "Ráno i večer \(done)/2" : habit.timing.czech,
+                                 symbol: habit.timing == .evening ? "moon.stars" : "sun.max", color: Theme.habit)
+                            if status == .skipped { Chip(text: "Přeskočeno", color: Theme.skipped) }
+                        }
                     }
+                    Spacer(minLength: 0)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }
         .padding(.vertical, 2)
-        .swipeActions(edge: .trailing) {
-            if canCheck {
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            if canCheck && !closed {
                 Button { store.setHabit(habit, on: day, status: .skipped) } label: { Label("Přeskočit", systemImage: "forward.end") }
                     .tint(Theme.skipped)
-                Button { store.setHabit(habit, on: day, status: .missed) } label: { Label("Nesplněno", systemImage: "xmark") }
-                    .tint(Theme.overdue)
             }
         }
         .swipeActions(edge: .leading) {
             if canCheck {
-                Button { store.setHabit(habit, on: day, status: status == .done ? nil : .done) } label: {
-                    Label(status == .done ? "Zrušit" : "Splněno", systemImage: status == .done ? "arrow.uturn.backward" : "checkmark")
+                Button { store.setHabit(habit, on: day, status: closed ? nil : .done) } label: {
+                    Label(closed ? "Zrušit" : "Splněno", systemImage: closed ? "arrow.uturn.backward" : "checkmark")
                 }
-                .tint(status == .done ? .gray : Theme.done)
+                .tint(closed ? .gray : Theme.done)
             }
         }
         .sheet(isPresented: $editing) { HabitFormView(existing: habit) }

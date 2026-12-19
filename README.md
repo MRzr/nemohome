@@ -19,6 +19,16 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.5.0 – třetí kolo připomínek
+
+- Roztomilejší vzhled: zaoblené písmo, pastelové pozadí, rybička v pozdravu na kartě Dnes.
+- Dnes: návyky se odškrtávají stejně jako úkoly, u všeho ikona a název, domácí úkoly řazené podle místností.
+- Přejetí doleva: Na zítra a Přeskočit.
+- U sdílených úkolů (které nemám jen já) se aplikace zeptá, kdo je udělal.
+- Místnosti bez přehledu „Dnes v domácnosti“, v detailu místnosti se u úkolů neopakuje název místnosti.
+- Členové: jen dnešní úkoly, budoucí na požádání.
+- Widget: místo ukázkových dat ukáže, proč nevidí data aplikace. V Nastavení je řádek „Data pro widgety“.
+
 ### Verze 0.4.0 – druhé kolo připomínek
 
 - Karta **Dnes**: datum, „Dnes tě čeká“ (návyky / úkoly doma / připomínky), kalendář (týden, přepnout na měsíc)
@@ -36,7 +46,9 @@ statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve 
 #### Widgety a App Group (pro Matěje)
 
 Aplikace a widget sdílí data přes App Group `group.cz.nemohome.app` (je v entitlements obou cílů).
-Při automatickém podepisování ji Xcode zaregistruje sám. Kdyby hlásil chybu, v cíli NemoHome i NemoWidgets
+Pokud widget ukazuje hlášku „Widget nevidí data aplikace“ nebo Nastavení → Data pro widgety
+ukazuje „Chybí App Group“, není App Group zapnutá v podpisu. Při automatickém podepisování ji Xcode většinou
+zaregistruje sám. Kdyby hlásil chybu, v cíli NemoHome i NemoWidgets
 otevři Signing & Capabilities → + Capability → App Groups a zaškrtni `group.cz.nemohome.app`.
 
 ### Verze 0.3.0 – první kolo připomínek

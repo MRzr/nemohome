@@ -63,6 +63,8 @@ final class AppStore {
             notificationSettings = NotificationSettings()
         }
         planner.purgeTrash(olderThan: 30)
+        // Make sure the shared file exists, so the widgets show real data from the start.
+        if let fileURL, !FileManager.default.fileExists(atPath: fileURL.path) { save() }
         // Version 0.3: the demo household chores from 0.2 are moved to the trash once
         // (the household adds its own). They stay restorable from Koš for 30 days.
         if !UserDefaults.standard.bool(forKey: "removedDemoChores03") {
@@ -216,11 +218,32 @@ final class AppStore {
 
     // MARK: - Task actions
 
+    /// A household (or shared) task that isn't only mine waits for "Kdo to udělal?".
+    var askingWhoDid: TaskOccurrence?
+
+    /// Completes a task. When it isn't clear who did it, asks first (see `askingWhoDid`).
     func complete(_ occ: TaskOccurrence, note: String = "") {
-        perform("Splněno: \(title(of: occ))") {
-            _ = try $0.complete(occ.id, on: today, by: me.id, note: note)
+        if needsWhoDidIt(occ) {
+            askingWhoDid = occ
+            return
+        }
+        complete(occ, by: me.id, note: note)
+    }
+
+    func complete(_ occ: TaskOccurrence, by memberID: UUID, note: String = "") {
+        askingWhoDid = nil
+        let who = memberID == me.id ? "" : " (\(member(memberID)?.displayName ?? ""))"
+        perform("Splněno: \(title(of: occ))\(who)") {
+            _ = try $0.complete(occ.id, on: today, by: memberID, note: note)
         }
         successTick += 1
+    }
+
+    /// Only tasks that are mine alone are clear; everything shared asks who did it.
+    func needsWhoDidIt(_ occ: TaskOccurrence) -> Bool {
+        guard activeMembers.count > 1, let task = task(for: occ) else { return false }
+        guard task.kind == .home || task.isShared else { return false }
+        return task.assigneeIDs != [me.id]
     }
 
     func skip(_ occ: TaskOccurrence) {
