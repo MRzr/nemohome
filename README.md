@@ -19,6 +19,15 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.8.1 – hravější vzhled
+
+- Mořské pozadí s barevnými skvrnami a pomalu stoupajícími bublinkami (s „Omezit pohyb“ stojí).
+- Na kartě Dnes plave Nemo (po klepnutí udělá kotrmelec), pod pozdravem je věta dne a vlnky.
+- Odškrtnutí úkolu nebo návyku vystřelí jiskřičky, toast při splnění má veselé emoji.
+- Prázdné stavy s hravými texty, karty s jemným barevným stínem.
+- Widget: úkoly domácnosti mají ikonu své místnosti.
+- Unit testy (⌘U) už nepadají: bez iCloud oprávnění (test, chybějící capability) se CloudKit nezapíná.
+
 ### Verze 0.8.0 – Fáze 4: iCloud a sdílení domácnosti
 
 - Databáze se zrcadlí do iCloudu (`NSPersistentCloudKitContainer`, kontejner `iCloud.cz.nemohome.app`).

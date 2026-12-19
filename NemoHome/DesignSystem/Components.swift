@@ -11,6 +11,7 @@ struct Card<Content: View>: View {
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+            .softShadow()
     }
 }
 
@@ -103,8 +104,9 @@ struct ToastView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+        .background(.regularMaterial, in: Capsule())
+        .overlay(Capsule().stroke(Theme.brand.opacity(0.25), lineWidth: 1))
+        .shadow(color: Theme.brand.opacity(0.18), radius: 12, y: 4)
         .padding(.horizontal)
     }
 }
@@ -225,7 +227,7 @@ extension View {
     /// The app's soft background behind a List or Form.
     func nemoListStyle() -> some View {
         scrollContentBackground(.hidden)
-            .background(Theme.background)
+            .background(SeaBackground())
             .listSectionSpacing(.compact)
             .environment(\.defaultMinListRowHeight, 36)
     }

@@ -37,7 +37,7 @@ final class CoreDataStore: @unchecked Sendable {
     /// Falls back to a local-only database when iCloud can't be set up; returns nil if
     /// even that fails (callers then use the JSON file).
     static func open(at url: URL = storeURL(), inMemory: Bool = false, cloud: Bool = false) -> CoreDataStore? {
-        if cloud, let store = load(at: url, inMemory: inMemory, cloud: true) { return store }
+        if cloud, canUseCloudKit, let store = load(at: url, inMemory: inMemory, cloud: true) { return store }
         return load(at: url, inMemory: inMemory, cloud: false)
     }
 
@@ -86,6 +86,24 @@ final class CoreDataStore: @unchecked Sendable {
         container.viewContext.mergePolicy = NSMergeByPropertyObjectTrumpMergePolicy
         return CoreDataStore(container: container, privateStore: privateStore, sharedStore: sharedStore,
                              isCloudEnabled: cloud)
+    }
+
+    /// CloudKit traps (crashes, no error) when the app isn't signed with the iCloud entitlement,
+    /// so mirroring is only switched on when that's certain enough: never in unit tests (the test
+    /// host is unsigned), and on a device only if the provisioning profile names our container.
+    static var canUseCloudKit: Bool {
+        let env = ProcessInfo.processInfo.environment
+        if env["XCTestConfigurationFilePath"] != nil || env["XCTestBundlePath"] != nil
+            || NSClassFromString("XCTestCase") != nil { return false }
+        #if targetEnvironment(simulator)
+        return true
+        #else
+        // App Store / TestFlight builds have no embedded profile and are signed as configured.
+        guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+              let data = try? Data(contentsOf: url) else { return true }
+        let text = String(decoding: data, as: UTF8.self)
+        return text.contains(cloudContainerID) && text.contains("com.apple.developer.icloud-services")
+        #endif
     }
 
     static func storeURL() -> URL {
@@ -258,7 +276,8 @@ final class CoreDataStore: @unchecked Sendable {
 
     // MARK: - Sharing the household (iCloud)
 
-    var cloudContainer: CKContainer { CKContainer(identifier: Self.cloudContainerID) }
+    /// Nil without iCloud: creating a CKContainer without the entitlement crashes.
+    var cloudContainer: CKContainer? { isCloudEnabled ? CKContainer(identifier: Self.cloudContainerID) : nil }
 
     /// The invitation of the household in use, if it is shared already.
     func existingShare() -> CKShare? {

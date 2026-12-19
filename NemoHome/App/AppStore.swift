@@ -350,7 +350,7 @@ final class AppStore {
     func complete(_ occ: TaskOccurrence, by memberID: UUID, note: String = "") {
         askingWhoDid = nil
         let who = memberID == me.id ? "" : " (\(member(memberID)?.displayName ?? ""))"
-        perform("Splněno: \(title(of: occ))\(who)") {
+        perform("\(Whimsy.cheer()) Splněno: \(title(of: occ))\(who)") {
             _ = try $0.complete(occ.id, on: today, by: memberID, note: note)
         }
         successTick += 1
