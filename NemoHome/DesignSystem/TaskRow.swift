@@ -150,14 +150,15 @@ struct TaskRow: View {
                         Text(store.title(of: occurrence))
                             .strikethrough(closed)
                             .foregroundStyle(closed ? .secondary : .primary)
-                        if !chips.isEmpty || !(task?.assigneeIDs.isEmpty ?? true) {
+                        if !chips.isEmpty {
                             HStack(spacing: 6) {
                                 ForEach(chips.indices, id: \.self) { i in chips[i] }
-                                Spacer(minLength: 0)
-                                AssigneeAvatars(task: task)
                             }
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // Avatars sit at the end of the row, so a title without labels stays centred.
+                    AssigneeAvatars(task: task)
                 }
             }
         }

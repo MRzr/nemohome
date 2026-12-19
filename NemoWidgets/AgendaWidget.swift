@@ -23,14 +23,14 @@ struct AgendaProvider: AppIntentTimelineProvider {
     }
 
     func snapshot(for configuration: AgendaConfigIntent, in context: Context) async -> AgendaEntry {
-        if let state = NemoStorage.load() { return entry(for: configuration, state: state) }
+        if let state = WidgetData.load() { return entry(for: configuration, state: state) }
         // The widget gallery may show the sample; a placed widget never does.
         return context.isPreview ? entry(for: configuration, state: sampleState()) : problemEntry(configuration)
     }
 
     func timeline(for configuration: AgendaConfigIntent, in context: Context) async -> Timeline<AgendaEntry> {
         let now: AgendaEntry
-        if let state = NemoStorage.load() {
+        if let state = WidgetData.load() {
             now = entry(for: configuration, state: state)
         } else {
             now = problemEntry(configuration)
@@ -232,5 +232,13 @@ struct AgendaWidgetView: View {
         case .home: return Theme.home
         case .personal: return Theme.personal
         }
+    }
+}
+
+/// Reads the app's data: the database since 0.7, the JSON file before that.
+enum WidgetData {
+    static func load() -> NemoState? {
+        if CoreDataStore.storeExists, let state = CoreDataStore.open()?.loadState() { return state }
+        return NemoStorage.load()
     }
 }

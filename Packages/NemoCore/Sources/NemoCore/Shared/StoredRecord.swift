@@ -1,0 +1,108 @@
+import Foundation
+
+/// One row in the persistent store (Core Data now, CloudKit later).
+///
+/// Each domain value is stored as its own record so that sync and conflict
+/// resolution work per item: two people ticking off different chores never
+/// overwrite each other. The payload is the value's JSON, so the domain model
+/// stays in plain Swift and is fully unit-tested.
+public struct StoredRecord: Hashable, Sendable {
+    public enum Kind: String, CaseIterable, Sendable {
+        case household, member, room, category, task, occurrence, event, habit, habitCompletion, settings
+    }
+
+    public var id: UUID
+    public var kind: Kind
+    /// True for records that belong to the shared household (synced to everyone who joins it).
+    /// Habits, personal reminders and settings stay private.
+    public var isShared: Bool
+    public var payload: Data
+
+    public init(id: UUID, kind: Kind, isShared: Bool, payload: Data) {
+        self.id = id
+        self.kind = kind
+        self.isShared = isShared
+        self.payload = payload
+    }
+
+    public var key: String { "\(kind.rawValue)/\(id.uuidString)" }
+}
+
+/// What has to be written to make the store match a new state.
+public struct RecordChanges: Sendable {
+    public var upserts: [StoredRecord]
+    public var deletions: [StoredRecord]
+    public var isEmpty: Bool { upserts.isEmpty && deletions.isEmpty }
+}
+
+public enum RecordCodec {
+    /// The fixed id of the single settings record.
+    public static let settingsID = UUID(uuidString: "00000000-0000-0000-0000-00000000005E")!
+
+    private static func encoder() -> JSONEncoder {
+        let e = JSONEncoder()
+        e.outputFormatting = [.sortedKeys]
+        return e
+    }
+
+    /// Splits a state into records.
+    public static func records(from state: NemoState) throws -> [StoredRecord] {
+        let enc = encoder()
+        var result: [StoredRecord] = []
+        func add<T: Encodable>(_ value: T, _ id: UUID, _ kind: StoredRecord.Kind, _ shared: Bool) throws {
+            result.append(StoredRecord(id: id, kind: kind, isShared: shared, payload: try enc.encode(value)))
+        }
+        let sharedTasks = Set(state.planner.tasks.filter { $0.kind == .home || $0.isShared }.map(\.id))
+
+        try add(state.household, state.household.id, .household, true)
+        for m in state.members { try add(m, m.id, .member, true) }
+        for r in state.rooms { try add(r, r.id, .room, true) }
+        for c in state.categories { try add(c, c.id, .category, false) }
+        for t in state.planner.tasks { try add(t, t.id, .task, sharedTasks.contains(t.id)) }
+        for o in state.planner.occurrences { try add(o, o.id, .occurrence, sharedTasks.contains(o.taskID)) }
+        for e in state.planner.events { try add(e, e.id, .event, sharedTasks.contains(e.taskID)) }
+        for h in state.planner.habits { try add(h, h.id, .habit, false) }
+        for c in state.planner.habitCompletions { try add(c, c.id, .habitCompletion, false) }
+        try add(state.notificationSettings, settingsID, .settings, false)
+        return result
+    }
+
+    /// Rebuilds a state from records. Records that can't be decoded are skipped (and reported),
+    /// so one damaged item never loses the rest. Returns nil when there is no household yet.
+    public static func state(from records: [StoredRecord]) -> (state: NemoState, skipped: Int)? {
+        let dec = JSONDecoder()
+        var skipped = 0
+        func decode<T: Decodable>(_ type: T.Type, _ kind: StoredRecord.Kind) -> [T] {
+            records.filter { $0.kind == kind }.compactMap { record in
+                do { return try dec.decode(T.self, from: record.payload) } catch { skipped += 1; return nil }
+            }
+        }
+        guard let household = decode(Household.self, .household).first else { return nil }
+        let planner = Planner(
+            // The store has no order; sort so lists and lookups behave the same after every load.
+            tasks: decode(TaskItem.self, .task).sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) },
+            occurrences: decode(TaskOccurrence.self, .occurrence)
+                .sorted { ($0.scheduledDate, $0.id.uuidString) < ($1.scheduledDate, $1.id.uuidString) },
+            events: decode(OccurrenceEvent.self, .event).sorted { $0.timestamp < $1.timestamp },
+            habits: decode(Habit.self, .habit).sorted { $0.sortIndex < $1.sortIndex },
+            habitCompletions: decode(HabitCompletion.self, .habitCompletion)
+                .sorted { ($0.date, $0.slot, $0.id.uuidString) < ($1.date, $1.slot, $1.id.uuidString) })
+        let settings = decode(NotificationSettings.self, .settings).first ?? NotificationSettings()
+        let state = NemoState(planner: planner, household: household,
+                              members: decode(HouseholdMember.self, .member),
+                              rooms: decode(Room.self, .room).sorted { $0.sortIndex < $1.sortIndex },
+                              categories: decode(Category.self, .category),
+                              notificationSettings: settings)
+        return (state, skipped)
+    }
+
+    /// Records to write and delete so that `old` becomes `new`. Unchanged records are left alone,
+    /// which keeps saves cheap and sync traffic small.
+    public static func changes(from old: [StoredRecord], to new: [StoredRecord]) -> RecordChanges {
+        let oldByKey = Dictionary(old.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+        let newKeys = Set(new.map(\.key))
+        let upserts = new.filter { oldByKey[$0.key] != $0 }
+        let deletions = old.filter { !newKeys.contains($0.key) }
+        return RecordChanges(upserts: upserts, deletions: deletions)
+    }
+}

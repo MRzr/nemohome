@@ -460,3 +460,66 @@ final class AgendaTests: XCTestCase {
         XCTAssertEqual(loaded.planner.habits.count, sample.planner.habits.count)
     }
 }
+
+final class StoredRecordTests: XCTestCase {
+    let today = LocalDate(2026, 12, 19)
+
+    private func sampleState() -> NemoState {
+        let s = SampleData.make(today: today)
+        return NemoState(planner: s.planner, household: s.household, members: s.members, rooms: s.rooms,
+                         categories: s.categories, notificationSettings: NotificationSettings())
+    }
+
+    func testRoundTripKeepsEverything() throws {
+        var state = sampleState()
+        state.planner.addTask(TaskItem(kind: .home, title: "Okna", recurrence: ChoreInterval(1, .months).rule(from: today),
+                                       isShared: true), date: today, actor: nil, today: today)
+        let records = try RecordCodec.records(from: state)
+        let back = try XCTUnwrap(RecordCodec.state(from: records))
+        XCTAssertEqual(back.skipped, 0)
+        XCTAssertEqual(Set(back.state.planner.tasks.map(\.id)), Set(state.planner.tasks.map(\.id)))
+        XCTAssertEqual(back.state.planner.occurrences.count, state.planner.occurrences.count)
+        XCTAssertEqual(back.state.planner.habitCompletions.count, state.planner.habitCompletions.count)
+        XCTAssertEqual(back.state.members, state.members)
+        XCTAssertEqual(back.state.household, state.household)
+        XCTAssertEqual(back.state.planner.habits.map(\.id), state.planner.habits.sorted { $0.sortIndex < $1.sortIndex }.map(\.id))
+    }
+
+    func testSharingFlags() throws {
+        var state = sampleState()
+        let chore = TaskItem(kind: .home, title: "Koš", recurrence: ChoreInterval(2, .days).rule(from: today), isShared: true)
+        let mine = TaskItem(kind: .reminder, title: "Dárek")
+        state.planner.addTask(chore, date: today, actor: nil, today: today)
+        state.planner.addTask(mine, date: nil, actor: nil, today: today)
+        let records = try RecordCodec.records(from: state)
+        XCTAssertTrue(records.first { $0.id == chore.id }!.isShared)
+        XCTAssertFalse(records.first { $0.id == mine.id }!.isShared)
+        XCTAssertTrue(records.filter { $0.kind == .habit }.allSatisfy { !$0.isShared })
+        XCTAssertTrue(records.filter { $0.kind == .member }.allSatisfy(\.isShared))
+        let choreOcc = state.planner.occurrences.first { $0.taskID == chore.id }!
+        XCTAssertTrue(records.first { $0.id == choreOcc.id }!.isShared)
+    }
+
+    func testChangesOnlyTouchWhatChanged() throws {
+        var state = sampleState()
+        let before = try RecordCodec.records(from: state)
+        XCTAssertTrue(RecordCodec.changes(from: before, to: before).isEmpty)
+
+        let habit = state.planner.habits[0]
+        state.planner.setHabit(habit.id, on: today, status: .done)
+        state.planner.habits[1].name = "Jiný název"
+        let removed = state.rooms.removeLast()
+        let after = try RecordCodec.records(from: state)
+        let changes = RecordCodec.changes(from: before, to: after)
+        XCTAssertEqual(Set(changes.upserts.map(\.kind)), [.habitCompletion, .habit])
+        XCTAssertEqual(changes.upserts.filter { $0.kind == .habit }.count, 1)
+        XCTAssertEqual(changes.deletions.map(\.id), [removed.id])
+    }
+
+    func testDamagedRecordIsSkippedNotFatal() throws {
+        var records = try RecordCodec.records(from: sampleState())
+        records.append(StoredRecord(id: UUID(), kind: .task, isShared: true, payload: Data("{oops".utf8)))
+        let back = try XCTUnwrap(RecordCodec.state(from: records))
+        XCTAssertEqual(back.skipped, 1)
+    }
+}
