@@ -9,15 +9,34 @@ public struct NemoState: Codable, Sendable {
     public var rooms: [Room]
     public var categories: [Category]
     public var notificationSettings: NotificationSettings
+    /// Fish sent between household members (shared with the household).
+    public var nudges: [FishNudge]
 
     public init(planner: Planner, household: Household, members: [HouseholdMember], rooms: [Room],
-                categories: [Category], notificationSettings: NotificationSettings) {
+                categories: [Category], notificationSettings: NotificationSettings, nudges: [FishNudge] = []) {
         self.planner = planner
         self.household = household
         self.members = members
         self.rooms = rooms
         self.categories = categories
         self.notificationSettings = notificationSettings
+        self.nudges = nudges
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case planner, household, members, rooms, categories, notificationSettings, nudges
+    }
+
+    // Files and backups from before 0.12.1 have no fish.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        planner = try c.decode(Planner.self, forKey: .planner)
+        household = try c.decode(Household.self, forKey: .household)
+        members = try c.decode([HouseholdMember].self, forKey: .members)
+        rooms = try c.decode([Room].self, forKey: .rooms)
+        categories = try c.decode([Category].self, forKey: .categories)
+        notificationSettings = try c.decode(NotificationSettings.self, forKey: .notificationSettings)
+        nudges = try c.decodeIfPresent([FishNudge].self, forKey: .nudges) ?? []
     }
 
     /// The person using this device (chosen per device, see `NemoStorage.deviceMemberID`).

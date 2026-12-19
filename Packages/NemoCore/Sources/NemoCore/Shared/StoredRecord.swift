@@ -8,7 +8,7 @@ import Foundation
 /// stays in plain Swift and is fully unit-tested.
 public struct StoredRecord: Hashable, Sendable {
     public enum Kind: String, CaseIterable, Sendable {
-        case household, member, room, category, task, occurrence, event, habit, habitCompletion, settings
+        case household, member, room, category, task, occurrence, event, habit, habitCompletion, settings, nudge
     }
 
     public var id: UUID
@@ -68,6 +68,7 @@ public enum RecordCodec {
         for h in state.planner.habits { try add(h, h.id, .habit, false) }
         for c in state.planner.habitCompletions { try add(c, c.id, .habitCompletion, false) }
         try add(state.notificationSettings, settingsID, .settings, false)
+        for n in state.nudges { try add(n, n.id, .nudge, true) }
         return result
     }
 
@@ -101,7 +102,8 @@ public enum RecordCodec {
                               categories: decode(Category.self, .category)
                                   .sorted { ($0.sortIndex ?? .max, $0.name, $0.id.uuidString) < ($1.sortIndex ?? .max, $1.name, $1.id.uuidString) }
                                   .map { var c = $0; c.sortIndex = nil; return c },
-                              notificationSettings: settings)
+                              notificationSettings: settings,
+                              nudges: decode(FishNudge.self, .nudge).sorted { ($0.sentAt, $0.id.uuidString) < ($1.sentAt, $1.id.uuidString) })
         return (state, skipped)
     }
 

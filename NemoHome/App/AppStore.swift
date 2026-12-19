@@ -19,6 +19,8 @@ final class AppStore {
     var rooms: [Room]
     var categories: [NemoCore.Category]
     var notificationSettings: NotificationSettings
+    /// Fish sent between household members.
+    var nudges: [FishNudge] = []
     var today: LocalDate
     var toast: Toast?
     /// Bumped on every completion; drives the success haptic.
@@ -93,6 +95,7 @@ final class AppStore {
         rooms = Self.withMatchingIcons(state.rooms)
         categories = state.categories
         notificationSettings = state.notificationSettings
+        nudges = state.nudges
 
         // 0.10: telling you when someone else finishes a household chore is on by default.
         if !UserDefaults.standard.bool(forKey: "sharedChangesOn10") {
@@ -162,7 +165,8 @@ final class AppStore {
 
     private var currentState: NemoState {
         NemoState(planner: planner, household: household, members: members, rooms: rooms,
-                  categories: categories, notificationSettings: notificationSettings)
+                  categories: categories, notificationSettings: notificationSettings,
+                  nudges: nudges.filter { $0.isFresh() })
     }
 
     @discardableResult
@@ -245,6 +249,7 @@ final class AppStore {
         rooms = Self.withMatchingIcons(state.rooms)
         categories = state.categories
         notificationSettings = state.notificationSettings
+        nudges = state.nudges
         // What someone else did in the shared household (arrives through iCloud).
         // (Not when a whole household just arrived after joining: that isn't news, it's everything.)
         if before.household.id == state.household.id {
@@ -278,6 +283,7 @@ final class AppStore {
         rooms = Self.withMatchingIcons(state.rooms)
         categories = state.categories
         notificationSettings = state.notificationSettings
+        nudges = state.nudges
         if let meID = backup.meID, members.contains(where: { $0.id == meID }) { chooseMe(meID) }
         if save() {
             show("Záloha obnovena: \(Czech.count(planner.habits.count, "návyk", "návyky", "návyků")), "
@@ -798,6 +804,20 @@ final class AppStore {
             }
         }
     }
+
+    // MARK: - Fish
+
+    /// Sends a smiling or frowning fish to someone in the household; it pops up on their iPhone.
+    func sendFish(_ mood: FishNudge.Mood, to member: HouseholdMember) {
+        nudges.append(FishNudge(from: me.id, to: member.id, mood: mood))
+        if save() {
+            show("\(mood.emoji) Rybička letí za \(member.displayName)", undo: false)
+            successTick += 1
+        }
+    }
+
+    /// The fish sent to you in the last two weeks, newest first.
+    var fishForMe: [FishNudge] { nudges.filter { $0.to == me.id && $0.isFresh() }.sorted { $0.sentAt > $1.sentAt } }
 
     func renameHousehold(_ name: String) {
         household.name = name
