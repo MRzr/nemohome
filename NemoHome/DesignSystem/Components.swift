@@ -224,6 +224,17 @@ struct StatusLegend: View {
 }
 
 extension View {
+    /// Sets `isWide` when the screen is wider than tall and wide enough for two columns
+    /// (any iPhone on its side, an unfolded or large phone). Measured, not guessed from size classes,
+    /// which stay "regular" on some wide screens.
+    func tracksWideLayout(_ isWide: Binding<Bool>) -> some View {
+        onGeometryChange(for: Bool.self) { proxy in
+            proxy.size.width > proxy.size.height && proxy.size.width >= 560
+        } action: { wide in
+            isWide.wrappedValue = wide
+        }
+    }
+
     /// The app's soft background behind a List or Form.
     /// `background: false` when several lists share one background (landscape columns).
     func nemoListStyle(background: Bool = true) -> some View {

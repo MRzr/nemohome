@@ -373,6 +373,18 @@ public struct Habit: Identifiable, Codable, Hashable, Sendable {
     public var pausedRanges: [ClosedRange<LocalDate>]
     public var isArchived: Bool
     public var sortIndex: Int
+    /// Rules that applied before the series was moved ("Na zítra"), each ending the day before
+    /// the next one starts. Keeps the history judged by the timetable it had back then.
+    public var earlierRules: [RecurrenceRule]?
+
+    /// The rule that applies on `day`.
+    public func rule(on day: LocalDate) -> RecurrenceRule {
+        if day >= recurrence.startDate { return recurrence }
+        return earlierRules?.last { $0.startDate <= day && ($0.endDate.map { day <= $0 } ?? true) } ?? recurrence
+    }
+
+    /// When the habit started (the first rule's start).
+    public var firstStartDate: LocalDate { earlierRules?.first?.startDate ?? recurrence.startDate }
 
     public init(id: UUID = UUID(), name: String, details: String = "", emoji: String, colorHex: String,
                 categoryID: UUID? = nil, recurrence: RecurrenceRule, timesPerDay: Int = 1,

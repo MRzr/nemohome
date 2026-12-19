@@ -6,7 +6,7 @@ import NemoCore
 /// Statistics on one simple page: a summary, habits with their streaks, and who did what at home.
 struct StatisticsView: View {
     @Environment(AppStore.self) private var store
-    @Environment(\.verticalSizeClass) private var verticalSize
+    @State private var isWide = false
     @State private var period = 30
 
     var body: some View {
@@ -36,7 +36,7 @@ struct StatisticsView: View {
                     .buttonStyle(.plain)
                     ShellsCard()
                     // Landscape: habits and home side by side.
-                    let columns = verticalSize == .compact ? 2 : 1
+                    let columns = isWide ? 2 : 1
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16, alignment: .top), count: columns),
                               spacing: 16) {
                         HabitsCard(start: start, today: today)
@@ -46,6 +46,7 @@ struct StatisticsView: View {
                 .padding()
                 .padding(.bottom, 80)
             }
+            .tracksWideLayout($isWide)
             .background(SeaBackground())
             .navigationTitle("Statistiky")
             .toolbar {

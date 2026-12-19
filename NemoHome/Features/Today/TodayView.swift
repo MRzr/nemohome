@@ -84,7 +84,7 @@ struct TodayView: View {
     @State private var selected: LocalDate = .today()
     @State private var showSettings = false
     @State private var showSearch = false
-    @Environment(\.verticalSizeClass) private var verticalSize
+    @State private var isWide = false
 
     @ViewBuilder private var topSections: some View {
         Section {
@@ -136,7 +136,7 @@ struct TodayView: View {
         let visible = showDone ? entries : entries.filter { !isClosed($0) }
         NavigationStack {
             Group {
-                if verticalSize == .compact {
+                if isWide {
                     // Landscape: greeting and calendar on the left, the day's list on the right.
                     HStack(alignment: .top, spacing: 0) {
                         List { topSections }
@@ -156,6 +156,7 @@ struct TodayView: View {
                     .nemoListStyle()
                 }
             }
+            .tracksWideLayout($isWide)
             .navigationTitle("Dnes")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -210,7 +211,7 @@ struct TodayView: View {
                         .foregroundStyle(.secondary)
                     VStack(alignment: .leading, spacing: 5) {
                         if left.habits > 0 {
-                            countLine(Czech.count(left.habits, "osobní návyk", "osobní návyky", "osobních návyků"), .habits)
+                            countLine(Czech.count(left.habits, "návyk", "návyky", "návyků"), .habits)
                         }
                         if left.home > 0 {
                             countLine(Czech.count(left.home, "úkol doma", "úkoly doma", "úkolů doma"), .home)

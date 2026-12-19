@@ -32,7 +32,7 @@ public enum HabitStats {
 
     public static func status(of habit: Habit, on day: LocalDate, today: LocalDate,
                               completions: [HabitCompletion]) -> HabitDayStatus {
-        let rule = habit.recurrence
+        let rule = habit.rule(on: day)
         if day > today || day < rule.startDate { return .notScheduled }
         if let end = rule.endDate, day > end { return .notScheduled }
         if habit.isPaused(on: day) { return .paused }
@@ -62,7 +62,7 @@ public enum HabitStats {
         if let quota = habit.recurrence.quota {
             return quotaSummary(habit: habit, quota: quota, today: today, completions: mine)
         }
-        let start = habit.recurrence.startDate
+        let start = habit.firstStartDate
         guard start <= today else {
             return HabitSummary(currentStreak: 0, longestStreak: 0, rate7: nil, rate30: nil, totalDone: 0, streakUnit: .days)
         }

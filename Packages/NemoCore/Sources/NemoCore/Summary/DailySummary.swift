@@ -53,14 +53,14 @@ public struct DailySummary: Sendable, Hashable {
     }
 
     /// The morning notification text, e.g.
-    /// "Dnes tě čeká: 3 osobní návyky, 2 úkoly v domácnosti a 1 důležitá připomínka. Celkem 6 úkolů. Zvládneš to!"
+    /// "Dnes tě čeká: 3 návyky, 2 úkoly v domácnosti a 1 důležitá připomínka. Celkem 6 úkolů. Zvládneš to!"
     public var morningMessage: (title: String, body: String) {
         let title = "Dobré ráno! ☀️"
         let openHabits = habitsTotal - habitsDone
         let openHome = homeTotal - homeDone
         let openReminders = remindersTotal - remindersDone
         var parts: [String] = []
-        if openHabits > 0 { parts.append(Czech.count(openHabits, "osobní návyk", "osobní návyky", "osobních návyků")) }
+        if openHabits > 0 { parts.append(Czech.count(openHabits, "návyk", "návyky", "návyků")) }
         if openHome > 0 { parts.append(Czech.count(openHome, "úkol v domácnosti", "úkoly v domácnosti", "úkolů v domácnosti")) }
         if openReminders > 0 {
             if importantReminders > 0 && importantReminders == openReminders {

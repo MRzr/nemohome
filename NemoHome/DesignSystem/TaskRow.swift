@@ -261,6 +261,10 @@ struct HabitRow: View {
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             if canCheck && !closed {
+                if day == store.today {
+                    Button { store.postponeHabit(habit) } label: { Label("Na zítra", systemImage: "sunrise") }
+                        .tint(Theme.postponed)
+                }
                 Button { store.setHabit(habit, on: day, status: .skipped) } label: { Label("Přeskočit", systemImage: "forward.end") }
                     .tint(Theme.skipped)
             }

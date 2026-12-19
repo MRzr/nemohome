@@ -399,6 +399,34 @@ public struct Planner: Codable, Sendable {
         }
     }
 
+    /// "Na zítra" for a habit: today is skipped (no broken streak). A habit done every few days
+    /// (every N days, or every N weeks on the start's weekday) moves its whole series so the next
+    /// time is tomorrow; earlier days keep their old timetable. Returns true when the series moved.
+    @discardableResult
+    public mutating func postponeHabitToTomorrow(_ habitID: UUID, today: LocalDate, now: Date = Date()) -> Bool {
+        guard let i = habits.firstIndex(where: { $0.id == habitID }) else { return false }
+        let habit = habits[i]
+        let doneSlots = Set(habitCompletions.filter { $0.habitID == habitID && $0.date == today && $0.status == .done }.map(\.slot))
+        for slot in 0..<max(1, habit.timesPerDay) where !doneSlots.contains(slot) {
+            setHabit(habitID, on: today, slot: slot, status: .skipped, now: now)
+        }
+        let rule = habit.recurrence
+        let movable: Bool
+        switch rule.frequency {
+        case .daily(let n): movable = n > 1
+        case .weekly(_, let days): movable = days.isEmpty
+        default: movable = false
+        }
+        guard movable, !rule.isQuota, rule.startDate <= today, RecurrenceEngine.isScheduled(today, rule: rule) else { return false }
+        var old = rule
+        old.endDate = today
+        var moved = rule
+        moved.startDate = today.adding(days: 1)
+        habits[i].earlierRules = (habit.earlierRules ?? []) + [old]
+        habits[i].recurrence = moved
+        return true
+    }
+
     public mutating func pauseHabit(_ habitID: UUID, from day: LocalDate) {
         guard let i = habits.firstIndex(where: { $0.id == habitID }), !habits[i].isPausedNow else { return }
         habits[i].pausedRanges.append(day...LocalDate.distantFuture)
