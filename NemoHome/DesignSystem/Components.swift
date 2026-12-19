@@ -225,9 +225,10 @@ struct StatusLegend: View {
 
 extension View {
     /// The app's soft background behind a List or Form.
-    func nemoListStyle() -> some View {
+    /// `background: false` when several lists share one background (landscape columns).
+    func nemoListStyle(background: Bool = true) -> some View {
         scrollContentBackground(.hidden)
-            .background(SeaBackground())
+            .background { if background { SeaBackground() } }
             .listSectionSpacing(.compact)
             .environment(\.defaultMinListRowHeight, 36)
     }
