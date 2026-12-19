@@ -20,6 +20,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("appearance") private var appearance: Appearance = .system
     @State private var confirmReset = false
+    @State private var confirmDeleteHome = false
 
     var body: some View {
         NavigationStack {
@@ -40,7 +41,7 @@ struct SettingsView: View {
                     NavigationLink { HouseholdSettingsView() } label: {
                         LabeledContent("Domácnost a členové", value: store.household.name)
                     }
-                    NavigationLink { CategoriesView() } label: { Label("Kategorie", systemImage: "tag") }
+                    NavigationLink { CategoriesView() } label: { Label("Kategorie úkolů a návyků", systemImage: "tag") }
                 }
 
                 Section("Upozornění") {
@@ -67,6 +68,9 @@ struct SettingsView: View {
                     } label: {
                         Label("iCloud synchronizace", systemImage: "icloud")
                     }
+                    Button(role: .destructive) { confirmDeleteHome = true } label: {
+                        Label("Smazat všechny úkoly domácnosti", systemImage: "house.slash")
+                    }
                     Button(role: .destructive) { confirmReset = true } label: {
                         Label("Obnovit ukázková data", systemImage: "arrow.counterclockwise")
                     }
@@ -75,6 +79,9 @@ struct SettingsView: View {
                 Section("Vzhled") {
                     Picker("Režim", selection: $appearance) {
                         ForEach(Appearance.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    NavigationLink { TodayOrderView() } label: {
+                        Label("Pořadí na kartě Dnes", systemImage: "list.number")
                     }
                 }
 
@@ -87,6 +94,10 @@ struct SettingsView: View {
             .navigationTitle("Nastavení")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Hotovo") { dismiss() } } }
+            .confirmationDialog("Přesunout všechny úkoly domácnosti do Koše? Půjdou obnovit 30 dní.",
+                                isPresented: $confirmDeleteHome, titleVisibility: .visible) {
+                Button("Přesunout do Koše", role: .destructive) { store.deleteAllHomeTasks() }
+            }
             .confirmationDialog("Nahradit všechna data ukázkovými? Tvoje změny se ztratí.", isPresented: $confirmReset,
                                 titleVisibility: .visible) {
                 Button("Nahradit", role: .destructive) { store.resetToSampleData() }
@@ -115,14 +126,7 @@ struct ProfileEditView: View {
                 }
             }
             Section("Barva") {
-                HStack {
-                    ForEach(HabitFormView.colors, id: \.self) { c in
-                        Circle().fill(Color(hex: c)).frame(width: 26, height: 26)
-                            .overlay(Circle().stroke(.primary, lineWidth: member.colorHex == c ? 2 : 0))
-                            .onTapGesture { member.colorHex = c }
-                            .accessibilityAddTraits(.isButton)
-                    }
-                }
+                ColorPickerRow(selection: $member.colorHex)
             }
         }
         .navigationTitle(member.isCurrentUser ? "Můj profil" : member.displayName)
@@ -170,43 +174,114 @@ struct CategoriesView: View {
     @State private var newColor = "#3B82F6"
 
     var body: some View {
-        Form {
-            ForEach([NemoCore.Category.Scope.habit, .task], id: \.self) { scope in
-                Section(scope == .habit ? "Návyky" : "Úkoly") {
-                    ForEach(store.categories.filter { $0.scope == scope }) { c in
-                        HStack {
-                            Circle().fill(Color(hex: c.colorHex)).frame(width: 12, height: 12)
-                            Text(c.name)
+        List {
+            ForEach([NemoCore.Category.Scope.task, .habit], id: \.self) { scope in
+                Section {
+                    let items = store.categories.filter { $0.scope == scope }
+                    if items.isEmpty { EmptyHint(text: "Zatím žádné kategorie") }
+                    ForEach(items) { c in
+                        NavigationLink { CategoryEditView(categoryID: c.id) } label: {
+                            HStack {
+                                Circle().fill(Color(hex: c.colorHex)).frame(width: 12, height: 12)
+                                Text(c.name)
+                            }
                         }
                     }
                     .onDelete { offsets in
-                        let items = store.categories.filter { $0.scope == scope }
                         for i in offsets { store.deleteCategory(items[i]) }
                     }
+                    .onMove { store.moveCategories(scope: scope, from: $0, to: $1) }
+                } header: {
+                    Text(scope == .habit ? "Návyky" : "Osobní úkoly")
                 }
             }
             Section("Nová kategorie") {
                 TextField("Název", text: $newName)
                 Picker("Pro", selection: $newScope) {
-                    Text("Úkoly").tag(NemoCore.Category.Scope.task)
+                    Text("Osobní úkoly").tag(NemoCore.Category.Scope.task)
                     Text("Návyky").tag(NemoCore.Category.Scope.habit)
                 }
-                HStack {
-                    ForEach(HabitFormView.colors, id: \.self) { c in
-                        Circle().fill(Color(hex: c)).frame(width: 24, height: 24)
-                            .overlay(Circle().stroke(.primary, lineWidth: newColor == c ? 2 : 0))
-                            .onTapGesture { newColor = c }
-                            .accessibilityAddTraits(.isButton)
-                    }
-                }
+                ColorPickerRow(selection: $newColor)
                 Button("Přidat") {
-                    store.addCategory(.init(name: newName, colorHex: newColor, symbolName: "tag", scope: newScope))
+                    store.addCategory(.init(name: newName.trimmingCharacters(in: .whitespaces), colorHex: newColor,
+                                            symbolName: "tag", scope: newScope))
                     newName = ""
                 }
                 .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
+            } footer: {
+                Text("Klepnutím kategorii přejmenuješ nebo změníš barvu. Pořadí změníš přes Upravit, smažeš přejetím doleva – úkoly v ní zůstanou, jen bez kategorie.")
             }
         }
         .navigationTitle("Kategorie")
+        .toolbar { EditButton() }
+    }
+}
+
+struct CategoryEditView: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let categoryID: UUID
+    @State private var name = ""
+    @State private var colorHex = "#3B82F6"
+    @State private var loaded = false
+
+    var body: some View {
+        Form {
+            Section("Název") { TextField("Název", text: $name) }
+            Section("Barva") { ColorPickerRow(selection: $colorHex) }
+        }
+        .navigationTitle("Upravit kategorii")
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Uložit") {
+                    guard var c = store.category(categoryID) else { return dismiss() }
+                    c.name = name.trimmingCharacters(in: .whitespaces)
+                    c.colorHex = colorHex
+                    store.updateCategory(c)
+                    dismiss()
+                }
+                .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+        .onAppear {
+            guard !loaded, let c = store.category(categoryID) else { return }
+            loaded = true
+            name = c.name
+            colorHex = c.colorHex
+        }
+    }
+}
+
+/// Lets the user reorder the sections on the Today tab.
+struct TodayOrderView: View {
+    @AppStorage("todayOrder") private var orderString = TodaySection.defaultOrder
+
+    var body: some View {
+        let order = TodaySection.order(from: orderString)
+        List {
+            Section {
+                ForEach(order) { section in
+                    Label {
+                        Text(section.title)
+                    } icon: {
+                        Image(systemName: section.symbol).foregroundStyle(section.color)
+                    }
+                }
+                .onMove { source, destination in
+                    var updated = order
+                    updated.move(fromOffsets: source, toOffset: destination)
+                    orderString = TodaySection.store(updated)
+                }
+            } footer: {
+                Text("Přetáhni sekce do pořadí, ve kterém je chceš vidět na kartě Dnes.")
+            }
+            Section {
+                Button("Obnovit výchozí pořadí") { orderString = TodaySection.defaultOrder }
+                    .disabled(orderString == TodaySection.defaultOrder)
+            }
+        }
+        .environment(\.editMode, .constant(.active))
+        .navigationTitle("Pořadí na kartě Dnes")
     }
 }
 

@@ -159,7 +159,8 @@ public struct TaskItem: Identifiable, Codable, Hashable, Sendable {
     public var reminderOffsets: [Int]
     /// nil = one-off task.
     public var recurrence: RecurrenceRule?
-    public var assigneeID: UUID?
+    /// Who is responsible. Empty = anyone in the household.
+    public var assigneeIDs: [UUID]
     public var isShared: Bool
     public var createdAt: Date
     public var createdBy: UUID?
@@ -167,7 +168,7 @@ public struct TaskItem: Identifiable, Codable, Hashable, Sendable {
 
     public init(id: UUID = UUID(), kind: Kind, title: String, notes: String = "", priority: Priority = .none,
                 categoryID: UUID? = nil, roomID: UUID? = nil, dueTime: TimeOfDay? = nil,
-                reminderOffsets: [Int] = [], recurrence: RecurrenceRule? = nil, assigneeID: UUID? = nil,
+                reminderOffsets: [Int] = [], recurrence: RecurrenceRule? = nil, assigneeIDs: [UUID] = [],
                 isShared: Bool = false, createdAt: Date = Date(), createdBy: UUID? = nil, deletedAt: Date? = nil) {
         self.id = id
         self.kind = kind
@@ -179,7 +180,7 @@ public struct TaskItem: Identifiable, Codable, Hashable, Sendable {
         self.dueTime = dueTime
         self.reminderOffsets = reminderOffsets
         self.recurrence = recurrence
-        self.assigneeID = assigneeID
+        self.assigneeIDs = assigneeIDs
         self.isShared = isShared
         self.createdAt = createdAt
         self.createdBy = createdBy
@@ -188,6 +189,56 @@ public struct TaskItem: Identifiable, Codable, Hashable, Sendable {
 
     public var isRecurring: Bool { recurrence != nil }
     public var isDeleted: Bool { deletedAt != nil }
+
+    public func isAssigned(to memberID: UUID) -> Bool { assigneeIDs.contains(memberID) }
+
+    // Decoding also accepts files saved by version 0.2 (single `assigneeID`).
+    enum CodingKeys: String, CodingKey {
+        case id, kind, title, notes, priority, categoryID, roomID, dueTime, reminderOffsets, recurrence
+        case assigneeIDs, assigneeID, isShared, createdAt, createdBy, deletedAt
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        kind = try c.decode(Kind.self, forKey: .kind)
+        title = try c.decode(String.self, forKey: .title)
+        notes = try c.decodeIfPresent(String.self, forKey: .notes) ?? ""
+        priority = try c.decodeIfPresent(Priority.self, forKey: .priority) ?? .none
+        categoryID = try c.decodeIfPresent(UUID.self, forKey: .categoryID)
+        roomID = try c.decodeIfPresent(UUID.self, forKey: .roomID)
+        dueTime = try c.decodeIfPresent(TimeOfDay.self, forKey: .dueTime)
+        reminderOffsets = try c.decodeIfPresent([Int].self, forKey: .reminderOffsets) ?? []
+        recurrence = try c.decodeIfPresent(RecurrenceRule.self, forKey: .recurrence)
+        if let ids = try c.decodeIfPresent([UUID].self, forKey: .assigneeIDs) {
+            assigneeIDs = ids
+        } else {
+            assigneeIDs = (try c.decodeIfPresent(UUID.self, forKey: .assigneeID)).map { [$0] } ?? []
+        }
+        isShared = try c.decodeIfPresent(Bool.self, forKey: .isShared) ?? false
+        createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+        createdBy = try c.decodeIfPresent(UUID.self, forKey: .createdBy)
+        deletedAt = try c.decodeIfPresent(Date.self, forKey: .deletedAt)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(kind, forKey: .kind)
+        try c.encode(title, forKey: .title)
+        try c.encode(notes, forKey: .notes)
+        try c.encode(priority, forKey: .priority)
+        try c.encodeIfPresent(categoryID, forKey: .categoryID)
+        try c.encodeIfPresent(roomID, forKey: .roomID)
+        try c.encodeIfPresent(dueTime, forKey: .dueTime)
+        try c.encode(reminderOffsets, forKey: .reminderOffsets)
+        try c.encodeIfPresent(recurrence, forKey: .recurrence)
+        try c.encode(assigneeIDs, forKey: .assigneeIDs)
+        try c.encode(isShared, forKey: .isShared)
+        try c.encode(createdAt, forKey: .createdAt)
+        try c.encodeIfPresent(createdBy, forKey: .createdBy)
+        try c.encodeIfPresent(deletedAt, forKey: .deletedAt)
+    }
 }
 
 public enum OccurrenceStatus: String, Codable, Sendable, CaseIterable {
@@ -222,11 +273,14 @@ public struct TaskOccurrence: Identifiable, Codable, Hashable, Sendable {
     /// Local edits that apply to this occurrence only ("change just this one").
     public var overrideTitle: String?
     public var overrideTime: TimeOfDay?
+    /// A personal reminder with no date ("just remember it"). It is never overdue;
+    /// `effectiveDate` holds the day it was created, and later the day it was done.
+    public var isUndated: Bool
 
     public init(id: UUID, taskID: UUID, scheduledDate: LocalDate, effectiveDate: LocalDate? = nil,
                 status: OccurrenceStatus = .scheduled, closedAt: Date? = nil, closedBy: UUID? = nil,
                 postponeCount: Int = 0, note: String = "", titleSnapshot: String,
-                overrideTitle: String? = nil, overrideTime: TimeOfDay? = nil) {
+                overrideTitle: String? = nil, overrideTime: TimeOfDay? = nil, isUndated: Bool = false) {
         self.id = id
         self.taskID = taskID
         self.scheduledDate = scheduledDate
@@ -239,12 +293,36 @@ public struct TaskOccurrence: Identifiable, Codable, Hashable, Sendable {
         self.titleSnapshot = titleSnapshot
         self.overrideTitle = overrideTitle
         self.overrideTime = overrideTime
+        self.isUndated = isUndated
     }
 
     public var isOpen: Bool { status == .scheduled }
     public var wasPostponed: Bool { postponeCount > 0 }
 
-    public func isOverdue(today: LocalDate) -> Bool { isOpen && effectiveDate < today }
+    public func isOverdue(today: LocalDate) -> Bool { isOpen && !isUndated && effectiveDate < today }
+
+    enum CodingKeys: String, CodingKey {
+        case id, taskID, scheduledDate, effectiveDate, status, closedAt, closedBy, postponeCount, note
+        case titleSnapshot, overrideTitle, overrideTime, isUndated
+    }
+
+    // Accepts files saved before `isUndated` existed.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        taskID = try c.decode(UUID.self, forKey: .taskID)
+        scheduledDate = try c.decode(LocalDate.self, forKey: .scheduledDate)
+        effectiveDate = try c.decode(LocalDate.self, forKey: .effectiveDate)
+        status = try c.decode(OccurrenceStatus.self, forKey: .status)
+        closedAt = try c.decodeIfPresent(Date.self, forKey: .closedAt)
+        closedBy = try c.decodeIfPresent(UUID.self, forKey: .closedBy)
+        postponeCount = try c.decodeIfPresent(Int.self, forKey: .postponeCount) ?? 0
+        note = try c.decodeIfPresent(String.self, forKey: .note) ?? ""
+        titleSnapshot = try c.decodeIfPresent(String.self, forKey: .titleSnapshot) ?? ""
+        overrideTitle = try c.decodeIfPresent(String.self, forKey: .overrideTitle)
+        overrideTime = try c.decodeIfPresent(TimeOfDay.self, forKey: .overrideTime)
+        isUndated = try c.decodeIfPresent(Bool.self, forKey: .isUndated) ?? false
+    }
 }
 
 /// Append-only history of what happened to an occurrence (who, what, when).

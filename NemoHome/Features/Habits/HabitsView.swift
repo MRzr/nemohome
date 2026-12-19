@@ -56,7 +56,7 @@ struct HabitsView: View {
                                 Label {
                                     Text(habit.name).foregroundStyle(.secondary)
                                 } icon: {
-                                    Text(habit.emoji)
+                                    HabitIcon(icon: habit.emoji, color: Color(hex: habit.colorHex), font: .body)
                                 }
                             }
                         }
@@ -138,12 +138,11 @@ struct HabitDetailView: View {
         // 12 full weeks ending this week, Monday first.
         let gridStart = store.today.startOfWeek.adding(days: -7 * 11)
         let gridDays = gridStart.through(store.today.startOfWeek.adding(days: 6))
-        let history = store.planner.completions(of: habit.id).sorted { $0.recordedAt > $1.recordedAt }.prefix(30)
 
         return List {
             Section {
                 HStack(spacing: 14) {
-                    Text(habit.emoji).font(.system(size: 44))
+                    HabitIcon(icon: habit.emoji, color: Color(hex: habit.colorHex), font: .system(size: 44))
                     VStack(alignment: .leading, spacing: 4) {
                         Text(habit.name).font(.title2.bold())
                         Text(habit.recurrence.czechDescription).foregroundStyle(.secondary)
@@ -214,21 +213,6 @@ struct HabitDetailView: View {
                 Text("Zapsat zpětně")
             } footer: {
                 Text("Přeskočený den streak nepřeruší, ale ani nepřičte. Den bez záznamu se počítá jako nesplněný.")
-            }
-
-            if !history.isEmpty {
-                Section("Poznámky a historie") {
-                    ForEach(Array(history)) { c in
-                        HStack {
-                            Text(CzechFormat.shortDate(c.date))
-                            if habit.timesPerDay > 1 { Text(c.slot == 0 ? "ráno" : "večer").foregroundStyle(.secondary) }
-                            Spacer()
-                            if !c.note.isEmpty { Text(c.note).foregroundStyle(.secondary).lineLimit(1) }
-                            statusBadge(c.status == .done ? .done : c.status == .skipped ? .skipped : .missed)
-                        }
-                        .font(.subheadline)
-                    }
-                }
             }
 
             Section {

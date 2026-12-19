@@ -102,7 +102,7 @@ struct QuickAddView: View {
                 Chip(text: p.title.isEmpty ? "Bez názvu" : p.title, symbol: "text.cursor")
                 if let d = p.date { Chip(text: CzechFormat.relative(d, today: store.today), symbol: "calendar", color: Theme.personal) }
                 if let t = p.time { Chip(text: t.formatted, symbol: "clock", color: Theme.personal) }
-                if let r = p.rule { Chip(text: r.czechDescription, symbol: "repeat", color: Theme.habit) }
+                if let r = p.rule, defaultKind != .reminder { Chip(text: r.czechDescription, symbol: "repeat", color: Theme.habit) }
                 if let room = p.roomName { Chip(text: room, symbol: "house", color: Theme.home) }
                 if p.priority == .high { Chip(text: "Vysoká priorita", color: Theme.overdue) }
             }
@@ -129,20 +129,23 @@ struct QuickAddView: View {
             let rule = p.rule ?? .everyDay(from: p.date ?? store.today)
             store.addHabit(Habit(name: p.title, emoji: "⭐️", colorHex: "#8A6BD1", recurrence: rule,
                                  reminderTimes: p.time.map { [$0] } ?? []))
-        case .reminder, .home:
-            let kind: TaskItem.Kind = defaultKind == .home ? .home : .reminder
-            var rule = p.rule
-            // Household chores repeat by default (weekly from the chosen day).
-            if kind == .home && rule == nil {
-                let start = p.date ?? store.today
-                rule = .weekly(on: [start.weekday], from: start)
-            }
-            if var r = rule, let date = p.date { r.startDate = date; rule = r }
-            let task = TaskItem(kind: kind, title: p.title, priority: p.priority ?? .none,
-                                roomID: kind == .home ? store.rooms.first { $0.name == p.roomName }?.id : nil,
+        case .reminder:
+            // Personal tasks are always one-off; without a recognised date they are just a reminder.
+            let date = p.date ?? (p.time != nil ? store.today : nil)
+            let time = date == nil ? nil : p.time
+            let task = TaskItem(kind: .reminder, title: p.title, priority: p.priority ?? .none,
+                                dueTime: time, reminderOffsets: time == nil ? [] : [0])
+            store.addTask(task, date: date)
+        case .home:
+            // Household chores repeat (weekly by default) and start today unless a day was given.
+            let start = max(p.date ?? store.today, store.today)
+            var rule = p.rule ?? .weekly(on: [start.weekday], from: start)
+            rule.startDate = start
+            let task = TaskItem(kind: .home, title: p.title,
+                                roomID: store.rooms.first { $0.name == p.roomName }?.id,
                                 dueTime: p.time, reminderOffsets: p.time == nil ? [] : [0],
-                                recurrence: rule, isShared: kind == .home)
-            store.addTask(task, date: p.date ?? store.today)
+                                recurrence: rule, isShared: true)
+            store.addTask(task, date: start)
         }
         dismiss()
     }
@@ -156,67 +159,39 @@ struct HabitFormView: View {
     var prefillRule: RecurrenceRule? = nil
 
     @State private var name = ""
-    @State private var details = ""
-    @State private var emoji = "⭐️"
+    @State private var icon = "⭐️"
     @State private var colorHex = "#8A6BD1"
     @State private var categoryID: UUID?
-    @State private var goal = ""
-    @State private var timesPerDay = 1
-    @State private var reminders: [Date] = []
     @State private var recurrence = RecurrenceDraft(rule: nil, defaultStart: .today())
     @State private var loaded = false
-
-    static let emojis = ["⭐️", "📚", "🧘", "🏃‍♀️", "💊", "🧴", "💧", "🥗", "😴", "✍️", "🎹", "🧹", "🗂️", "🌱", "🙏", "📵"]
-    static let colors = ["#8A6BD1", "#F28C38", "#14A39A", "#3B82F6", "#F28DB2", "#7BC67E", "#E5484D", "#6C8EAD"]
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Název, např. Čtení 20 minut", text: $name).font(.title3)
-                    TextField("Popis", text: $details, axis: .vertical)
-                    TextField("Cíl (volitelný), např. 20 minut", text: $goal)
+                    HStack(spacing: 12) {
+                        ZStack {
+                            Circle().fill(Color(hex: colorHex).opacity(0.18))
+                            HabitIcon(icon: icon, color: Color(hex: colorHex))
+                        }
+                        .frame(width: 44, height: 44)
+                        TextField("Název, např. Čtení 20 minut", text: $name).font(.title3)
+                    }
                 }
-                Section("Ikona a barva") {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack {
-                            ForEach(Self.emojis, id: \.self) { e in
-                                Text(e).font(.title2)
-                                    .frame(width: 40, height: 40)
-                                    .background(emoji == e ? Color(hex: colorHex).opacity(0.25) : .clear, in: Circle())
-                                    .onTapGesture { emoji = e }
-                                    .accessibilityAddTraits(.isButton)
-                            }
-                        }
-                    }
-                    HStack {
-                        ForEach(Self.colors, id: \.self) { c in
-                            Circle().fill(Color(hex: c))
-                                .frame(width: 28, height: 28)
-                                .overlay(Circle().stroke(.primary, lineWidth: colorHex == c ? 2 : 0))
-                                .onTapGesture { colorHex = c }
-                                .accessibilityAddTraits(.isButton)
-                        }
-                    }
+                Section("Ikona") {
+                    IconPicker(selection: $icon, color: Color(hex: colorHex))
+                }
+                Section("Barva") {
+                    ColorPickerRow(selection: $colorHex)
+                }
+                Section {
                     Picker("Kategorie", selection: $categoryID) {
                         Text("Žádná").tag(UUID?.none)
                         ForEach(store.categories.filter { $0.scope == .habit }) { Text($0.name).tag(UUID?.some($0.id)) }
                     }
                 }
                 Section("Frekvence") {
-                    RecurrenceSection(draft: $recurrence, showAnchor: false)
-                    Stepper("Kolikrát za den: \(timesPerDay)", value: $timesPerDay, in: 1...2)
-                }
-                Section {
-                    ForEach(reminders.indices, id: \.self) { i in
-                        DatePicker("Připomenout", selection: $reminders[i], displayedComponents: .hourAndMinute)
-                    }
-                    .onDelete { reminders.remove(atOffsets: $0) }
-                    Button { reminders.append(store.today.at(hour: 20, minute: 0)) } label: {
-                        Label("Přidat čas připomenutí", systemImage: "bell")
-                    }
-                } header: {
-                    Text("Připomenutí")
+                    RecurrenceSection(draft: $recurrence, showAnchor: false, showDates: false)
                 }
             }
             .navigationTitle(existing == nil ? "Nový návyk" : "Upravit návyk")
@@ -235,9 +210,10 @@ struct HabitFormView: View {
         guard !loaded else { return }
         loaded = true
         if let h = existing {
-            name = h.name; details = h.details; emoji = h.emoji; colorHex = h.colorHex
-            categoryID = h.categoryID; goal = h.goal; timesPerDay = h.timesPerDay
-            reminders = h.reminderTimes.map { store.today.at(hour: $0.hour, minute: $0.minute) }
+            name = h.name
+            icon = h.emoji
+            colorHex = h.colorHex
+            categoryID = h.categoryID
             recurrence = RecurrenceDraft(rule: h.recurrence, defaultStart: h.recurrence.startDate)
         } else {
             name = prefillName
@@ -246,20 +222,15 @@ struct HabitFormView: View {
     }
 
     private func save() {
-        let times = reminders.map { d -> TimeOfDay in
-            let c = Calendar.current.dateComponents([.hour, .minute], from: d)
-            return TimeOfDay(c.hour ?? 20, c.minute ?? 0)
-        }.sorted()
-        var habit = existing ?? Habit(name: "", emoji: emoji, colorHex: colorHex, recurrence: recurrence.rule)
+        var habit = existing ?? Habit(name: "", emoji: icon, colorHex: colorHex, recurrence: recurrence.rule)
         habit.name = name.trimmingCharacters(in: .whitespaces)
-        habit.details = details
-        habit.emoji = emoji
+        habit.emoji = icon
         habit.colorHex = colorHex
         habit.categoryID = categoryID
-        habit.goal = goal
-        habit.timesPerDay = timesPerDay
-        habit.reminderTimes = times
-        habit.recurrence = recurrence.rule
+        var rule = recurrence.rule
+        // The start date isn't asked: a new habit starts today, an edited one keeps its start.
+        rule.startDate = existing?.recurrence.startDate ?? store.today
+        habit.recurrence = rule
         if existing == nil { store.addHabit(habit) } else { store.updateHabit(habit) }
         dismiss()
     }

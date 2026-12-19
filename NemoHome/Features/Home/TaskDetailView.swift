@@ -49,7 +49,7 @@ struct TaskDetailView: View {
                 LabeledContent("Opakování", value: task.recurrence?.czechDescription ?? "Jednorázově")
                 if let next {
                     LabeledContent("Další termín") {
-                        Text(CzechFormat.relative(next.effectiveDate, today: store.today))
+                        Text(next.isUndated ? "Bez termínu" : CzechFormat.relative(next.effectiveDate, today: store.today))
                             .foregroundStyle(next.isOverdue(today: store.today) ? Theme.overdue : .secondary)
                     }
                     if next.wasPostponed {
@@ -57,13 +57,16 @@ struct TaskDetailView: View {
                     }
                 }
                 if let time = task.dueTime { LabeledContent("Čas", value: time.formatted) }
-                if let member = store.member(task.assigneeID) {
+                let assignees = task.assigneeIDs.compactMap { store.member($0) }
+                if !assignees.isEmpty {
                     LabeledContent("Má na starosti") {
                         HStack {
-                            MemberAvatar(member: member, size: 22)
-                            Text(member.displayName)
+                            AssigneeAvatars(task: task, size: 22)
+                            Text(assignees.map(\.displayName).joined(separator: ", "))
                         }
                     }
+                } else if task.isShared {
+                    LabeledContent("Má na starosti", value: "Kdokoli")
                 }
                 if let last {
                     LabeledContent("Naposledy splněno") {
@@ -167,6 +170,7 @@ struct RemindersView: View {
         case tomorrow = "Zítra"
         case week = "Tento týden"
         case upcoming = "Nadcházející"
+        case undated = "Bez termínu"
         case overdue = "Po termínu"
         case done = "Dokončené"
         var id: String { rawValue }
@@ -217,7 +221,7 @@ struct RemindersView: View {
                 if items.isEmpty {
                     EmptyHint(text: list == .overdue ? "Nic po termínu" : "Nic tu není", symbol: "checkmark.circle")
                 }
-                ForEach(items) { TaskRow(occurrence: $0, showDate: list != .today && list != .tomorrow) }
+                ForEach(items) { TaskRow(occurrence: $0, showDate: list != .today && list != .tomorrow && list != .undated) }
             }
         }
         .contentMargins(.bottom, 90, for: .scrollContent)
@@ -258,10 +262,11 @@ struct RemindersView: View {
         let today = store.today
         let all = store.planner.liveOccurrences.filter { store.task(for: $0)?.kind == .reminder }
         switch list {
-        case .today: return all.filter { $0.isOpen && $0.effectiveDate == today }
-        case .tomorrow: return all.filter { $0.isOpen && $0.effectiveDate == today.adding(days: 1) }
-        case .week: return all.filter { $0.isOpen && $0.effectiveDate >= today && $0.effectiveDate <= today.startOfWeek.adding(days: 6) }
-        case .upcoming: return all.filter { $0.isOpen && $0.effectiveDate > today }
+        case .today: return all.filter { $0.isOpen && !$0.isUndated && $0.effectiveDate == today }
+        case .tomorrow: return all.filter { $0.isOpen && !$0.isUndated && $0.effectiveDate == today.adding(days: 1) }
+        case .week: return all.filter { $0.isOpen && !$0.isUndated && $0.effectiveDate >= today && $0.effectiveDate <= today.startOfWeek.adding(days: 6) }
+        case .upcoming: return all.filter { $0.isOpen && !$0.isUndated && $0.effectiveDate > today }
+        case .undated: return all.filter { $0.isOpen && $0.isUndated }
         case .overdue: return all.filter { $0.isOverdue(today: today) }
         case .done: return all.filter { !$0.isOpen }
         }

@@ -16,7 +16,6 @@ public struct SampleData: Sendable {
         let partner = HouseholdMember(displayName: "Matěj", avatarEmoji: "🐳", colorHex: "#4C8BF5")
         let household = Household(name: "Náš domov", ownerMemberID: me.id)
         let rooms = Room.presets()
-        func room(_ name: String) -> UUID { rooms.first { $0.name == name }!.id }
 
         let health = Category(name: "Zdraví", colorHex: "#7BC67E", symbolName: "heart", scope: .habit)
         let growth = Category(name: "Rozvoj", colorHex: "#A78BDA", symbolName: "book", scope: .habit)
@@ -26,34 +25,8 @@ public struct SampleData: Sendable {
         let errands = Category(name: "Vyřizování", colorHex: "#8D99AE", symbolName: "phone", scope: .task)
 
         var planner = Planner()
-        let historyStart = today.adding(days: -90)
 
-        // MARK: Household chores, with 90 days of history.
-        let chores: [(String, String, RecurrenceRule, UUID?, TimeOfDay?)] = [
-            ("Vyčistit lednici", "Kuchyně", .monthly(day: .weekday(ordinal: 1, .saturday), from: historyStart), me.id, nil),
-            ("Vyčistit troubu", "Kuchyně", .monthly(every: 2, day: .day(15), from: historyStart, anchor: .completion), partner.id, nil),
-            ("Otřít kuchyňské skříňky", "Kuchyně", .monthly(day: .day(20), from: historyStart), nil, nil),
-            ("Vyčistit kávovar", "Kuchyně", .weekly(on: [.sunday], from: historyStart), partner.id, nil),
-            ("Vytřít podlahu", "Kuchyně", .weekly(on: [.tuesday, .friday], from: historyStart), me.id, nil),
-            ("Vyčistit sprchový kout", "Koupelna", .weekly(on: [.thursday], from: historyStart), me.id, nil),
-            ("Vyčistit pračku", "Koupelna", .monthly(day: .day(1), from: historyStart, anchor: .completion), partner.id, nil),
-            ("Vyčistit odpady", "Koupelna", .monthly(day: .day(10), from: historyStart), partner.id, nil),
-            ("Vydrhnout spáry", "Koupelna", .monthly(every: 3, day: .day(5), from: historyStart), nil, nil),
-            ("Vyměnit povlečení", "Ložnice", .weekly(on: [.saturday], from: historyStart), me.id, nil),
-            ("Vysát matraci", "Ložnice", .monthly(day: .last, from: historyStart), partner.id, nil),
-            ("Uklidit šatní skříň", "Ložnice", .monthly(every: 3, day: .day(12), from: historyStart), me.id, nil),
-            ("Vysát obývák", "Obývací pokoj", .weekly(on: [.monday, .thursday], from: historyStart), partner.id, nil),
-            ("Zalít květiny", "Obývací pokoj", .everyDays(4, from: historyStart, anchor: .completion), me.id, TimeOfDay(19, 0)),
-            ("Vynést tříděný odpad", "Chodba", .weekly(on: [.wednesday], from: historyStart), partner.id, TimeOfDay(20, 0)),
-            ("Posekat trávník", "Zahrada", .everyDays(10, from: historyStart, anchor: .completion), partner.id, nil),
-        ]
-        for (title, roomName, rule, assignee, time) in chores {
-            let task = TaskItem(kind: .home, title: title, roomID: room(roomName), dueTime: time, recurrence: rule,
-                                assigneeID: assignee, isShared: true, createdAt: now.addingTimeInterval(-90 * 86_400),
-                                createdBy: me.id)
-            planner.addTask(task, date: rule.startDate, actor: me.id, now: now)
-            simulateHistory(of: task.id, in: &planner, until: today, rng: &rng, doers: [me.id, partner.id], now: now)
-        }
+        // No household chores on purpose: each household adds its own (rooms offer suggestions).
 
         // MARK: One-off reminders.
         let reminders: [(String, Int, Priority, Category, TimeOfDay?, String)] = [
@@ -79,12 +52,11 @@ public struct SampleData: Sendable {
                 _ = try? planner.complete(occ.id, on: day, by: me.id, now: day.at(hour: 17, minute: 30))
             }
         }
-        // A recurring personal reminder.
-        let rent = TaskItem(kind: .reminder, title: "Zaplatit nájem", priority: .high, categoryID: money.id,
-                            dueTime: TimeOfDay(9, 0), reminderOffsets: [0, 1440],
-                            recurrence: .monthly(day: .day(25), from: historyStart), createdBy: me.id)
-        planner.addTask(rent, date: historyStart, actor: me.id, now: now)
-        simulateHistory(of: rent.id, in: &planner, until: today, rng: &rng, doers: [me.id], now: now)
+        // Reminders with no date.
+        for title in ["Koupit nové žárovky", "Vybrat dovolenou na léto"] {
+            let task = TaskItem(kind: .reminder, title: title, categoryID: errands.id, createdBy: me.id)
+            planner.addTask(task, date: nil, actor: me.id, now: now, today: today)
+        }
 
         // MARK: Habits with 60 days of history.
         let habitStart = today.adding(days: -60)

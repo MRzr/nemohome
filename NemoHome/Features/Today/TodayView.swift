@@ -1,79 +1,79 @@
 import SwiftUI
 import NemoCore
 
+/// Sections of the Today screen. Their order is set in Settings → Pořadí na kartě Dnes.
+enum TodaySection: String, CaseIterable, Identifiable {
+    case overdue, habits, personal, home, upcoming
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .overdue: return "Po termínu"
+        case .habits: return "Osobní návyky"
+        case .personal: return "Osobní úkoly"
+        case .home: return "Domácnost"
+        case .upcoming: return "Nadcházející"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .overdue: return "exclamationmark.triangle.fill"
+        case .habits: return "flame.fill"
+        case .personal: return "checklist"
+        case .home: return "house.fill"
+        case .upcoming: return "calendar"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .overdue: return Theme.overdue
+        case .habits: return Theme.habit
+        case .personal: return Theme.personal
+        case .home: return Theme.home
+        case .upcoming: return .secondary
+        }
+    }
+
+    static let defaultOrder = "overdue,habits,personal,home,upcoming"
+
+    /// Parses the stored order; sections missing from it are appended, unknown names ignored.
+    static func order(from stored: String) -> [TodaySection] {
+        var result = stored.split(separator: ",").compactMap { TodaySection(rawValue: String($0)) }
+        for s in allCases where !result.contains(s) { result.append(s) }
+        return result
+    }
+
+    static func store(_ order: [TodaySection]) -> String {
+        order.map(\.rawValue).joined(separator: ",")
+    }
+}
+
 struct TodayView: View {
     @Environment(AppStore.self) private var store
+    @AppStorage("todayOrder") private var orderString = TodaySection.defaultOrder
     @State private var showSettings = false
     @State private var showSearch = false
     @State private var showUpcoming = false
     @State private var showDone = true
 
+    private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+
     var body: some View {
         let summary = store.summary
-        let overdue = store.overdue
-        let habits = store.habits(on: store.today)
-        let personal = store.todayOccurrences(.reminder)
-        let home = store.todayOccurrences(.home)
-        let upcoming = store.upcoming()
-
         NavigationStack {
-            List {
-                Section {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
                     header(summary)
-                }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 4, trailing: 4))
-
-                if !overdue.isEmpty {
-                    Section {
-                        ForEach(overdue) { TaskRow(occurrence: $0) }
-                    } header: {
-                        SectionHeader(title: "Po termínu", symbol: "exclamationmark.triangle.fill", color: Theme.overdue,
-                                      trailing: "\(overdue.count)")
+                    ForEach(TodaySection.order(from: orderString)) { section in
+                        sectionView(section, summary: summary)
                     }
                 }
-
-                Section {
-                    if habits.isEmpty {
-                        EmptyHint(text: "Dnes žádné návyky", symbol: "leaf")
-                    }
-                    ForEach(habits) { HabitRow(habit: $0) }
-                } header: {
-                    SectionHeader(title: "Osobní návyky", symbol: "flame.fill", color: Theme.habit,
-                                  trailing: "\(summary.habitsDone)/\(summary.habitsTotal)")
-                }
-
-                Section {
-                    let visible = showDone ? personal : personal.filter(\.isOpen)
-                    if visible.isEmpty { EmptyHint(text: "Žádné osobní úkoly na dnešek") }
-                    ForEach(visible) { TaskRow(occurrence: $0) }
-                } header: {
-                    SectionHeader(title: "Osobní úkoly", symbol: "checklist", color: Theme.personal,
-                                  trailing: "\(summary.remindersDone)/\(summary.remindersTotal)")
-                }
-
-                Section {
-                    let visible = showDone ? home : home.filter(\.isOpen)
-                    if visible.isEmpty { EmptyHint(text: "Doma je dnes hotovo", symbol: "house") }
-                    ForEach(visible) { TaskRow(occurrence: $0) }
-                } header: {
-                    SectionHeader(title: "Domácnost", symbol: "house.fill", color: Theme.home,
-                                  trailing: "\(home.filter { $0.status == .done }.count)/\(home.count)")
-                }
-
-                Section {
-                    DisclosureGroup(isExpanded: $showUpcoming) {
-                        if upcoming.isEmpty { EmptyHint(text: "Příštích 7 dní je volno", symbol: "sun.max") }
-                        ForEach(upcoming) { TaskRow(occurrence: $0, showDate: true) }
-                    } label: {
-                        SectionHeader(title: "Nadcházející", symbol: "calendar", color: .secondary,
-                                      trailing: "\(upcoming.count)")
-                    }
-                }
+                .padding(.horizontal)
+                .padding(.bottom, 100)
             }
-            .listStyle(.insetGrouped)
-            .listSectionSpacing(14)
-            .contentMargins(.bottom, 90, for: .scrollContent)
+            .background(Theme.background)
             .navigationTitle("Dnes")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -94,6 +94,82 @@ struct TodayView: View {
             .sheet(isPresented: $showSettings) { SettingsView() }
             .sheet(isPresented: $showSearch) { SearchView() }
         }
+    }
+
+    @ViewBuilder
+    private func sectionView(_ section: TodaySection, summary: DailySummary) -> some View {
+        switch section {
+        case .overdue:
+            let overdue = store.overdue
+            if !overdue.isEmpty {
+                block(section, trailing: "\(overdue.count)") {
+                    grid { ForEach(overdue) { TaskTile(occurrence: $0) } }
+                }
+            }
+        case .habits:
+            let habits = store.habits(on: store.today)
+            let visible = showDone ? habits : habits.filter { store.habitStatus($0, on: store.today) != .done }
+            block(section, trailing: "\(summary.habitsDone)/\(summary.habitsTotal)") {
+                if visible.isEmpty {
+                    EmptyHint(text: habits.isEmpty ? "Dnes žádné návyky" : "Všechny návyky splněny", symbol: "leaf")
+                } else {
+                    grid { ForEach(visible) { HabitTile(habit: $0) } }
+                }
+            }
+        case .personal:
+            let dated = store.todayOccurrences(.reminder)
+            let items = (showDone ? dated : dated.filter(\.isOpen)) + store.undated
+            block(section, trailing: "\(summary.remindersDone)/\(summary.remindersTotal)") {
+                if items.isEmpty {
+                    EmptyHint(text: "Žádné osobní úkoly na dnešek")
+                } else {
+                    grid { ForEach(items) { TaskTile(occurrence: $0) } }
+                }
+            }
+        case .home:
+            let home = store.todayOccurrences(.home)
+            let items = showDone ? home : home.filter(\.isOpen)
+            block(section, trailing: "\(home.filter { $0.status == .done }.count)/\(home.count)") {
+                if items.isEmpty {
+                    EmptyHint(text: "Doma je dnes hotovo", symbol: "house")
+                } else {
+                    grid { ForEach(items) { TaskTile(occurrence: $0) } }
+                }
+            }
+        case .upcoming:
+            let upcoming = store.upcoming()
+            VStack(alignment: .leading, spacing: 10) {
+                Button { withAnimation(.snappy) { showUpcoming.toggle() } } label: {
+                    HStack {
+                        SectionHeader(title: section.title, symbol: section.symbol, color: section.color,
+                                      trailing: "\(upcoming.count)")
+                        Image(systemName: "chevron.right")
+                            .rotationEffect(.degrees(showUpcoming ? 90 : 0))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .buttonStyle(.plain)
+                if showUpcoming {
+                    if upcoming.isEmpty {
+                        EmptyHint(text: "Příštích 7 dní je volno", symbol: "sun.max")
+                    } else {
+                        grid { ForEach(upcoming) { TaskTile(occurrence: $0, showDate: true) } }
+                    }
+                }
+            }
+        }
+    }
+
+    private func block<Content: View>(_ section: TodaySection, trailing: String,
+                                      @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader(title: section.title, symbol: section.symbol, color: section.color, trailing: trailing)
+            content()
+        }
+    }
+
+    private func grid<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        LazyVGrid(columns: columns, spacing: 10, content: content)
     }
 
     private func header(_ summary: DailySummary) -> some View {
@@ -158,7 +234,7 @@ struct SearchView: View {
                                 if let last = store.planner.lastCompletion(of: task.id) {
                                     Chip(text: "Naposledy " + CzechFormat.ago(last.effectiveDate, today: store.today))
                                 }
-                                if let next = store.planner.nextOpenOccurrence(of: task.id) {
+                                if let next = store.planner.nextOpenOccurrence(of: task.id), !next.isUndated {
                                     Chip(text: CzechFormat.relative(next.effectiveDate, today: store.today), symbol: "calendar")
                                 }
                             }
