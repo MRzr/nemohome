@@ -59,3 +59,48 @@ final class ShoppingTests: XCTestCase {
         XCTAssertTrue(try JSONDecoder().decode(NemoState.self, from: JSONSerialization.data(withJSONObject: json)).shopping.isEmpty)
     }
 }
+
+final class ShoppingDictationTests: XCTestCase {
+    func testNotesAndDictation() {
+        XCTAssertEqual(ShoppingList.splitNote("mléko, 2 ks, bez laktózy").note, "2 ks, bez laktózy")
+        XCTAssertEqual(ShoppingList.splitNote("mléko").name, "mléko")
+
+        let parsed = ShoppingList.parseDictation("Dvě mléka, rohlíky a banány a pak taky kávu. 2 kila mouky")
+        XCTAssertEqual(parsed.map(\.name), ["mléka", "rohlíky", "banány", "kávu", "mouky"])
+        XCTAssertEqual(parsed.map(\.note), ["2×", "", "", "", "2 kila"])
+
+        var items: [ShoppingItem] = []
+        for p in parsed { ShoppingList.add(p.name, note: p.note, to: &items, by: nil) }
+        XCTAssertEqual(items.first?.note, "2×")
+        XCTAssertEqual(items.first?.category, .dairy)
+        // Re-adding without a note keeps the old note.
+        ShoppingList.add("mléka", note: "", to: &items, by: nil)
+        XCTAssertEqual(items.first?.note, "2×")
+    }
+}
+
+final class GroceryAisleTests: XCTestCase {
+    func testCatalogueIsRichAndUnique() {
+        XCTAssertGreaterThan(GroceryCatalog.entries.count, 300)
+        let keys = GroceryCatalog.entries.map { ShoppingItem.key($0.name) }
+        XCTAssertEqual(Set(keys).count, keys.count, "duplicate catalogue names")
+        for category in GroceryCategory.allCases {
+            XCTAssertFalse(GroceryCatalog.aisle(category, known: []).isEmpty, "\(category) is empty")
+        }
+    }
+
+    func testCustomItemShowsFirstInItsAisle() {
+        let custom = ShoppingItem(name: "Kombucha", emoji: "🫖", category: .drinks, isOnList: false)
+        let drinks = GroceryCatalog.aisle(.drinks, known: [custom])
+        XCTAssertEqual(drinks.first?.name, "Kombucha")
+        XCTAssertEqual(drinks.first?.emoji, "🫖")
+        XCTAssertFalse(GroceryCatalog.aisle(.other, known: [custom]).contains { $0.name == "Kombucha" })
+    }
+
+    func testMovedBuiltInLeavesItsOldAisle() {
+        let moved = ShoppingItem(name: "Tofu", emoji: "🌱", category: .deli, isOnList: false)
+        XCTAssertFalse(GroceryCatalog.aisle(.meat, known: [moved]).contains { $0.name == "Tofu" })
+        XCTAssertTrue(GroceryCatalog.aisle(.deli, known: [moved]).contains { $0.name == "Tofu" && $0.emoji == "🌱" })
+        XCTAssertEqual(GroceryCatalog.aisle(.deli, known: [moved]).filter { $0.name == "Tofu" }.count, 1)
+    }
+}

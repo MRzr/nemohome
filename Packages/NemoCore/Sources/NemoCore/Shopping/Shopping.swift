@@ -185,3 +185,57 @@ extension ShoppingList {
         aisles(items).map { ($0.category, $0.items.count) }
     }
 }
+
+extension ShoppingList {
+    /// "mléko, 2 ks" → ("mléko", "2 ks"): the text after the first comma is the note.
+    public static func splitNote(_ text: String) -> (name: String, note: String) {
+        guard let comma = text.firstIndex(of: ",") else {
+            return (text.trimmingCharacters(in: .whitespaces), "")
+        }
+        return (String(text[..<comma]).trimmingCharacters(in: .whitespaces),
+                String(text[text.index(after: comma)...]).trimmingCharacters(in: .whitespaces))
+    }
+
+    /// Spoken list → things to buy: "dvě mléka, rohlíky a banány a pak taky kávu"
+    /// → [("mléka", "2×"), ("rohlíky", ""), ("banány", ""), ("kávu", "")].
+    public static func parseDictation(_ text: String) -> [(name: String, note: String)] {
+        var normalized = " " + text.lowercased() + " "
+        for joiner in [" a pak ", " a taky ", " a ještě ", " pak ", " potom ", " taky ", " ještě ", " a ", " plus "] {
+            normalized = normalized.replacingOccurrences(of: joiner, with: " , ")
+        }
+        normalized = normalized.replacingOccurrences(of: ".", with: ",").replacingOccurrences(of: ";", with: ",")
+        let numbers: [String: Int] = ["jeden": 1, "jedna": 1, "jedno": 1, "dva": 2, "dvě": 2, "tři": 3, "čtyři": 4,
+                                      "pět": 5, "šest": 6, "sedm": 7, "osm": 8, "devět": 9, "deset": 10]
+        var result: [(String, String)] = []
+        for part in normalized.split(separator: ",") {
+            var words = part.split(separator: " ").map(String.init)
+            // Drop leftover filler words at the start ("taky kávu", "ještě máslo").
+            let fillers: Set<String> = ["a", "pak", "potom", "taky", "také", "ještě", "plus", "a,"]
+            while let first = words.first, fillers.contains(first) { words.removeFirst() }
+            guard !words.isEmpty else { continue }
+            var note = ""
+            if let n = Int(words[0]) ?? numbers[words[0]], words.count > 1 {
+                note = "\(n)×"
+                words.removeFirst()
+                // "2 kila mouky", "3 litry mléka": keep the unit in the note.
+                let units = ["kila", "kilo", "kg", "litry", "litr", "litrů", "balení", "kusy", "kusů", "kus", "ks", "plechovky"]
+                if words.count > 1, units.contains(words[0]) {
+                    note = "\(n) \(words[0])"
+                    words.removeFirst()
+                }
+            }
+            let name = words.joined(separator: " ").trimmingCharacters(in: .whitespaces)
+            if !name.isEmpty { result.append((name, note)) }
+        }
+        return result
+    }
+
+    /// Adds a thing with an optional note (overwrites the note when given).
+    @discardableResult
+    public static func add(_ name: String, note: String, to items: inout [ShoppingItem], by member: UUID?,
+                           now: Date = Date()) -> UUID? {
+        guard let id = add(name, to: &items, by: member, now: now) else { return nil }
+        if !note.isEmpty, let i = items.firstIndex(where: { $0.id == id }) { items[i].note = note }
+        return id
+    }
+}
