@@ -19,6 +19,9 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.11.9 – oprava pádu při přijetí pozvánky
+- Po přijetí pozvánky se domácnost stahuje po částech; dokud nedorazili členové, aplikace sáhla do prázdného seznamu členů a spadla. Teď počká (a nic neukládá), dokud nejsou členové stažení, a „já“ má bezpečnou náhradu.
+
 ### Verze 0.11.8 – pozvánka odkazem
 - Nastavení › Domácnost › **Poslat odkaz (Zprávy, WhatsApp…)**: pozvánka jako obyčejný odkaz přes běžné sdílení (a zkopíruje se). Kdo odkaz dostane, může se připojit. Pomůže, když Appleho okno sdílení u Zpráv jen točí kolečko.
 - V okně sdílení jde nově zvolit i „kdokoli s odkazem“.

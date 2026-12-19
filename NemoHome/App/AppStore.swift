@@ -70,7 +70,8 @@ final class AppStore {
 
         var loaded: NemoState?
         var importFromJSON = false
-        if let database, let records = try? database.loadRecords(), let decoded = RecordCodec.state(from: records) {
+        if let database, let records = try? database.loadRecords(), let decoded = RecordCodec.state(from: records),
+           !decoded.state.members.isEmpty {
             loaded = decoded.state
             persisted = records
         } else if database?.hasJoinedHousehold == true {
@@ -224,6 +225,12 @@ final class AppStore {
                 }
                 return
             }
+            // A joined household arrives piece by piece: wait until its members are here,
+            // and don't write anything meanwhile.
+            if decoded.state.members.isEmpty {
+                holdSaves = true
+                return
+            }
             persisted = records
             holdSaves = false
             state = decoded.state
@@ -321,8 +328,15 @@ final class AppStore {
     // MARK: - Lookups
 
     var me: HouseholdMember {
-        members.first { $0.id == deviceMemberID } ?? members.first(where: \.isCurrentUser) ?? members[0]
+        members.first { $0.id == deviceMemberID } ?? members.first(where: \.isCurrentUser) ?? members.first
+            ?? Self.placeholderMember
     }
+
+    /// Stands in for "me" while a joined household is still downloading and has no members yet
+    /// (indexing the empty list crashed the app right after accepting an invitation).
+    private static let placeholderMember = HouseholdMember(
+        id: UUID(uuidString: "00000000-0000-0000-0000-00000000E0E0")!, displayName: "Já", avatarEmoji: "🐠",
+        colorHex: "#F28C38")
 
     /// True when this iPhone doesn't know which member it belongs to (after joining a household).
     var needsIdentity: Bool { !members.contains { $0.id == deviceMemberID && $0.status != .removed } }
@@ -780,7 +794,7 @@ final class AppStore {
                      undo: false)
                 reloadFromDisk()
             } catch {
-                show("Pozvánku se nepodařilo přijmout: \(error.localizedDescription)", undo: false)
+                show("Pozvánku se nepodařilo přijmout: \(CoreDataStore.explain(error))", undo: false)
             }
         }
     }
