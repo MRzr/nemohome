@@ -24,7 +24,7 @@ struct NemoHomeApp: App {
 }
 
 enum AppTab: Hashable {
-    case today, habits, home, statistics
+    case today, habits, home, shopping, statistics
 }
 
 struct RootView: View {
@@ -38,6 +38,8 @@ struct RootView: View {
             Tab("Dnes", systemImage: "sun.max.fill", value: AppTab.today) { TodayView() }
             Tab("Návyky", systemImage: "leaf.fill", value: AppTab.habits) { HabitsView() }
             Tab("Domov", systemImage: "house.fill", value: AppTab.home) { HomeView() }
+            Tab("Nákup", systemImage: "cart.fill", value: AppTab.shopping) { ShoppingView() }
+                .badge(store.shopping.filter(\.isOnList).count)
             Tab("Statistiky", systemImage: "chart.bar.fill", value: AppTab.statistics) { StatisticsView() }
         }
         // Bubbles in the background pop when tapped (alongside whatever else the tap does).
@@ -45,7 +47,7 @@ struct RootView: View {
             BubbleField.shared.tap(at: tap.location, reduceMotion: reduceMotion)
         })
         .overlay(alignment: .bottomTrailing) {
-            if tab != .statistics {
+            if tab != .statistics && tab != .shopping {
                 Button { quickAdd = true } label: {
                     Image(systemName: "plus")
                         .font(.title2.weight(.semibold))

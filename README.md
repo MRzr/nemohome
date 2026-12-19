@@ -19,6 +19,15 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.13.0 – nákupní seznam
+- Nová karta **Nákup** (sdílená s celou domácností přes iCloud): velké dlaždice s ikonkou a názvem, seřazené podle kategorií v pořadí jako v obchodě (ovoce a zelenina, pečivo, mléčné, maso a ryby…). Klepnutí na dlaždici = nakoupeno (zmizí ze seznamu s „plop“). Pole „Potřebuji…“ s našeptávačem; nová věc dostane ikonku a kategorii z katalogu (~130 běžných potravin a drogerie).
+- **Naposledy nakupované** pod seznamem: aplikace si pamatuje, co a jak často kupujete. Jedním klepnutím věc vrátíš na seznam. Níž jsou sbalitelné kategorie s celým katalogem.
+- Podržením dlaždice: upravit (název, ikonka, kategorie, poznámka třeba „2 ks“) nebo smazat. „Vše koupeno“ vlevo nahoře. **Sdílet** pošle seznam jako text podle kategorií.
+- **Widget Nákupní seznam**: v nastavení widgetu zvolíš „Seznam k odškrtávání“ (klepnutím odškrtneš přímo z plochy), nebo „Počty podle kategorií“.
+- Bublinky v pozadí jsou větší a praskají šťavnatěji (klik + stoupající „plop“ v pěti výškách, dvojitá vibrace).
+- Statistiky už nepočítají připomínky, jen návyky a domácnost.
+- Data: `ShoppingItem` jako sdílený záznam druhu `shopping` v existující entitě `NemoRecord`, takže schéma CloudKitu se nemění.
+
 ### Verze 0.12.3 – nová ikonka
 - Ikona aplikace je Barbořin nový obrázek: klaun rybka před skleněným domečkem pod vodou (1024×1024, bez průhlednosti).
 

@@ -1,0 +1,296 @@
+import SwiftUI
+import NemoCore
+
+/// The shared shopping list: big tiles by aisle (tap = bought), "Naposledy nakupované" below
+/// (tap = back on the list), then every aisle of the catalogue to pick from. A "Potřebuji…" field
+/// with suggestions adds anything else. The whole household sees the same list.
+struct ShoppingView: View {
+    @Environment(AppStore.self) private var store
+    @State private var text = ""
+    @State private var editing: ShoppingItem?
+    @State private var openAisles: Set<GroceryCategory> = []
+    @State private var confirmAll = false
+    @State private var isWide = false
+    @FocusState private var typing: Bool
+
+    private let columns = [GridItem(.adaptive(minimum: 92, maximum: 130), spacing: 10)]
+
+    var body: some View {
+        let aisles = ShoppingList.aisles(store.shopping)
+        let recent = ShoppingList.recent(store.shopping)
+        NavigationStack {
+            Group {
+                if isWide {
+                    // Landscape: the list on the left, recent and the catalogue on the right.
+                    HStack(alignment: .top, spacing: 24) {
+                        ScrollView { VStack(spacing: 18) { addField; listSection(aisles) }.padding().padding(.bottom, 80) }
+                        ScrollView { VStack(spacing: 18) { recentSection(recent); catalogueSection }.padding().padding(.bottom, 80) }
+                    }
+                } else {
+                    ScrollView {
+                        VStack(spacing: 18) {
+                            addField
+                            listSection(aisles)
+                            recentSection(recent)
+                            catalogueSection
+                        }
+                        .padding()
+                        .padding(.bottom, 90)
+                    }
+                }
+            }
+            .tracksWideLayout($isWide)
+            .scrollDismissesKeyboard(.interactively)
+            .background(SeaBackground())
+            .navigationTitle("Nákup")
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    if !aisles.isEmpty {
+                        Button("Vše koupeno") { confirmAll = true }
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    ShareLink(item: ShoppingList.text(store.shopping)) {
+                        Image(systemName: "square.and.arrow.up")
+                    }
+                    .accessibilityLabel("Poslat nákupní seznam")
+                }
+            }
+            .confirmationDialog("Označit všechno na seznamu jako nakoupené?", isPresented: $confirmAll,
+                                titleVisibility: .visible) {
+                Button("Vše koupeno") { withAnimation { store.markAllBought() } }
+            }
+            .sheet(item: $editing) { ShoppingItemEditor(item: $0) }
+            .sensoryFeedback(.success, trigger: store.shopping.filter { !$0.isOnList }.count)
+        }
+    }
+
+    // MARK: Add
+
+    private var addField: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                Image(systemName: "cart.badge.plus").foregroundStyle(Theme.brand)
+                TextField("Potřebuji…", text: $text)
+                    .focused($typing)
+                    .submitLabel(.done)
+                    .onSubmit(add)
+                if !text.isEmpty {
+                    Button(action: add) {
+                        Image(systemName: "plus.circle.fill").font(.title2).foregroundStyle(Theme.brand)
+                    }
+                    .accessibilityLabel("Přidat")
+                }
+            }
+            .padding(12)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+            .softShadow()
+
+            let suggestions = GroceryCatalog.suggestions(for: text, known: store.shopping)
+            if !suggestions.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(suggestions, id: \.self) { entry in
+                            Button {
+                                withAnimation { store.addToShopping(entry) }
+                                text = ""
+                            } label: {
+                                Text("\(entry.emoji) \(entry.name)")
+                                    .font(.subheadline)
+                                    .padding(.horizontal, 12).padding(.vertical, 7)
+                                    .background(Color(hex: entry.category.colorHex).opacity(0.18), in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func add() {
+        let name = text
+        text = ""
+        withAnimation { store.addToShopping(name) }
+    }
+
+    // MARK: List
+
+    @ViewBuilder private func listSection(_ aisles: [(category: GroceryCategory, items: [ShoppingItem])]) -> some View {
+        if aisles.isEmpty {
+            VStack(spacing: 6) {
+                Text("🛒").font(.system(size: 44))
+                Text("Seznam je prázdný").font(.headline)
+                Text("Napiš, co potřebuješ, nebo klepni na něco níž.").font(.subheadline).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 18)
+        } else {
+            VStack(alignment: .leading, spacing: 16) {
+                ForEach(aisles, id: \.category) { aisle in
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("\(aisle.category.emoji)  \(aisle.category.czech)")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        LazyVGrid(columns: columns, spacing: 10) {
+                            ForEach(aisle.items) { item in
+                                ShoppingTile(emoji: item.emoji, name: item.name, note: item.note,
+                                             color: Color(hex: item.category.colorHex), isOnList: true) {
+                                    withAnimation(.spring(duration: 0.35)) { store.markBought(item) }
+                                    PopSound.play()
+                                }
+                                .contextMenu { menu(for: item) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: Recent
+
+    @ViewBuilder private func recentSection(_ recent: [ShoppingItem]) -> some View {
+        if !recent.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                SectionHeader(title: "Naposledy nakupované", symbol: "clock.arrow.circlepath", color: Theme.home)
+                LazyVGrid(columns: columns, spacing: 10) {
+                    ForEach(recent) { item in
+                        ShoppingTile(emoji: item.emoji, name: item.name, note: "",
+                                     color: Color(hex: item.category.colorHex), isOnList: false) {
+                            withAnimation(.spring(duration: 0.35)) { store.putBack(item) }
+                        }
+                        .contextMenu { menu(for: item) }
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: Catalogue
+
+    private var catalogueSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionHeader(title: "Potraviny a další", symbol: "square.grid.2x2", color: Theme.brand)
+            let known = Set(store.shopping.filter(\.isOnList).map(\.key))
+            ForEach(GroceryCategory.allCases) { category in
+                let entries = GroceryCatalog.entries.filter { $0.category == category }
+                if !entries.isEmpty {
+                    DisclosureGroup(isExpanded: Binding(
+                        get: { openAisles.contains(category) },
+                        set: { if $0 { openAisles.insert(category) } else { openAisles.remove(category) } })) {
+                        LazyVGrid(columns: columns, spacing: 10) {
+                            ForEach(entries, id: \.self) { entry in
+                                let onList = known.contains(ShoppingItem.key(entry.name))
+                                ShoppingTile(emoji: entry.emoji, name: entry.name, note: "",
+                                             color: Color(hex: category.colorHex), isOnList: onList) {
+                                    withAnimation(.spring(duration: 0.35)) {
+                                        if onList, let item = store.shopping.first(where: { $0.key == ShoppingItem.key(entry.name) }) {
+                                            store.markBought(item)
+                                        } else {
+                                            store.addToShopping(entry)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        .padding(.top, 8)
+                    } label: {
+                        Text("\(category.emoji)  \(category.czech)").font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                    }
+                    .padding(12)
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func menu(for item: ShoppingItem) -> some View {
+        Button { editing = item } label: { Label("Upravit", systemImage: "pencil") }
+        Button(role: .destructive) { withAnimation { store.deleteShoppingItem(item) } } label: {
+            Label("Smazat", systemImage: "trash")
+        }
+    }
+}
+
+/// A big square tile: icon and name. Coloured = on the list, pale = not on it.
+struct ShoppingTile: View {
+    let emoji: String
+    let name: String
+    let note: String
+    let color: Color
+    let isOnList: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                Text(emoji).font(.system(size: 34))
+                Text(name)
+                    .font(.footnote.weight(.semibold))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                if !note.isEmpty {
+                    Text(note).font(.caption2).lineLimit(1).opacity(0.85)
+                }
+            }
+            .foregroundStyle(isOnList ? .white : .primary)
+            .padding(8)
+            .frame(maxWidth: .infinity, minHeight: 100)
+            .background {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(isOnList ? AnyShapeStyle(color.gradient) : AnyShapeStyle(Theme.card))
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .strokeBorder(color.opacity(isOnList ? 0 : 0.35), lineWidth: 1.5)
+            }
+            .softShadow()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isOnList ? "\(name), na seznamu. Klepnutím označíš jako koupené." : "\(name). Klepnutím přidáš na seznam.")
+    }
+}
+
+/// Change the name, icon, aisle or add a note ("2 ks", "bez laktózy").
+struct ShoppingItemEditor: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State var item: ShoppingItem
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Název") {
+                    TextField("Název", text: $item.name).font(.title3)
+                }
+                Section("Ikonka") {
+                    EmojiField(emoji: $item.emoji, color: Color(hex: item.category.colorHex))
+                }
+                Section("Poznámka") {
+                    TextField("např. 2 ks, bez laktózy", text: $item.note)
+                }
+                Section("Kategorie") {
+                    Picker("Kategorie", selection: $item.category) {
+                        ForEach(GroceryCategory.allCases) { Text("\($0.emoji) \($0.czech)").tag($0) }
+                    }
+                    .pickerStyle(.navigationLink)
+                }
+            }
+            .navigationTitle("Upravit")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Zrušit") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Uložit") {
+                        store.updateShoppingItem(item)
+                        dismiss()
+                    }
+                    .disabled(item.name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
