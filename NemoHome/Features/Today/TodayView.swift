@@ -169,6 +169,9 @@ struct TodayView: View {
                     .foregroundStyle(.secondary)
                 Text(CzechFormat.weekdayAndDate(store.today))
                     .font(.title2.bold())
+                Text(Whimsy.lineOfTheDay(store.today.year * 400 + store.today.month * 31 + store.today.day))
+                    .font(.footnote.italic())
+                    .foregroundStyle(.secondary)
                 if left.habits + left.home + left.personal == 0 {
                     Text("Dnes už tě nic nečeká. Užij si den! 🎉")
                         .foregroundStyle(.secondary)
@@ -190,13 +193,24 @@ struct TodayView: View {
                 }
             }
             Spacer(minLength: 0)
-            Text("🐠")
-                .font(.system(size: 54))
-                .rotationEffect(.degrees(-8))
-                .accessibilityHidden(true)
+            SwimmingFish()
+                .padding(.top, 8)
         }
         .padding(18)
-        .background(Theme.greeting, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+        .padding(.bottom, 6)
+        .background {
+            ZStack(alignment: .bottom) {
+                Theme.greeting
+                WaveShape()
+                    .fill(Theme.sea.opacity(0.12))
+                    .frame(height: 22)
+                WaveShape(amplitude: 4, waves: 2)
+                    .fill(Theme.home.opacity(0.10))
+                    .frame(height: 14)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+        }
+        .softShadow(Theme.brand)
     }
 
     private var greetingTitle: String {
@@ -235,7 +249,8 @@ struct TodayView: View {
     }
 
     private func emptyText(_ all: [DayEntry]) -> String {
-        all.isEmpty ? "Na tento den nic naplánováno" : "Všechno hotovo"
+        all.isEmpty ? "Na tento den nic naplánováno 🐚"
+            : Whimsy.emptyDone[(selected.day + selected.month) % Whimsy.emptyDone.count]
     }
 
     // MARK: - Rows

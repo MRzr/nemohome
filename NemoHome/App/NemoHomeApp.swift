@@ -44,6 +44,7 @@ struct RootView: View {
                 Button { quickAdd = true } label: {
                     Image(systemName: "plus")
                         .font(.title2.weight(.semibold))
+                        .symbolEffect(.bounce, value: quickAdd)
                         .foregroundStyle(.white)
                         .frame(width: 58, height: 58)
                         .background(LinearGradient(colors: [Theme.brand, Color(hex: "#FF8FA3")],

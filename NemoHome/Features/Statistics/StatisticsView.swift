@@ -40,7 +40,7 @@ struct StatisticsView: View {
                 }
                 .padding()
             }
-            .background(Theme.background)
+            .background(SeaBackground())
             .navigationTitle("Statistiky")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -506,7 +506,7 @@ struct HabitStatsDetailView: View {
                 }
                 .padding()
             }
-            .background(Theme.background)
+            .background(SeaBackground())
             .navigationTitle(habit.name)
             .navigationBarTitleDisplayMode(.inline)
         } else {

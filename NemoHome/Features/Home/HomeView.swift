@@ -26,7 +26,7 @@ struct HomeView: View {
                 case .rooms: RoomsGrid()
                 }
             }
-            .background(Theme.background)
+            .background(SeaBackground())
             .navigationTitle(store.household.name)
         }
     }

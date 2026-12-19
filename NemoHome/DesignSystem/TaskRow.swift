@@ -70,6 +70,7 @@ struct TaskCheckButton: View {
                 .foregroundStyle(done ? Theme.done : skipped ? Theme.skipped
                                  : (store.task(for: occurrence).map { Theme.color(for: $0.kind) } ?? .secondary))
                 .contentTransition(.symbolEffect(.replace))
+                .sparkleBurst(when: done)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(occurrence.isOpen ? "Označit jako splněné" : "Vrátit mezi otevřené")
@@ -230,6 +231,7 @@ struct HabitRow: View {
                     .font(.title3)
                     .foregroundStyle(status == .done ? Theme.done : status == .skipped ? Theme.skipped : Theme.habit)
                     .contentTransition(.symbolEffect(.replace))
+                    .sparkleBurst(when: status == .done, color: color)
             }
             .buttonStyle(.plain)
             .disabled(!canCheck)

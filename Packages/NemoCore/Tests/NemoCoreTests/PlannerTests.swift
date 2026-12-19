@@ -449,6 +449,22 @@ final class AgendaTests: XCTestCase {
         XCTAssertEqual(onlyHome.count, 2)
     }
 
+    /// Household items in the widget show their room's icon.
+    func testHomeItemsCarryRoomIcon() {
+        var planner = Planner()
+        let kitchen = Room(name: "Kuchyň", symbolName: "fork.knife", colorHex: "#F59E0B", sortIndex: 0)
+        planner.addTask(TaskItem(kind: .home, title: "Vytřít", roomID: kitchen.id, isShared: true),
+                        date: today, actor: nil, today: today)
+        planner.addTask(TaskItem(kind: .home, title: "Bez místnosti", isShared: true), date: today, actor: nil, today: today)
+        planner.addTask(TaskItem(kind: .reminder, title: "Dopis"), date: nil, actor: nil, today: today)
+        let items = Agenda.items(planner: planner, day: today, today: today, rooms: [kitchen])
+        let byTitle = Dictionary(uniqueKeysWithValues: items.map { ($0.title, $0) })
+        XCTAssertEqual(byTitle["Vytřít"]?.icon, "sf:fork.knife")
+        XCTAssertEqual(byTitle["Vytřít"]?.colorHex, "#F59E0B")
+        XCTAssertNil(byTitle["Bez místnosti"]?.icon)
+        XCTAssertNil(byTitle["Dopis"]?.icon)
+    }
+
     func testStateRoundTrip() throws {
         let sample = SampleData.make(today: today)
         let state = NemoState(planner: sample.planner, household: sample.household, members: sample.members,

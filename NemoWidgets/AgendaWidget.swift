@@ -67,7 +67,7 @@ struct AgendaProvider: AppIntentTimelineProvider {
                 }
             }
         let all = Agenda.items(planner: state.planner, day: today, today: today,
-                               member: configuration.person?.id, currentUser: state.currentMember?.id,
+                               member: configuration.person?.id, currentUser: state.currentMember?.id, rooms: state.rooms,
                                kinds: configuration.content.kinds)
         var open: [AgendaItem.Kind: Int] = [:]
         for item in all where !item.isDone { open[item.kind, default: 0] += 1 }

@@ -15,7 +15,7 @@ public struct AgendaItem: Identifiable, Hashable, Sendable {
     public var kind: Kind
     public var ref: Ref
     public var title: String
-    /// Emoji or "sf:<symbol>" for habits; nil for tasks.
+    /// Emoji or "sf:<symbol>": the habit's icon, or the room's for household tasks.
     public var icon: String?
     public var colorHex: String?
     public var isDone: Bool
@@ -35,7 +35,7 @@ public enum Agenda {
     /// `member` limits it to one person: tasks assigned to them or to anyone, their own
     /// reminders, and habits only when the person is the phone's owner.
     public static func items(planner: Planner, day: LocalDate, today: LocalDate,
-                             member: UUID? = nil, currentUser: UUID? = nil,
+                             member: UUID? = nil, currentUser: UUID? = nil, rooms: [Room] = [],
                              kinds: Set<AgendaItem.Kind> = Set(AgendaItem.Kind.allCases)) -> [AgendaItem] {
         var result: [AgendaItem] = []
 
@@ -75,9 +75,11 @@ public enum Agenda {
             if overdue { key = -1 }
             else if let t = occ.overrideTime ?? task.dueTime { key = t.hour * 60 + t.minute }
             else if occ.isUndated { key = 13 * 60 }
+            let room = task.kind == .home ? rooms.first { $0.id == task.roomID } : nil
             result.append(AgendaItem(
                 id: "t-\(occ.id)", kind: kind, ref: .occurrence(occ.id),
-                title: occ.overrideTitle ?? task.title, icon: nil, colorHex: nil,
+                title: occ.overrideTitle ?? task.title,
+                icon: room.map { "sf:\($0.symbolName)" }, colorHex: room?.colorHex,
                 isDone: !occ.isOpen, isOverdue: overdue, timeKey: key, progress: nil))
         }
         return result
