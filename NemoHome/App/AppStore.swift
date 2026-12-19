@@ -63,6 +63,15 @@ final class AppStore {
             notificationSettings = NotificationSettings()
         }
         planner.purgeTrash(olderThan: 30)
+        // Version 0.6: reminders never have a date. Open dated ones become plain reminders once.
+        if !UserDefaults.standard.bool(forKey: "undatedReminders06") {
+            UserDefaults.standard.set(true, forKey: "undatedReminders06")
+            for occ in planner.liveOccurrences where occ.isOpen && !occ.isUndated
+                && planner.task(occ.taskID)?.kind == .reminder && planner.task(occ.taskID)?.isRecurring == false {
+                try? planner.removeDate(occ.id, today: today, by: nil)
+            }
+            if let fileURL, FileManager.default.fileExists(atPath: fileURL.path) { save() }
+        }
         // Make sure the shared file exists, so the widgets show real data from the start.
         if let fileURL, !FileManager.default.fileExists(atPath: fileURL.path) { save() }
         // Version 0.3: the demo household chores from 0.2 are moved to the trash once
