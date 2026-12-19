@@ -133,7 +133,7 @@ final class PlannerTests: XCTestCase {
         let summary = DailySummary.build(planner: planner, today: today, memberID: me)
         XCTAssertEqual(summary.total, 6)
         XCTAssertEqual(summary.morningMessage.body,
-                       "Dnes tě čeká 3 osobní návyky, 2 úkoly v domácnosti a 1 důležitá připomínka. Celkem 6 úkolů. Zvládneš to!")
+                       "Dnes tě čeká 3 návyky, 2 úkoly v domácnosti a 1 důležitá připomínka. Celkem 6 úkolů. Zvládneš to!")
     }
 
     func testSampleDataBuilds() {

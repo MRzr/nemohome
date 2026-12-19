@@ -482,6 +482,13 @@ final class AppStore {
         }
     }
 
+    /// "Na zítra": today's open slots are skipped; an every-X-days habit moves its whole series by one day.
+    func postponeHabit(_ habit: Habit) {
+        var moved = false
+        perform(nil) { moved = $0.postponeHabitToTomorrow(habit.id, today: today) }
+        show(moved ? "Na zítra – celá řada se posunula o den" : "Na zítra – dnes přeskočeno")
+    }
+
     func addHabit(_ habit: Habit) {
         var habit = habit
         habit.sortIndex = (planner.habits.map(\.sortIndex).max() ?? -1) + 1
