@@ -19,6 +19,14 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.9.1 – na šířku a jednodušší statistiky
+
+- Aplikace se otáčí na šířku. Dnes má na ležato dva sloupce (vlevo pozdrav, nápad a kalendář, vpravo seznam
+  dne), Místnosti 4 dlaždice na řádek, Statistiky návyky a domácnost vedle sebe.
+- Statistiky na jedné stránce bez přepínání oblastí: souhrn (hotovo celkem, úspěšnost návyků, doma,
+  připomínky), návyky se sérií 🔥 a úspěšností, domácnost (kdo kolik udělal, nejčastější místnosti).
+  Období Týden / Měsíc / Rok. Detail návyku a export CSV zůstávají.
+
 ### Verze 0.9.0 – chytré návrhy
 
 - **Nápad od Nema** na kartě Dnes: když se pravidelný úkol za poslední 3 měsíce aspoň 3× (a aspoň v polovině

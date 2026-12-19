@@ -84,52 +84,75 @@ struct TodayView: View {
     @State private var selected: LocalDate = .today()
     @State private var showSettings = false
     @State private var showSearch = false
+    @Environment(\.verticalSizeClass) private var verticalSize
+
+    @ViewBuilder private var topSections: some View {
+        Section {
+            header
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+        }
+        if let tip = store.frequencySuggestions.first {
+            Section { FrequencyTipCard(suggestion: tip) }
+        }
+        Section { CalendarPicker(selected: $selected) }
+    }
+
+    @ViewBuilder private func daySections(entries: [DayEntry], visible: [DayEntry]) -> some View {
+        switch sort {
+        case .together, .alphabet:
+            Section {
+                if visible.isEmpty { EmptyHint(text: emptyText(entries), symbol: "sun.max") }
+                ForEach(sorted(visible)) { row($0) }
+            } header: {
+                listHeader
+            }
+        case .category:
+            let groups = TodaySection.order(from: orderString)
+            if visible.isEmpty {
+                Section { EmptyHint(text: emptyText(entries), symbol: "sun.max") } header: { listHeader }
+            }
+            ForEach(groups) { group in
+                let items = sorted(visible.filter { section(of: $0) == group })
+                if !items.isEmpty {
+                    Section {
+                        ForEach(items) { row($0) }
+                    } header: {
+                        Label(group.title, systemImage: group.symbol)
+                            .foregroundStyle(group.color)
+                            .font(.subheadline.weight(.semibold))
+                            .textCase(nil)
+                    }
+                }
+            }
+        }
+    }
 
     var body: some View {
         let entries = entries(for: selected)
         let visible = showDone ? entries : entries.filter { !isClosed($0) }
         NavigationStack {
-            List {
-                Section {
-                    header
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                }
-                if let tip = store.frequencySuggestions.first {
-                    Section { FrequencyTipCard(suggestion: tip) }
-                }
-                Section { CalendarPicker(selected: $selected) }
-
-                switch sort {
-                case .together, .alphabet:
-                    Section {
-                        if visible.isEmpty { EmptyHint(text: emptyText(entries), symbol: "sun.max") }
-                        ForEach(sorted(visible)) { row($0) }
-                    } header: {
-                        listHeader
+            Group {
+                if verticalSize == .compact {
+                    // Landscape: greeting and calendar on the left, the day's list on the right.
+                    HStack(alignment: .top, spacing: 0) {
+                        List { topSections }
+                            .nemoListStyle(background: false)
+                            .containerRelativeFrame(.horizontal) { width, _ in width * 0.42 }
+                        List { daySections(entries: entries, visible: visible) }
+                            .contentMargins(.bottom, 90, for: .scrollContent)
+                            .nemoListStyle(background: false)
                     }
-                case .category:
-                    let groups = TodaySection.order(from: orderString)
-                    if visible.isEmpty {
-                        Section { EmptyHint(text: emptyText(entries), symbol: "sun.max") } header: { listHeader }
+                    .background(SeaBackground())
+                } else {
+                    List {
+                        topSections
+                        daySections(entries: entries, visible: visible)
                     }
-                    ForEach(groups) { group in
-                        let items = sorted(visible.filter { section(of: $0) == group })
-                        if !items.isEmpty {
-                            Section {
-                                ForEach(items) { row($0) }
-                            } header: {
-                                Label(group.title, systemImage: group.symbol)
-                                    .foregroundStyle(group.color)
-                                    .font(.subheadline.weight(.semibold))
-                                    .textCase(nil)
-                            }
-                        }
-                    }
+                    .contentMargins(.bottom, 90, for: .scrollContent)
+                    .nemoListStyle()
                 }
             }
-            .contentMargins(.bottom, 90, for: .scrollContent)
-            .nemoListStyle()
             .navigationTitle("Dnes")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

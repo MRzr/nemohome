@@ -1,44 +1,38 @@
 import SwiftUI
-import Charts
 import CoreTransferable
 import UniformTypeIdentifiers
 import NemoCore
 
+/// Statistics on one simple page: a summary, habits with their streaks, and who did what at home.
 struct StatisticsView: View {
-    enum Area: String, CaseIterable, Identifiable {
-        case personal = "Návyky"
-        case tasks = "Úkoly"
-        case home = "Domácnost"
-        var id: String { rawValue }
-    }
-
     @Environment(AppStore.self) private var store
-    @State private var area: Area = .personal
+    @Environment(\.verticalSizeClass) private var verticalSize
     @State private var period = 30
 
     var body: some View {
+        let today = store.today
+        let start = today.adding(days: -(period - 1))
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    Picker("Oblast", selection: $area) {
-                        ForEach(Area.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
                     Picker("Období", selection: $period) {
-                        Text("7 dní").tag(7)
-                        Text("30 dní").tag(30)
-                        Text("90 dní").tag(90)
+                        Text("Týden").tag(7)
+                        Text("Měsíc").tag(30)
                         Text("Rok").tag(365)
                     }
                     .pickerStyle(.segmented)
 
-                    switch area {
-                    case .personal: HabitStatsSection(period: period)
-                    case .tasks: TaskStatsSection(period: period, kind: .reminder)
-                    case .home: HomeStatsSection(period: period)
+                    SummaryCard(start: start, today: today, period: period)
+                    // Landscape: habits and home side by side.
+                    let columns = verticalSize == .compact ? 2 : 1
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16, alignment: .top), count: columns),
+                              spacing: 16) {
+                        HabitsCard(start: start, today: today)
+                        HomeCard(start: start, today: today)
                     }
                 }
                 .padding()
+                .padding(.bottom, 80)
             }
             .background(SeaBackground())
             .navigationTitle("Statistiky")
@@ -49,14 +43,208 @@ struct StatisticsView: View {
                               preview: SharePreview("NEMO home – historie.csv", image: Image(systemName: "tablecells"))) {
                         Image(systemName: "square.and.arrow.up")
                     }
-                    .accessibilityLabel("Exportovat statistiky")
+                    .accessibilityLabel("Exportovat historii")
                 }
             }
         }
     }
 }
 
-/// Shares the history as a real .csv file (opens in Numbers / Excel).
+/// Three big numbers and a cheerful line.
+private struct SummaryCard: View {
+    @Environment(AppStore.self) private var store
+    let start: LocalDate
+    let today: LocalDate
+    let period: Int
+
+    var body: some View {
+        let habitRate = HabitStatsSection.average(store.activeHabits.compactMap {
+            HabitStatsSection.rate($0, from: start, to: today, store: store)
+        })
+        let home = TaskStats.summary(planner: store.planner, kind: .home, from: start, through: today).done
+        let reminders = TaskStats.summary(planner: store.planner, kind: .reminder, from: start, through: today).done
+        let habitsDone = store.planner.habitCompletions.filter { $0.status == .done && $0.date >= start && $0.date <= today }.count
+        let total = home + reminders + habitsDone
+
+        Card {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(total == 0 ? "Zatím tu nic není" : "Hotovo \(total)× 🎉")
+                            .font(.title2.bold())
+                        Text(periodText).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    SwimmingFish(size: 44)
+                }
+                HStack(spacing: 10) {
+                    bubble("🌱", CzechFormat.percent(habitRate), "návyky", Theme.habit)
+                    bubble("🏠", "\(home)", "doma", Theme.home)
+                    bubble("📝", "\(reminders)", "připomínky", Theme.personal)
+                }
+            }
+        }
+    }
+
+    private var periodText: String {
+        switch period {
+        case 7: "za posledních 7 dní"
+        case 365: "za poslední rok"
+        default: "za posledních 30 dní"
+        }
+    }
+
+    private func bubble(_ emoji: String, _ value: String, _ label: String, _ color: Color) -> some View {
+        VStack(spacing: 4) {
+            Text(emoji).font(.title3)
+            Text(value).font(.title3.bold().monospacedDigit())
+            Text(label).font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 10)
+        .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Every habit: streak and how regularly it was done. Tap for details.
+private struct HabitsCard: View {
+    @Environment(AppStore.self) private var store
+    let start: LocalDate
+    let today: LocalDate
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                SectionHeader(title: "Návyky", symbol: "leaf.fill", color: Theme.habit)
+                if store.activeHabits.isEmpty { EmptyHint(text: "Zatím žádné návyky 🌱") }
+                ForEach(store.activeHabits) { habit in
+                    let summary = store.habitSummary(habit)
+                    let rate = HabitStatsSection.rate(habit, from: start, to: today, store: store)
+                    NavigationLink { HabitStatsDetailView(habitID: habit.id) } label: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                HabitIcon(icon: habit.emoji, color: Color(hex: habit.colorHex), font: .body)
+                                Text(habit.name).foregroundStyle(.primary).lineLimit(1)
+                                Spacer()
+                                if summary.currentStreak > 0 {
+                                    Text("🔥 \(HabitStatsSection.streakText(summary.currentStreak, summary.streakUnit))")
+                                        .font(.subheadline.monospacedDigit())
+                                        .foregroundStyle(Theme.brand)
+                                }
+                            }
+                            HStack(spacing: 8) {
+                                ProgressView(value: rate ?? 0).tint(Color(hex: habit.colorHex))
+                                Text(CzechFormat.percent(rate)).font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary).frame(width: 40, alignment: .trailing)
+                            }
+                        }
+                        .font(.subheadline)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+}
+
+/// Who did how much at home, and the busiest rooms.
+private struct HomeCard: View {
+    @Environment(AppStore.self) private var store
+    let start: LocalDate
+    let today: LocalDate
+
+    var body: some View {
+        let done = store.planner.occurrences.filter {
+            $0.status == .done && $0.effectiveDate >= start && $0.effectiveDate <= today && store.task(for: $0)?.kind == .home
+        }
+        let perMember = store.activeMembers
+            .map { m in (member: m, count: done.filter { $0.closedBy == m.id }.count) }
+            .sorted { $0.count > $1.count }
+        let maxCount = max(1, perMember.map(\.count).max() ?? 1)
+        let perRoom = store.sortedRooms
+            .map { r in (room: r, count: done.filter { store.task(for: $0)?.roomID == r.id }.count) }
+            .filter { $0.count > 0 }
+            .sorted { $0.count > $1.count }
+            .prefix(3)
+
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                SectionHeader(title: "Domácnost", symbol: "house.fill", color: Theme.home,
+                              trailing: done.isEmpty ? nil : "\(done.count)×")
+                if done.isEmpty {
+                    EmptyHint(text: "Zatím žádný splněný úkol doma 🧽")
+                } else {
+                    ForEach(perMember, id: \.member.id) { item in
+                        HStack(spacing: 8) {
+                            MemberAvatar(member: item.member, size: 26)
+                            Text(item.member.displayName).lineLimit(1).frame(width: 80, alignment: .leading)
+                            GeometryReader { geo in
+                                Capsule()
+                                    .fill(Color(hex: item.member.colorHex).gradient)
+                                    .frame(width: max(6, geo.size.width * CGFloat(item.count) / CGFloat(maxCount)))
+                            }
+                            .frame(height: 10)
+                            Text("\(item.count)×").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                                .frame(width: 36, alignment: .trailing)
+                        }
+                        .font(.subheadline)
+                    }
+                    if !perRoom.isEmpty {
+                        Divider()
+                        Text("Nejvíc se uklízelo").font(.caption).foregroundStyle(.secondary)
+                        HStack(spacing: 8) {
+                            ForEach(Array(perRoom), id: \.room.id) { item in
+                                VStack(spacing: 4) {
+                                    Image(systemName: item.room.symbolName)
+                                        .font(.title3)
+                                        .foregroundStyle(Color(hex: item.room.colorHex))
+                                    Text(item.room.name).font(.caption).lineLimit(1)
+                                    Text("\(item.count)×").font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 8)
+                                .background(Color(hex: item.room.colorHex).opacity(0.12),
+                                            in: RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Shared helpers for habit numbers.
+enum HabitStatsSection {
+    /// Done / (done + missed) between two days; skipped and paused days don't count.
+    @MainActor
+    static func rate(_ habit: Habit, from: LocalDate, to: LocalDate, store: AppStore) -> Double? {
+        var done = 0, judged = 0
+        for day in from.through(to) {
+            switch store.habitStatus(habit, on: day) {
+            case .done: done += 1; judged += 1
+            case .missed: judged += 1
+            default: break
+            }
+        }
+        return judged > 0 ? Double(done) / Double(judged) : nil
+    }
+
+    static func streakText(_ n: Int, _ unit: HabitSummary.StreakUnit) -> String {
+        switch unit {
+        case .days: return Czech.count(n, "den", "dny", "dní")
+        case .weeks: return Czech.count(n, "týden", "týdny", "týdnů")
+        case .months: return Czech.count(n, "měsíc", "měsíce", "měsíců")
+        }
+    }
+
+    static func average(_ values: [Double]) -> Double? {
+        values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
+    }
+}
+
 struct CSVFile: Transferable {
     let text: String
 
@@ -88,384 +276,6 @@ struct StatTile: View {
 }
 
 // MARK: - Habits
-
-struct HabitStatsSection: View {
-    @Environment(AppStore.self) private var store
-    let period: Int
-
-    struct Ranked: Identifiable {
-        let habit: Habit
-        let rate: Double?
-        var id: UUID { habit.id }
-    }
-
-    struct Point: Identifiable {
-        let id: LocalDate
-        let date: Date
-        let rate: Double
-    }
-
-    var body: some View {
-        let today = store.today
-        let start = today.adding(days: -(period - 1))
-        let habits = store.activeHabits
-        let completions = store.planner.habitCompletions.filter { $0.date >= start && $0.date <= today }
-        let done = completions.filter { $0.status == .done }.count
-        let skipped = completions.filter { $0.status == .skipped }.count
-        let bestStreak = habits.map { store.habitSummary($0).currentStreak }.max() ?? 0
-        let points = buckets(start: start, today: today)
-        let ranked = habits.map { h in Ranked(habit: h, rate: rate(h, from: start, to: today)) }
-            .filter { $0.rate != nil }
-            .sorted { ($0.rate ?? 0) > ($1.rate ?? 0) }
-        let overall = HabitStatsSection.average(ranked.compactMap(\.rate))
-
-        VStack(spacing: 16) {
-            Grid(horizontalSpacing: 12, verticalSpacing: 12) {
-                GridRow {
-                    StatTile(title: "Splnění", value: "\(done)", symbol: "checkmark.circle", color: Theme.done)
-                    StatTile(title: "Úspěšnost", value: CzechFormat.percent(overall), symbol: "percent", color: Theme.habit)
-                }
-                GridRow {
-                    StatTile(title: "Nejlepší streak", value: "\(bestStreak)",
-                             symbol: "flame.fill", color: Theme.brand)
-                    StatTile(title: "Přeskočeno", value: "\(skipped)", symbol: "forward.end", color: Theme.skipped)
-                }
-            }
-
-            Card {
-                VStack(alignment: .leading, spacing: 10) {
-                    SectionHeader(title: "Vývoj úspěšnosti")
-                    Chart(points) { p in
-                        AreaMark(x: .value("Den", p.date), y: .value("Úspěšnost", p.rate))
-                            .foregroundStyle(Theme.habit.opacity(0.15))
-                            .interpolationMethod(.monotone)
-                        LineMark(x: .value("Den", p.date), y: .value("Úspěšnost", p.rate))
-                            .foregroundStyle(Theme.habit)
-                            .interpolationMethod(.monotone)
-                    }
-                    .chartYScale(domain: 0...1)
-                    .chartYAxis {
-                        AxisMarks(values: [0, 0.5, 1]) { v in
-                            AxisGridLine()
-                            AxisValueLabel { Text("\(Int((v.as(Double.self) ?? 0) * 100)) %") }
-                        }
-                    }
-                    .frame(height: 180)
-                    Text("Přeskočené a pozastavené dny se do úspěšnosti nepočítají.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-            }
-
-            Card {
-                VStack(alignment: .leading, spacing: 10) {
-                    SectionHeader(title: "Kalendář aktivity")
-                    ActivityHeatmap(start: start, today: today)
-                }
-            }
-
-            Card {
-                VStack(alignment: .leading, spacing: 10) {
-                    SectionHeader(title: "Série jednotlivých návyků", symbol: "flame.fill", color: Theme.brand)
-                    if habits.isEmpty { EmptyHint(text: "Zatím žádné návyky") }
-                    ForEach(habits) { habit in
-                        NavigationLink { HabitStatsDetailView(habitID: habit.id) } label: {
-                            let summary = store.habitSummary(habit)
-                            HStack {
-                                HabitIcon(icon: habit.emoji, color: Color(hex: habit.colorHex), font: .body)
-                                Text(habit.name).foregroundStyle(.primary)
-                                Spacer()
-                                Label(HabitStatsSection.streakText(summary.currentStreak, summary.streakUnit),
-                                      systemImage: "flame.fill")
-                                    .font(.subheadline.monospacedDigit())
-                                    .foregroundStyle(summary.currentStreak > 0 ? Theme.brand : .secondary)
-                                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
-                            }
-                            .font(.subheadline)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-
-            Card {
-                VStack(alignment: .leading, spacing: 10) {
-                    SectionHeader(title: "Nejpravidelnější návyky", symbol: "trophy", color: Theme.postponed)
-                    ForEach(ranked.prefix(3)) { item in habitLine(item.habit, item.rate) }
-                    if ranked.count > 3 {
-                        Divider().padding(.vertical, 4)
-                        SectionHeader(title: "Nejnižší úspěšnost", symbol: "arrow.down.right", color: Theme.overdue)
-                        ForEach(Array(ranked.suffix(min(3, ranked.count - 3)).reversed())) { item in habitLine(item.habit, item.rate) }
-                    }
-                }
-            }
-        }
-    }
-
-    private func habitLine(_ habit: Habit, _ rate: Double?) -> some View {
-        HStack {
-            HabitIcon(icon: habit.emoji, color: Color(hex: habit.colorHex), font: .body)
-            Text(habit.name)
-            Spacer()
-            ProgressView(value: rate ?? 0).frame(width: 80).tint(Color(hex: habit.colorHex))
-            Text(CzechFormat.percent(rate)).font(.subheadline.monospacedDigit()).frame(width: 48, alignment: .trailing)
-        }
-        .font(.subheadline)
-    }
-
-    private func rate(_ habit: Habit, from: LocalDate, to: LocalDate) -> Double? {
-        var done = 0, judged = 0
-        for day in from.through(to) {
-            switch store.habitStatus(habit, on: day) {
-            case .done: done += 1; judged += 1
-            case .missed: judged += 1
-            default: break
-            }
-        }
-        return judged > 0 ? Double(done) / Double(judged) : nil
-    }
-
-    /// Daily points for short periods, weekly averages for 90 days and a year.
-    private func buckets(start: LocalDate, today: LocalDate) -> [Point] {
-        let habits = store.activeHabits
-        let completions = store.planner.habitCompletions
-        let step = period > 31 ? 7 : 1
-        var points: [Point] = []
-        var cursor = start
-        while cursor <= today {
-            let end = min(today, cursor.adding(days: step - 1))
-            let rates = cursor.through(end).compactMap {
-                HabitStats.dailyRate(habits: habits, completions: completions, on: $0, today: today)
-            }
-            if let avg = HabitStatsSection.average(rates) {
-                points.append(Point(id: cursor, date: cursor.startOfDay(), rate: avg))
-            }
-            cursor = cursor.adding(days: step)
-        }
-        return points
-    }
-
-    static func streakText(_ n: Int, _ unit: HabitSummary.StreakUnit) -> String {
-        switch unit {
-        case .days: return Czech.count(n, "den", "dny", "dní")
-        case .weeks: return Czech.count(n, "týden", "týdny", "týdnů")
-        case .months: return Czech.count(n, "měsíc", "měsíce", "měsíců")
-        }
-    }
-
-    static func average(_ values: [Double]) -> Double? {
-        values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
-    }
-}
-
-/// One square per day, coloured by the share of habits done that day.
-struct ActivityHeatmap: View {
-    @Environment(AppStore.self) private var store
-    let start: LocalDate
-    let today: LocalDate
-
-    var body: some View {
-        let first = start.startOfWeek
-        let days = first.through(today)
-        let columns = max(1, (days.count + 6) / 7)
-        let cell: CGFloat = columns > 26 ? 5 : columns > 8 ? 10 : 16
-        ScrollView(.horizontal, showsIndicators: false) {
-            LazyHGrid(rows: Array(repeating: GridItem(.fixed(cell), spacing: 3), count: 7), spacing: 3) {
-                ForEach(days, id: \.self) { day in
-                    let rate = day < start ? nil : HabitStats.dailyRate(habits: store.activeHabits,
-                                                                       completions: store.planner.habitCompletions,
-                                                                       on: day, today: today)
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(rate.map { Theme.habit.opacity(0.15 + 0.85 * $0) } ?? Theme.subtle)
-                        .frame(width: cell, height: cell)
-                }
-            }
-        }
-        .defaultScrollAnchor(.trailing)
-        .accessibilityLabel("Kalendář aktivity návyků")
-    }
-}
-
-// MARK: - Tasks
-
-struct TaskStatsSection: View {
-    @Environment(AppStore.self) private var store
-    let period: Int
-    let kind: TaskItem.Kind?
-
-    struct Bar: Identifiable {
-        var id: String { "\(week)-\(status)" }
-        let week: Date
-        let status: String
-        let count: Int
-    }
-
-    var body: some View {
-        let today = store.today
-        let start = today.adding(days: -(period - 1))
-        let s = TaskStats.summary(planner: store.planner, kind: kind, from: start, through: today)
-        let bars = weeklyBars(start: start, today: today)
-
-        VStack(spacing: 16) {
-            Grid(horizontalSpacing: 12, verticalSpacing: 12) {
-                GridRow {
-                    StatTile(title: "Vytvořeno", value: "\(s.created)", symbol: "plus.circle", color: Theme.personal)
-                    StatTile(title: "Splněno", value: "\(s.done)", symbol: "checkmark.circle", color: Theme.done)
-                }
-                GridRow {
-                    StatTile(title: "Nesplněno (po termínu)", value: "\(s.overdue)", symbol: "exclamationmark.circle", color: Theme.overdue)
-                    StatTile(title: "Přeskočeno", value: "\(s.skipped)", symbol: "forward.end", color: Theme.skipped)
-                }
-                GridRow {
-                    StatTile(title: "Odloženo", value: "\(s.postponed)", symbol: "arrow.turn.up.right", color: Theme.postponed)
-                    StatTile(title: "Úspěšnost", value: CzechFormat.percent(s.successRate), symbol: "percent", color: Theme.brand)
-                }
-            }
-            if let delay = s.averageDelayDays {
-                Card {
-                    HStack {
-                        Label("Průměrná doba dokončení", systemImage: "timer")
-                        Spacer()
-                        Text(delay < 0.05 ? "v den termínu" : String(format: "%.1f dne po termínu", delay))
-                            .foregroundStyle(.secondary)
-                    }
-                    .font(.subheadline)
-                }
-            }
-            Card {
-                VStack(alignment: .leading, spacing: 10) {
-                    SectionHeader(title: "Po týdnech")
-                    Chart(bars) { b in
-                        BarMark(x: .value("Týden", b.week, unit: .weekOfYear), y: .value("Počet", b.count))
-                            .foregroundStyle(by: .value("Stav", b.status))
-                    }
-                    .chartForegroundStyleScale([
-                        "Splněno": Theme.done, "Přeskočeno": Theme.skipped, "Po termínu": Theme.overdue,
-                    ])
-                    .frame(height: 200)
-                }
-            }
-        }
-    }
-
-    private func weeklyBars(start: LocalDate, today: LocalDate) -> [Bar] {
-        var bars: [Bar] = []
-        var week = start.startOfWeek
-        let ids = Set(store.planner.activeTasks.filter { kind == nil || $0.kind == kind }.map(\.id))
-        while week <= today {
-            let end = week.adding(days: 6)
-            let occs = store.planner.occurrences.filter {
-                ids.contains($0.taskID) && $0.effectiveDate >= max(week, start) && $0.effectiveDate <= min(end, today)
-            }
-            let date = week.startOfDay()
-            bars.append(Bar(week: date, status: "Splněno", count: occs.filter { $0.status == .done }.count))
-            bars.append(Bar(week: date, status: "Přeskočeno", count: occs.filter { $0.status == .skipped }.count))
-            bars.append(Bar(week: date, status: "Po termínu", count: occs.filter { $0.isOverdue(today: today) }.count))
-            week = week.adding(days: 7)
-        }
-        return bars
-    }
-}
-
-// MARK: - Household
-
-struct HomeStatsSection: View {
-    @Environment(AppStore.self) private var store
-    let period: Int
-
-    var body: some View {
-        let today = store.today
-        let start = today.adding(days: -(period - 1))
-        let byRoom = TaskStats.doneByRoom(planner: store.planner, rooms: store.rooms, from: start, through: today)
-        let byMember = TaskStats.doneByMember(planner: store.planner, members: store.members, from: start, through: today)
-        let byTask = TaskStats.doneByTask(planner: store.planner, kind: .home, from: start, through: today)
-        let months = TaskStats.monthlyRates(planner: store.planner, kind: .home, months: 6, today: today)
-        let recent = store.planner.occurrences
-            .filter { $0.status == .done && store.task(for: $0)?.kind == .home }
-            .sorted { ($0.closedAt ?? .distantPast) > ($1.closedAt ?? .distantPast) }
-            .prefix(8)
-
-        VStack(spacing: 16) {
-            TaskStatsSection(period: period, kind: .home)
-
-            Card {
-                VStack(alignment: .leading, spacing: 10) {
-                    SectionHeader(title: "Splněno podle místností", symbol: "square.grid.2x2", color: Theme.home)
-                    Chart(byRoom) { item in
-                        BarMark(x: .value("Počet", item.count), y: .value("Místnost", item.key))
-                            .foregroundStyle(Theme.home.gradient)
-                            .annotation(position: .trailing) { Text("\(item.count)").font(.caption2).foregroundStyle(.secondary) }
-                    }
-                    .frame(height: CGFloat(max(1, byRoom.count)) * 28 + 20)
-                }
-            }
-
-            Card {
-                VStack(alignment: .leading, spacing: 10) {
-                    SectionHeader(title: "Podle členů domácnosti", symbol: "person.2", color: Theme.personal)
-                    Chart(byMember) { item in
-                        SectorMark(angle: .value("Počet", item.count), innerRadius: .ratio(0.6), angularInset: 2)
-                            .foregroundStyle(by: .value("Člen", item.key))
-                    }
-                    .frame(height: 180)
-                }
-            }
-
-            Card {
-                VStack(alignment: .leading, spacing: 10) {
-                    SectionHeader(title: "Úspěšnost po měsících", symbol: "calendar", color: Theme.brand)
-                    Chart(months) { m in
-                        BarMark(x: .value("Měsíc", LocalDate(m.year, m.month, 1).startOfDay(), unit: .month),
-                                y: .value("Úspěšnost", m.rate ?? 0))
-                            .foregroundStyle(Theme.brand.gradient)
-                    }
-                    .chartYScale(domain: 0...1)
-                    .chartYAxis {
-                        AxisMarks(values: [0, 0.5, 1]) { v in
-                            AxisGridLine()
-                            AxisValueLabel { Text("\(Int((v.as(Double.self) ?? 0) * 100)) %") }
-                        }
-                    }
-                    .chartXAxis {
-                        AxisMarks(values: .stride(by: .month)) { _ in
-                            AxisValueLabel(format: .dateTime.month(.abbreviated).locale(CzechFormat.locale))
-                        }
-                    }
-                    .frame(height: 160)
-                }
-            }
-
-            Card {
-                VStack(alignment: .leading, spacing: 8) {
-                    SectionHeader(title: "Nejčastější domácí práce", symbol: "list.number")
-                    ForEach(byTask.prefix(6)) { item in
-                        HStack {
-                            Text(item.key)
-                            Spacer()
-                            Text("\(item.count)×").monospacedDigit().foregroundStyle(.secondary)
-                        }
-                        .font(.subheadline)
-                    }
-                }
-            }
-
-            Card {
-                VStack(alignment: .leading, spacing: 8) {
-                    SectionHeader(title: "Historie údržby", symbol: "clock.arrow.circlepath")
-                    ForEach(Array(recent)) { occ in
-                        HStack {
-                            Text(store.title(of: occ))
-                            Spacer()
-                            if let who = store.member(occ.closedBy) { MemberAvatar(member: who, size: 20) }
-                            Text(CzechFormat.shortDate(occ.closedAt.map { LocalDate(date: $0) } ?? occ.effectiveDate))
-                                .foregroundStyle(.secondary)
-                        }
-                        .font(.subheadline)
-                    }
-                }
-            }
-        }
-    }
-}
 
 /// Streaks, success rates and the last 12 weeks of one habit.
 struct HabitStatsDetailView: View {

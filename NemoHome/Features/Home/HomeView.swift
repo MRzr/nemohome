@@ -38,11 +38,14 @@ struct RoomsGrid: View {
     @Environment(AppStore.self) private var store
     @State private var addingRoom = false
     @State private var reordering = false
+    @Environment(\.verticalSizeClass) private var verticalSize
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                // Two tiles per row upright, four on its side.
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: verticalSize == .compact ? 4 : 2),
+                          spacing: 12) {
                     ForEach(store.sortedRooms) { room in
                         NavigationLink { RoomDetailView(roomID: room.id) } label: { RoomTile(room: room) }
                             .buttonStyle(.plain)
