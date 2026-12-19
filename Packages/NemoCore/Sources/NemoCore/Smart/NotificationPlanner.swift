@@ -93,6 +93,16 @@ public enum HouseholdNews {
             }
         }
 
+        // Fish someone sent you: always, they're meant to be seen.
+        if let me {
+            let known = Set(old.nudges.map(\.id))
+            for nudge in new.nudges where nudge.to == me && nudge.from != me && !known.contains(nudge.id) && nudge.isFresh() {
+                let name = names[nudge.from] ?? "Někdo z domácnosti"
+                items.append(Item(title: "🐠 \(nudge.mood.czechName) \(nudge.mood.emoji)",
+                                  body: "\(name) ti posílá \(nudge.mood.czechAccusative)."))
+            }
+        }
+
         if settings.assignments, let me {
             let oldTasks = Dictionary(uniqueKeysWithValues: old.planner.tasks.map { ($0.id, $0) })
             for task in new.planner.activeTasks where task.isAssigned(to: me) && task.createdBy != me {

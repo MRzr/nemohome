@@ -79,3 +79,41 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(NemoBackup.fileName(on: today), "NEMO-home-zaloha-2026-12-19.json")
     }
 }
+
+final class FishNudgeTests: XCTestCase {
+    func testFishTravelsAndNotifies() throws {
+        let today = LocalDate(2026, 12, 19)
+        let sample = SampleData.make(today: today)
+        let barbora = HouseholdMember(displayName: "Barbora", avatarEmoji: "🐠", colorHex: "#F28C38", role: .owner)
+        let matej = HouseholdMember(displayName: "Matěj", avatarEmoji: "🐳", colorHex: "#60A5FA")
+        let old = NemoState(planner: sample.planner, household: sample.household, members: [barbora, matej],
+                            rooms: [], categories: [], notificationSettings: NotificationSettings())
+        var new = old
+        new.nudges = [FishNudge(from: barbora.id, to: matej.id, mood: .happy)]
+
+        // Stored as a shared household record and read back.
+        let records = try RecordCodec.records(from: new)
+        let fish = records.filter { $0.kind == .nudge }
+        XCTAssertEqual(fish.count, 1)
+        XCTAssertTrue(fish[0].isShared)
+        XCTAssertEqual(RecordCodec.state(from: records)?.state.nudges.map(\.id), new.nudges.map(\.id))
+
+        // Matěj gets a notification, Barbora (the sender) doesn't.
+        let forMatej = HouseholdNews.items(old: old, new: new, me: matej.id, settings: NotificationSettings())
+        XCTAssertEqual(forMatej.first?.body, "Barbora ti posílá usměvavou rybičku.")
+        XCTAssertTrue(HouseholdNews.items(old: old, new: new, me: barbora.id, settings: NotificationSettings()).isEmpty)
+        // Only once.
+        XCTAssertTrue(HouseholdNews.items(old: new, new: new, me: matej.id, settings: NotificationSettings()).isEmpty)
+    }
+
+    func testOldFilesHaveNoFish() throws {
+        let sample = SampleData.make(today: LocalDate(2026, 12, 19))
+        let state = NemoState(planner: sample.planner, household: sample.household, members: sample.members,
+                              rooms: sample.rooms, categories: sample.categories, notificationSettings: NotificationSettings())
+        var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(state)) as! [String: Any]
+        json.removeValue(forKey: "nudges")
+        let decoded = try JSONDecoder().decode(NemoState.self, from: JSONSerialization.data(withJSONObject: json))
+        XCTAssertTrue(decoded.nudges.isEmpty)
+        XCTAssertFalse(FishNudge(from: UUID(), to: UUID(), mood: .grumpy, sentAt: Date(timeIntervalSinceNow: -15 * 86_400)).isFresh())
+    }
+}

@@ -346,6 +346,11 @@ struct MembersView: View {
             .filter { $0.isOpen && !$0.isUndated }
             .sorted { $0.effectiveDate < $1.effectiveDate }
         List {
+            if let fish = store.fishForMe.first {
+                Section {
+                    ReceivedFishRow(nudge: fish)
+                }
+            }
             memberSection(key: nil, tasks: open.filter {
                 guard let task = store.task(for: $0) else { return false }
                 return task.kind == .home && task.assigneeIDs.isEmpty
@@ -361,6 +366,10 @@ struct MembersView: View {
                     HStack(spacing: 8) {
                         MemberAvatar(member: member, size: 26)
                         Text(member.displayName + (store.isMe(member) ? " (ty)" : "")).font(.headline)
+                        if !store.isMe(member) {
+                            Spacer()
+                            FishMenu(member: member)
+                        }
                     }
                 }
             }
@@ -404,6 +413,50 @@ extension MembersView {
             }
         } header: {
             header().textCase(nil)
+        }
+    }
+}
+
+/// "🐠" next to a member: send them a smiling or a frowning fish.
+struct FishMenu: View {
+    @Environment(AppStore.self) private var store
+    let member: HouseholdMember
+
+    var body: some View {
+        Menu {
+            ForEach(FishNudge.Mood.allCases, id: \.self) { mood in
+                Button("\(mood.emoji) \(mood.czechName)") { store.sendFish(mood, to: member) }
+            }
+        } label: {
+            Text("🐠")
+                .font(.title3)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 2)
+                .background(Theme.brand.opacity(0.15), in: Capsule())
+        }
+        .accessibilityLabel("Poslat rybičku: \(member.displayName)")
+        .textCase(nil)
+    }
+}
+
+/// The newest fish someone sent you.
+struct ReceivedFishRow: View {
+    @Environment(AppStore.self) private var store
+    let nudge: FishNudge
+
+    var body: some View {
+        let name = store.member(nudge.from)?.displayName ?? "Někdo"
+        HStack(spacing: 12) {
+            ZStack(alignment: .bottomTrailing) {
+                Text("🐠").font(.system(size: 34))
+                    .rotationEffect(.degrees(nudge.mood == .happy ? -8 : 8))
+                Text(nudge.mood.emoji).font(.body).offset(x: 6, y: 4)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(name) ti poslal(a) \(nudge.mood.czechAccusative)").font(.subheadline.weight(.semibold))
+                Text(nudge.sentAt.formatted(.relative(presentation: .named))).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
         }
     }
 }

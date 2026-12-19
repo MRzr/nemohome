@@ -19,6 +19,10 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.12.1 – rybičky pro ostatní
+- Domov › Členové: u každého dalšího člena je 🐠. Přes něj mu pošleš **usměvavou 😊** nebo **zamračenou 😠 rybičku**. Druhému iPhonu přijde upozornění „Barbora ti posílá usměvavou rybičku.“ a poslední rybička se mu ukáže nahoře v Členech.
+- Rybička je záznam ve sdílené domácnosti (`FishNudge`, druh `nudge` v existující entitě `NemoRecord`), takže schéma CloudKitu se nemění. Po 14 dnech se maže.
+
 ### Verze 0.12.0 – praskající bublinky
 - Bublinky v pozadí jdou prasknout: klepni na bublinku (stačí kousek vedle) a praskne s malým kroužkem a kapičkami, zvukem „blup“ a jemným zavibrováním. Zvuk je potichu, když je telefon ztlumený. Bublinka se vrátí při dalším kole.
 
