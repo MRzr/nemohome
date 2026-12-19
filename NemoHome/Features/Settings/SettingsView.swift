@@ -67,6 +67,8 @@ struct SettingsView: View {
                     }
                 }
 
+                VacationSection()
+
                 Section("Data") {
                     NavigationLink { TrashView() } label: {
                         LabeledContent {
@@ -412,5 +414,50 @@ struct BackupFile: Transferable {
             try data.write(to: url, options: .atomic)
             return SentTransferredFile(url)
         }
+    }
+}
+
+/// Settings › Dovolená: pause habits and move household chores for a few days.
+struct VacationSection: View {
+    @Environment(AppStore.self) private var store
+    @State private var start = Date()
+    @State private var end = Calendar.current.date(byAdding: .day, value: 6, to: Date()) ?? Date()
+    @State private var movesHomeTasks = true
+    @State private var confirmEnd = false
+
+    var body: some View {
+        Section {
+            if let v = store.vacation {
+                LabeledContent {
+                    Text(v.start > store.today
+                         ? "\(CzechFormat.shortDate(v.start)) – \(CzechFormat.shortDate(v.end))"
+                         : "do \(CzechFormat.shortDate(v.end))")
+                } label: {
+                    Label(v.start > store.today ? "Dovolená naplánovaná" : "Jsi na dovolené", systemImage: "beach.umbrella")
+                }
+                Button(v.start > store.today ? "Zrušit dovolenou" : "Ukončit dovolenou dřív", role: .destructive) {
+                    confirmEnd = true
+                }
+            } else {
+                DatePicker("Od", selection: $start, in: Date()..., displayedComponents: .date)
+                DatePicker("Do", selection: $end, in: start..., displayedComponents: .date)
+                Toggle("Posunout i domácí úkoly", isOn: $movesHomeTasks)
+                Button {
+                    store.startVacation(from: LocalDate(date: start), to: LocalDate(date: max(start, end)),
+                                        movesHomeTasks: movesHomeTasks)
+                } label: {
+                    Label("Začít dovolenou", systemImage: "beach.umbrella")
+                }
+            }
+        } header: {
+            Text("Režim dovolená")
+        } footer: {
+            Text("Návyky se na dny dovolené pozastaví: série nespadne a do statistik se ty dny nepočítají. Domácí úkoly z té doby počkají na den po návratu a neberou se jako odložené. Upozornění na dovolené nechodí.")
+        }
+        .confirmationDialog("Ukončit dovolenou? Návyky se od dneška zase počítají. Přesunuté úkoly zůstanou, kde jsou.",
+                            isPresented: $confirmEnd, titleVisibility: .visible) {
+            Button("Ukončit", role: .destructive) { store.endVacation() }
+        }
+        .onChange(of: start) { _, new in if end < new { end = new } }
     }
 }
