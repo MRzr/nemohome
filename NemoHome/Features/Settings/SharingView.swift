@@ -7,7 +7,6 @@ import NemoCore
 struct HouseholdSharingSection: View {
     @Environment(AppStore.self) private var store
     @State private var share: CKShare?
-    @State private var presented: SharePresentation?
     @State private var preparing = false
     @State private var error: String?
     @State private var accountStatus: CKAccountStatus?
@@ -54,12 +53,6 @@ struct HouseholdSharingSection: View {
             accountStatus = try? await store.cloudContainer?.accountStatus()
             share = store.existingShare()
         }
-        .sheet(item: $presented, onDismiss: { share = store.existingShare() }) { item in
-            if let container = store.cloudContainer {
-                CloudSharingView(share: item.share, container: container, title: store.household.name)
-                    .ignoresSafeArea()
-            }
-        }
     }
 
     private var buttonTitle: String {
@@ -70,7 +63,7 @@ struct HouseholdSharingSection: View {
     private func open() {
         error = nil
         if let share {
-            presented = SharePresentation(share: share)
+            present(share)
             return
         }
         preparing = true
@@ -78,12 +71,26 @@ struct HouseholdSharingSection: View {
             do {
                 let created = try await store.householdShare()
                 share = created
-                presented = SharePresentation(share: created)
+                present(created)
             } catch {
                 self.error = "Pozvánku se nepodařilo připravit: \(error.localizedDescription)"
             }
             preparing = false
         }
+    }
+
+    /// Apple's sharing screen must be presented by UIKit itself: wrapped in a SwiftUI sheet
+    /// (inside the Settings sheet) it opened empty or closed straight away.
+    private func present(_ share: CKShare) {
+        guard let container = store.cloudContainer else {
+            error = CoreDataStore.SharingError.iCloudOff.localizedDescription
+            return
+        }
+        let presented = CloudSharingPresenter.present(share: share, container: container, title: store.household.name,
+                                                      store: store) {
+            self.share = store.existingShare()
+        }
+        if !presented { error = "Okno sdílení se nepodařilo otevřít. Zkus to prosím znovu." }
     }
 
     private func name(of participant: CKShare.Participant) -> String {
@@ -106,53 +113,74 @@ struct HouseholdSharingSection: View {
     }
 }
 
-private struct SharePresentation: Identifiable {
-    let share: CKShare
-    var id: ObjectIdentifier { ObjectIdentifier(share) }
-}
+/// Presents Apple's iCloud sharing screen (send the invitation, see participants, remove
+/// someone, stop sharing) on top of whatever is on screen.
+@MainActor
+enum CloudSharingPresenter {
+    /// Keeps the delegate alive while the screen is open (UIKit holds it weakly).
+    private static var current: Delegate?
 
-/// Apple's iCloud sharing screen: send the invitation, see participants, remove someone, stop sharing.
-struct CloudSharingView: UIViewControllerRepresentable {
-    @Environment(AppStore.self) private var store
-    let share: CKShare
-    let container: CKContainer
-    let title: String
-
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
-
-    func makeUIViewController(context: Context) -> UICloudSharingController {
+    @discardableResult
+    static func present(share: CKShare, container: CKContainer, title: String, store: AppStore,
+                        onClose: @escaping () -> Void) -> Bool {
+        guard let top = topViewController() else { return false }
         share[CKShare.SystemFieldKey.title] = title
         let controller = UICloudSharingController(share: share, container: container)
-        controller.modalPresentationStyle = .formSheet
         controller.availablePermissions = [.allowPrivate, .allowReadWrite]
-        controller.delegate = context.coordinator
-        return controller
+        let delegate = Delegate(share: share, title: title, store: store, onClose: onClose)
+        current = delegate
+        controller.delegate = delegate
+        // iPad needs an anchor; on iPhone this is ignored.
+        controller.popoverPresentationController?.sourceView = top.view
+        controller.popoverPresentationController?.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY,
+                                                                     width: 1, height: 1)
+        top.present(controller, animated: true)
+        return true
     }
 
-    func updateUIViewController(_ controller: UICloudSharingController, context: Context) {}
+    private static func topViewController() -> UIViewController? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let window = scenes.flatMap(\.windows).first { $0.isKeyWindow } ?? scenes.first?.windows.first
+        var top = window?.rootViewController
+        while let presented = top?.presentedViewController, !presented.isBeingDismissed { top = presented }
+        return top
+    }
 
-    final class Coordinator: NSObject, UICloudSharingControllerDelegate {
-        let parent: CloudSharingView
-        init(_ parent: CloudSharingView) { self.parent = parent }
+    final class Delegate: NSObject, UICloudSharingControllerDelegate {
+        let share: CKShare
+        let title: String
+        let store: AppStore
+        let onClose: () -> Void
 
-        func itemTitle(for csc: UICloudSharingController) -> String? { parent.title }
-
-        func itemThumbnailData(for csc: UICloudSharingController) -> Data? {
-            UIImage(named: "AppIcon")?.pngData()
+        init(share: CKShare, title: String, store: AppStore, onClose: @escaping () -> Void) {
+            self.share = share
+            self.title = title
+            self.store = store
+            self.onClose = onClose
         }
 
-        func cloudSharingController(_ csc: UICloudSharingController, failedToSaveShareWithError error: Error) {}
+        func itemTitle(for csc: UICloudSharingController) -> String? { title }
+
+        func cloudSharingController(_ csc: UICloudSharingController, failedToSaveShareWithError error: Error) {
+            let store = store
+            Task { @MainActor in store.sharingFailed(error) }
+        }
 
         func cloudSharingControllerDidSaveShare(_ csc: UICloudSharingController) {
             guard let share = csc.share else { return }
-            let store = parent.store
-            Task { @MainActor in store.persist(share) }
+            let store = store, onClose = onClose
+            Task { @MainActor in
+                store.persist(share)
+                onClose()
+            }
         }
 
         func cloudSharingControllerDidStopSharing(_ csc: UICloudSharingController) {
-            let share = parent.share
-            let store = parent.store
-            Task { @MainActor in store.sharingStopped(share) }
+            let store = store, share = share, onClose = onClose
+            Task { @MainActor in
+                store.sharingStopped(share)
+                onClose()
+            }
         }
     }
 }
