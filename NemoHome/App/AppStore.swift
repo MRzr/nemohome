@@ -21,6 +21,8 @@ final class AppStore {
     var notificationSettings: NotificationSettings
     /// Fish sent between household members.
     var nudges: [FishNudge] = []
+    /// The shared shopping list (and everything bought before).
+    var shopping: [ShoppingItem] = []
     var today: LocalDate
     var toast: Toast?
     /// Bumped on every completion; drives the success haptic.
@@ -96,6 +98,7 @@ final class AppStore {
         categories = state.categories
         notificationSettings = state.notificationSettings
         nudges = state.nudges
+        shopping = state.shopping
 
         // 0.10: telling you when someone else finishes a household chore is on by default.
         if !UserDefaults.standard.bool(forKey: "sharedChangesOn10") {
@@ -166,7 +169,7 @@ final class AppStore {
     private var currentState: NemoState {
         NemoState(planner: planner, household: household, members: members, rooms: rooms,
                   categories: categories, notificationSettings: notificationSettings,
-                  nudges: nudges.filter { $0.isFresh() })
+                  nudges: nudges.filter { $0.isFresh() }, shopping: shopping)
     }
 
     @discardableResult
@@ -250,6 +253,7 @@ final class AppStore {
         categories = state.categories
         notificationSettings = state.notificationSettings
         nudges = state.nudges
+        shopping = state.shopping
         // What someone else did in the shared household (arrives through iCloud).
         // (Not when a whole household just arrived after joining: that isn't news, it's everything.)
         if before.household.id == state.household.id {
@@ -284,6 +288,7 @@ final class AppStore {
         categories = state.categories
         notificationSettings = state.notificationSettings
         nudges = state.nudges
+        shopping = state.shopping
         if let meID = backup.meID, members.contains(where: { $0.id == meID }) { chooseMe(meID) }
         if save() {
             show("Záloha obnovena: \(Czech.count(planner.habits.count, "návyk", "návyky", "návyků")), "
@@ -827,6 +832,49 @@ final class AppStore {
         notificationSettings.vacation = nil
         perform(nil) { $0.endVacation(v, today: today) }
         show("Vítej zpátky! 🐠", undo: false)
+    }
+
+    // MARK: - Shopping
+
+    func addToShopping(_ name: String) {
+        ShoppingList.add(name, to: &shopping, by: me.id)
+        save()
+    }
+
+    func addToShopping(_ entry: GroceryCatalog.Entry) {
+        if let id = ShoppingList.add(entry.name, to: &shopping, by: me.id),
+           let i = shopping.firstIndex(where: { $0.id == id }), shopping[i].timesBought == 0 {
+            shopping[i].emoji = entry.emoji
+            shopping[i].category = entry.category
+        }
+        save()
+    }
+
+    func markBought(_ item: ShoppingItem) {
+        ShoppingList.markBought(item.id, in: &shopping)
+        save()
+    }
+
+    func putBack(_ item: ShoppingItem) {
+        ShoppingList.putBack(item.id, in: &shopping, by: me.id)
+        save()
+    }
+
+    func updateShoppingItem(_ item: ShoppingItem) {
+        guard let i = shopping.firstIndex(where: { $0.id == item.id }) else { return }
+        shopping[i] = item
+        save()
+    }
+
+    func deleteShoppingItem(_ item: ShoppingItem) {
+        shopping.removeAll { $0.id == item.id }
+        save()
+    }
+
+    /// Everything on the list is bought at once ("Vše nakoupeno").
+    func markAllBought() {
+        for item in shopping where item.isOnList { ShoppingList.markBought(item.id, in: &shopping) }
+        save()
     }
 
     // MARK: - Fish

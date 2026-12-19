@@ -84,8 +84,9 @@ struct SeaBackground: View {
                     continue
                 }
                 let rect = state.rect
-                context.opacity = 0.55 * state.fade
-                context.stroke(Circle().path(in: rect), with: .color(Theme.sea.opacity(0.55)), lineWidth: 1.2)
+                context.opacity = 0.6 * state.fade
+                context.fill(Circle().path(in: rect), with: .color(Theme.sea.opacity(0.08)))
+                context.stroke(Circle().path(in: rect), with: .color(Theme.sea.opacity(0.6)), lineWidth: 1.4)
                 let shine = CGRect(x: rect.minX + rect.width * 0.25, y: rect.minY + rect.height * 0.2,
                                    width: rect.width * 0.25, height: rect.height * 0.25)
                 context.fill(Circle().path(in: shine), with: .color(.white.opacity(0.8)))
@@ -107,7 +108,7 @@ final class BubbleField {
     nonisolated static let bubbles: [Bubble] = (0..<14).map { i in
         let r = Double((i * 7919) % 100) / 100
         let s = Double((i * 104_729) % 100) / 100
-        return Bubble(x: (Double(i) + r) / 14, size: 6 + 16 * s, speed: 18 + 22 * r, delay: 40 * s)
+        return Bubble(x: (Double(i) + r) / 14, size: 16 + 30 * s, speed: 20 + 24 * r, delay: 40 * s)
     }
 
     /// Bubble index → the round it was popped in (it comes back on the next round).
@@ -144,7 +145,11 @@ final class BubbleField {
         popped[best.index] = Popped(cycle: best.cycle, time: now, rect: best.rect)
         pops += 1
         PopSound.play()
-        UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.8)
+        // A crisp tap plus a soft echo, like a real pop.
+        UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: 0.9)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
+            UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.5)
+        }
     }
 
     private static var screenSize: CGSize {
@@ -153,35 +158,58 @@ final class BubbleField {
     }
 }
 
-/// A short, soft "blup", made in code (no sound file). Ambient: silent with the ringer off.
+/// A juicy bubble "plop", made in code (no sound file): a tiny click as the skin breaks, then a
+/// quick rising resonance (that's how real bubbles sound), with a little random pitch so no two
+/// pops are the same. Ambient: silent with the ringer off.
 @MainActor
 enum PopSound {
-    private static var player: AVAudioPlayer?
+    private static var players: [AVAudioPlayer] = []
+    private static var next = 0
 
     static func play() {
-        if player == nil {
+        if players.isEmpty {
             try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
-            player = try? AVAudioPlayer(data: wav())
-            player?.volume = 0.6
-            player?.prepareToPlay()
+            // Five pitches, played round-robin so quick pops can overlap.
+            players = [0.85, 1.0, 1.12, 0.93, 1.25].compactMap { pitch in
+                let p = try? AVAudioPlayer(data: wav(pitch: pitch))
+                p?.volume = 0.9
+                p?.prepareToPlay()
+                return p
+            }
         }
-        player?.currentTime = 0
-        player?.play()
+        guard !players.isEmpty else { return }
+        let player = players[next % players.count]
+        next += 1
+        player.currentTime = 0
+        player.play()
     }
 
-    /// 90 ms sine sliding 950 → 320 Hz with a quick fade, 16-bit mono WAV.
-    private static func wav() -> Data {
+    /// 110 ms: 4 ms filtered click + a sine sliding up (~420 → 1300 Hz) with a fast decay
+    /// and a quieter octave for body. 16-bit mono WAV.
+    nonisolated static func wav(pitch: Double) -> Data {
         let rate = 44_100
-        let count = rate * 90 / 1000
+        let count = rate * 110 / 1000
         var samples = [Int16]()
         samples.reserveCapacity(count)
         var phase = 0.0
+        var noise: UInt32 = 0x9E3779B9
+        var smoothed = 0.0
         for n in 0..<count {
-            let t = Double(n) / Double(count)
-            let freq = 950 - 630 * t
+            let t = Double(n) / Double(rate)
+            // Rising "plop": exponential sweep, fast at first.
+            let freq = pitch * (420 + 880 * (1 - exp(-t * 38)))
             phase += 2 * .pi * freq / Double(rate)
-            let envelope = min(1, t * 25) * pow(1 - t, 2.5)
-            samples.append(Int16(sin(phase) * envelope * 0.8 * Double(Int16.max)))
+            let attack = min(1, t / 0.002)
+            let body = attack * exp(-t * 42)
+            var value = sin(phase) * body + 0.35 * sin(phase * 2) * body * exp(-t * 30)
+            // The click: a few milliseconds of softened noise.
+            if t < 0.004 {
+                noise = noise &* 1_664_525 &+ 1_013_904_223
+                let white = Double(Int32(bitPattern: noise)) / Double(Int32.max)
+                smoothed += (white - smoothed) * 0.35
+                value += smoothed * 0.6 * (1 - t / 0.004)
+            }
+            samples.append(Int16(max(-1, min(1, value * 0.85)) * Double(Int16.max)))
         }
         var data = Data()
         func put<T: FixedWidthInteger>(_ v: T) { withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) } }

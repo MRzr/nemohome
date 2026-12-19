@@ -1,0 +1,187 @@
+import Foundation
+
+/// Aisles of the shared shopping list, in the order you walk through a Czech supermarket.
+public enum GroceryCategory: String, Codable, CaseIterable, Sendable, Identifiable {
+    case produce, bakery, dairy, meat, deli, frozen, pantry, sweets, drinks, drugstore, household, other
+
+    public var id: String { rawValue }
+
+    public var czech: String {
+        switch self {
+        case .produce: "Ovoce a zelenina"
+        case .bakery: "Chléb a pečivo"
+        case .dairy: "Mléčné a vejce"
+        case .meat: "Maso a ryby"
+        case .deli: "Uzeniny a sýry"
+        case .frozen: "Mražené"
+        case .pantry: "Trvanlivé"
+        case .sweets: "Sladké a slané"
+        case .drinks: "Nápoje"
+        case .drugstore: "Drogerie"
+        case .household: "Domácnost"
+        case .other: "Ostatní"
+        }
+    }
+
+    public var emoji: String {
+        switch self {
+        case .produce: "🥦"
+        case .bakery: "🥖"
+        case .dairy: "🥛"
+        case .meat: "🥩"
+        case .deli: "🧀"
+        case .frozen: "🧊"
+        case .pantry: "🥫"
+        case .sweets: "🍫"
+        case .drinks: "🧃"
+        case .drugstore: "🧴"
+        case .household: "🧽"
+        case .other: "🛒"
+        }
+    }
+
+    public var colorHex: String {
+        switch self {
+        case .produce: "#7BC67E"
+        case .bakery: "#E0A458"
+        case .dairy: "#8FC1E3"
+        case .meat: "#E57373"
+        case .deli: "#F2C94C"
+        case .frozen: "#6FC3DF"
+        case .pantry: "#B5A48B"
+        case .sweets: "#C08497"
+        case .drinks: "#5DA9E9"
+        case .drugstore: "#A78BDA"
+        case .household: "#8D99AE"
+        case .other: "#9AA5B1"
+        }
+    }
+}
+
+/// One food or thing you buy. It stays in the household's catalogue after it's bought, so it
+/// shows up under "Naposledy nakupované" and goes back on the list with one tap.
+public struct ShoppingItem: Identifiable, Codable, Hashable, Sendable {
+    public var id: UUID
+    public var name: String
+    public var emoji: String
+    public var category: GroceryCategory
+    /// On the list now (to buy).
+    public var isOnList: Bool
+    /// When it was last put on the list (newest at the end of its aisle).
+    public var addedAt: Date
+    public var addedBy: UUID?
+    public var lastBoughtAt: Date?
+    public var timesBought: Int
+    /// Optional note like "2 ks" or "bez laktózy".
+    public var note: String
+
+    public init(id: UUID = UUID(), name: String, emoji: String, category: GroceryCategory, isOnList: Bool = true,
+                addedAt: Date = Date(), addedBy: UUID? = nil, lastBoughtAt: Date? = nil, timesBought: Int = 0,
+                note: String = "") {
+        self.id = id
+        self.name = name
+        self.emoji = emoji
+        self.category = category
+        self.isOnList = isOnList
+        self.addedAt = addedAt
+        self.addedBy = addedBy
+        self.lastBoughtAt = lastBoughtAt
+        self.timesBought = timesBought
+        self.note = note
+    }
+
+    public var key: String { Self.key(name) }
+
+    /// Case- and accent-insensitive name, so "Rohlíky" and "rohliky" are one item.
+    public static func key(_ name: String) -> String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines)
+            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "cs_CZ"))
+            .lowercased()
+    }
+}
+
+/// The list logic, kept apart from the UI and tested.
+public enum ShoppingList {
+    /// Items on the list grouped by aisle (store order), each aisle in the order things were added.
+    public static func aisles(_ items: [ShoppingItem]) -> [(category: GroceryCategory, items: [ShoppingItem])] {
+        let onList = items.filter(\.isOnList)
+        return GroceryCategory.allCases.compactMap { category in
+            let inAisle = onList.filter { $0.category == category }.sorted { ($0.addedAt, $0.name) < ($1.addedAt, $1.name) }
+            return inAisle.isEmpty ? nil : (category, inAisle)
+        }
+    }
+
+    /// "Naposledy nakupované": not on the list, bought before; often-bought and recent first.
+    public static func recent(_ items: [ShoppingItem], now: Date = Date(), limit: Int = 24) -> [ShoppingItem] {
+        items.filter { !$0.isOnList && $0.lastBoughtAt != nil }
+            .sorted { score($0, now: now) > score($1, now: now) }
+            .prefix(limit)
+            .map { $0 }
+    }
+
+    /// Frequency matters, but something bought yesterday beats something bought ten times last year.
+    static func score(_ item: ShoppingItem, now: Date) -> Double {
+        let days = item.lastBoughtAt.map { max(0, now.timeIntervalSince($0) / 86_400) } ?? 365
+        return Double(item.timesBought) + 4 * exp(-days / 10)
+    }
+
+    /// Adds a thing by name: an item already known (bought before) goes back on the list,
+    /// a new one gets its icon and aisle from the catalogue. Returns the item's id.
+    @discardableResult
+    public static func add(_ name: String, to items: inout [ShoppingItem], by member: UUID?, now: Date = Date()) -> UUID? {
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return nil }
+        let key = ShoppingItem.key(clean)
+        if let i = items.firstIndex(where: { $0.key == key }) {
+            if !items[i].isOnList {
+                items[i].isOnList = true
+                items[i].addedAt = now
+                items[i].addedBy = member
+            }
+            return items[i].id
+        }
+        let guess = GroceryCatalog.guess(clean)
+        let item = ShoppingItem(name: clean.prefix(1).uppercased() + clean.dropFirst(), emoji: guess.emoji,
+                                category: guess.category, addedAt: now, addedBy: member)
+        items.append(item)
+        return item.id
+    }
+
+    /// Tapped on the list: bought, off the list, remembered for next time.
+    public static func markBought(_ id: UUID, in items: inout [ShoppingItem], now: Date = Date()) {
+        guard let i = items.firstIndex(where: { $0.id == id }), items[i].isOnList else { return }
+        items[i].isOnList = false
+        items[i].lastBoughtAt = now
+        items[i].timesBought += 1
+    }
+
+    /// Tapped under "Naposledy nakupované": back on the list.
+    public static func putBack(_ id: UUID, in items: inout [ShoppingItem], by member: UUID?, now: Date = Date()) {
+        guard let i = items.firstIndex(where: { $0.id == id }), !items[i].isOnList else { return }
+        items[i].isOnList = true
+        items[i].addedAt = now
+        items[i].addedBy = member
+    }
+}
+
+extension ShoppingList {
+    /// The list as plain text to send to someone (Zprávy, WhatsApp…), by aisle.
+    public static func text(_ items: [ShoppingItem]) -> String {
+        let aisles = aisles(items)
+        guard !aisles.isEmpty else { return "🛒 Nákupní seznam je prázdný." }
+        var lines = ["🛒 Nákupní seznam"]
+        for aisle in aisles {
+            lines.append("")
+            lines.append("\(aisle.category.emoji) \(aisle.category.czech)")
+            for item in aisle.items {
+                lines.append("☐ \(item.emoji) \(item.name)" + (item.note.isEmpty ? "" : " (\(item.note))"))
+            }
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    /// How many things are on the list in each aisle (for the widget).
+    public static func counts(_ items: [ShoppingItem]) -> [(category: GroceryCategory, count: Int)] {
+        aisles(items).map { ($0.category, $0.items.count) }
+    }
+}

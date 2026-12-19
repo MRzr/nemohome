@@ -97,9 +97,8 @@ private struct SummaryCard: View {
             HabitStatsSection.rate($0, from: start, to: today, store: store)
         })
         let home = TaskStats.summary(planner: store.planner, kind: .home, from: start, through: today).done
-        let reminders = TaskStats.summary(planner: store.planner, kind: .reminder, from: start, through: today).done
         let habitsDone = store.planner.habitCompletions.filter { $0.status == .done && $0.date >= start && $0.date <= today }.count
-        let total = home + reminders + habitsDone
+        let total = home + habitsDone
 
         Card {
             VStack(alignment: .leading, spacing: 14) {
@@ -115,7 +114,7 @@ private struct SummaryCard: View {
                 HStack(spacing: 10) {
                     bubble("🌱", CzechFormat.percent(habitRate), "návyky", Theme.habit)
                     bubble("🏠", "\(home)", "doma", Theme.home)
-                    bubble("📝", "\(reminders)", "připomínky", Theme.personal)
+                    bubble("✅", "\(habitsDone)×", "splněné návyky", Theme.habit)
                 }
             }
         }

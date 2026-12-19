@@ -116,6 +116,9 @@ struct ToggleItemIntent: AppIntent {
             } else {
                 state.planner.setHabit(id, on: today, slot: done, status: .done)
             }
+        } else if itemID.hasPrefix("s-") {
+            // Shopping list: bought.
+            ShoppingList.markBought(id, in: &state.shopping)
         } else if itemID.hasPrefix("t-"), let occ = state.planner.occurrence(id) {
             if occ.isOpen {
                 _ = try? state.planner.complete(id, on: today, by: me)
