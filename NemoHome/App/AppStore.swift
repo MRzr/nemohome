@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import CloudKit
 import Observation
 import WidgetKit
@@ -88,7 +89,7 @@ final class AppStore {
         planner = state.planner
         household = state.household
         members = state.members
-        rooms = state.rooms
+        rooms = Self.withMatchingIcons(state.rooms)
         categories = state.categories
         notificationSettings = state.notificationSettings
 
@@ -163,6 +164,16 @@ final class AppStore {
     }
 
     @discardableResult
+    /// 0.11.3: rooms with the generic house (or an icon iOS doesn't know) get the Apple icon matching their name.
+    private static func withMatchingIcons(_ rooms: [Room]) -> [Room] {
+        rooms.map { room in
+            var room = room
+            guard room.symbolName == "house" || UIImage(systemName: room.symbolName) == nil else { return room }
+            room.symbolName = RoomIcons.suggestedSymbol(for: room.name) ?? "house"
+            return room
+        }
+    }
+
     private func save() -> Bool {
         if holdSaves { return true }
         do {
@@ -218,7 +229,7 @@ final class AppStore {
         planner = state.planner
         household = state.household
         members = state.members
-        rooms = state.rooms
+        rooms = Self.withMatchingIcons(state.rooms)
         categories = state.categories
         notificationSettings = state.notificationSettings
         // What someone else did in the shared household (arrives through iCloud).

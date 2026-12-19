@@ -40,3 +40,19 @@ final class PostponeHabitTests: XCTestCase {
                                          completions: planner.completions(of: habit.id)), .skipped)
     }
 }
+
+final class RoomIconTests: XCTestCase {
+    func testSuggestedSymbols() {
+        XCTAssertEqual(RoomIcons.suggestedSymbol(for: "Kuchyně"), "fork.knife")
+        XCTAssertEqual(RoomIcons.suggestedSymbol(for: "obývák"), "sofa")
+        XCTAssertEqual(RoomIcons.suggestedSymbol(for: "Dětský pokoj"), "teddybear")
+        XCTAssertEqual(RoomIcons.suggestedSymbol(for: "Koupelna nahoře"), "shower")
+        XCTAssertEqual(RoomIcons.suggestedSymbol(for: "WC"), "toilet")
+        XCTAssertEqual(RoomIcons.suggestedSymbol(for: "Garáž"), "car")
+        XCTAssertNil(RoomIcons.suggestedSymbol(for: "Xyz"))
+        // Every preset room keeps its own icon.
+        for room in Room.presets() where room.name != "Technická místnost" {
+            XCTAssertEqual(RoomIcons.suggestedSymbol(for: room.name), room.symbolName, room.name)
+        }
+    }
+}
