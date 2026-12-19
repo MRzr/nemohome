@@ -77,10 +77,10 @@ struct Chip: View {
             if let symbol { Image(systemName: symbol) }
             Text(text).lineLimit(1)
         }
-        .font(.caption)
+        .font(.caption2)
         .foregroundStyle(color)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 2)
         .background(color.opacity(0.14), in: Capsule())
     }
 }
@@ -153,7 +153,7 @@ struct EmptyHint: View {
             Text(text).foregroundStyle(.secondary)
         }
         .font(.subheadline)
-        .padding(.vertical, 8)
+        .padding(.vertical, 4)
     }
 }
 
@@ -226,6 +226,7 @@ extension View {
     func nemoListStyle() -> some View {
         scrollContentBackground(.hidden)
             .background(Theme.background)
-            .listRowSpacing(6)
+            .listSectionSpacing(.compact)
+            .environment(\.defaultMinListRowHeight, 36)
     }
 }

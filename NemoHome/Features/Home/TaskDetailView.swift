@@ -33,9 +33,6 @@ struct TaskDetailView: View {
                             Chip(text: room.name, symbol: room.symbolName, color: Color(hex: room.colorHex))
                         }
                         if let c = store.category(task.categoryID) { Chip(text: c.name, color: Color(hex: c.colorHex)) }
-                        if task.priority != .none {
-                            Chip(text: "Priorita: \(task.priority.czech.lowercased())", color: Theme.color(for: task.priority))
-                        }
                         if task.isShared { Chip(text: "Sdílené", symbol: "person.2", color: Theme.home) }
                     }
                 }

@@ -27,18 +27,13 @@ struct TaskFormView: View {
     @State private var kind: TaskItem.Kind = .reminder
     @State private var title = ""
     @State private var notes = ""
-    @State private var hasDate = true
     @State private var date = Date()
-    @State private var hasTime = false
-    @State private var time = Date()
-    @State private var priority: Priority = .none
     @State private var categoryID: UUID?
     @State private var roomID: UUID?
     @State private var assignees: Set<UUID> = []
     @State private var isShared = false
     @State private var interval = ChoreInterval(1, .weeks)
     @State private var start: ChoreStart = .first
-    @State private var reminderOffsets: [Int] = []
     @State private var loaded = false
 
     private var isEdit: Bool { if case .edit = mode { return true } else { return false } }
@@ -143,55 +138,18 @@ struct TaskFormView: View {
 
     // MARK: - Personal task
 
+    /// A reminder has no date or priority: it stays on Today until it's done.
     @ViewBuilder private var personalSections: some View {
         Section {
-            Toggle("Datum", isOn: $hasDate.animation())
-            if hasDate {
-                DatePicker("Datum", selection: $date, displayedComponents: .date)
-                Toggle("Čas", isOn: $hasTime.animation())
-                if hasTime {
-                    DatePicker("Čas", selection: $time, displayedComponents: .hourAndMinute)
-                }
-            }
-        } header: {
-            Text("Kdy")
-        } footer: {
-            if !hasDate {
-                Text("Úkol bez termínu je jen připomínka. Uvidíš ho na kartě Dnes, dokud ho nesplníš.")
-            }
-        }
-
-        Section("Podrobnosti") {
-            Picker("Priorita", selection: $priority) {
-                ForEach(Priority.allCases, id: \.self) { Text($0.czech).tag($0) }
-            }
             Picker("Kategorie", selection: $categoryID) {
                 Text("Žádná").tag(UUID?.none)
                 ForEach(store.categories.filter { $0.scope == .task }) { Text($0.name).tag(UUID?.some($0.id)) }
             }
             Toggle("Sdílet s domácností", isOn: $isShared.animation())
+        } footer: {
+            Text("Připomínka nemá termín. Uvidíš ji na kartě Dnes, dokud ji neodškrtneš.")
         }
         if isShared { assigneeSection }
-
-        if hasDate && hasTime {
-            Section {
-                ForEach(reminderOffsets.indices, id: \.self) { i in
-                    Picker("Připomenutí \(i + 1)", selection: $reminderOffsets[i]) {
-                        ForEach(Self.offsetOptions.indices, id: \.self) { j in
-                            Text(Self.offsetOptions[j].1).tag(Self.offsetOptions[j].0)
-                        }
-                    }
-                }
-                .onDelete { reminderOffsets.remove(atOffsets: $0) }
-                Button {
-                    reminderOffsets.append(reminderOffsets.isEmpty ? 0 : 60)
-                } label: { Label("Přidat připomenutí", systemImage: "bell.badge") }
-            } header: {
-                Text("Připomenutí")
-            } footer: {
-                Text("Upozornění se začnou posílat ve Fázi 5 (notifikace).")
-            }
-        }
     }
 
     private var assigneeSection: some View {
@@ -224,11 +182,6 @@ struct TaskFormView: View {
         }
     }
 
-    static let offsetOptions: [(Int, String)] = [
-        (0, "V čas úkolu"), (5, "5 min předem"), (15, "15 min předem"), (30, "30 min předem"),
-        (60, "1 h předem"), (120, "2 h předem"), (1440, "1 den předem"), (2880, "2 dny předem"),
-    ]
-
     // MARK: - Load & save
 
     private func load() {
@@ -251,29 +204,16 @@ struct TaskFormView: View {
             kind = task.kind
             title = task.title
             notes = task.notes
-            priority = task.priority
             categoryID = task.categoryID
             roomID = task.roomID
             assignees = Set(task.assigneeIDs)
             isShared = task.isShared
-            reminderOffsets = task.reminderOffsets
             if let rule = task.recurrence { interval = ChoreInterval(rule: rule) }
-            hasDate = !(occ?.isUndated ?? false)
             let effective = task.kind == .home
                 ? (store.planner.nextOpenOccurrence(of: task.id)?.effectiveDate ?? store.today)
                 : (occ?.effectiveDate ?? store.today)
             date = effective.startOfDay()
-            if task.kind == .reminder, let t = occ?.overrideTime ?? task.dueTime {
-                hasTime = true
-                time = effective.at(hour: t.hour, minute: t.minute)
-            }
         }
-    }
-
-    private var timeOfDay: TimeOfDay? {
-        guard !isHome, hasDate, hasTime else { return nil }
-        let c = Calendar.current.dateComponents([.hour, .minute], from: time)
-        return TimeOfDay(c.hour ?? 9, c.minute ?? 0)
     }
 
     /// Members in a stable order (as listed in the household).
@@ -297,11 +237,9 @@ struct TaskFormView: View {
                     store.addTask(task, date: day)
                 }
             } else {
-                let task = TaskItem(kind: .reminder, title: cleanTitle, notes: notes, priority: priority,
-                                    categoryID: categoryID, dueTime: timeOfDay,
-                                    reminderOffsets: timeOfDay != nil ? reminderOffsets : [],
-                                    assigneeIDs: assigneeList, isShared: isShared)
-                store.addTask(task, date: hasDate ? day : nil)
+                let task = TaskItem(kind: .reminder, title: cleanTitle, notes: notes,
+                                    categoryID: categoryID, assigneeIDs: assigneeList, isShared: isShared)
+                store.addTask(task, date: nil)
             }
         case .edit(let original, let occ):
             var task = original
@@ -323,21 +261,16 @@ struct TaskFormView: View {
                 }
             } else {
                 task.notes = notes
-                task.priority = priority
+                task.priority = .none
                 task.categoryID = categoryID
                 task.roomID = nil
-                task.dueTime = timeOfDay
-                task.reminderOffsets = timeOfDay != nil ? reminderOffsets : []
+                task.dueTime = nil
+                task.reminderOffsets = []
                 task.recurrence = nil
                 task.isShared = isShared
                 store.updateTask(task)
-                if let occ, occ.isOpen {
-                    if !hasDate {
-                        store.removeDate(occ)
-                    } else if occ.isUndated || day != occ.effectiveDate {
-                        store.postpone(occ, to: day)
-                    }
-                }
+                // Reminders never have a date (older ones lose theirs when edited).
+                if let occ, occ.isOpen, !occ.isUndated { store.removeDate(occ) }
             }
         }
         dismiss()

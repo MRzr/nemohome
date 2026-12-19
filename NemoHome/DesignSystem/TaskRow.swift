@@ -57,7 +57,7 @@ struct TaskActions: ViewModifier {
 struct TaskCheckButton: View {
     @Environment(AppStore.self) private var store
     let occurrence: TaskOccurrence
-    var font: Font = .title2
+    var font: Font = .title3
 
     var body: some View {
         let done = occurrence.status == .done
@@ -83,8 +83,8 @@ struct TaskChips {
                       showRoom: Bool = true) -> [Chip] {
         let task = store.task(for: occurrence)
         var chips: [Chip] = []
-        if occurrence.isUndated && occurrence.isOpen {
-            chips.append(Chip(text: "Bez termínu", symbol: "tray", color: .secondary))
+        if occurrence.isUndated {
+            // Reminders have no date: nothing to show.
         } else if occurrence.isOverdue(today: store.today) {
             chips.append(Chip(text: CzechFormat.relative(occurrence.effectiveDate, today: store.today),
                               symbol: "exclamationmark.circle", color: Theme.overdue))
@@ -101,17 +101,11 @@ struct TaskChips {
         } else if let category = store.category(task?.categoryID), !compact {
             chips.append(Chip(text: category.name, color: Color(hex: category.colorHex)))
         }
-        if task?.priority == .high {
-            chips.append(Chip(text: "!", color: Theme.overdue))
-        }
         if occurrence.wasPostponed && occurrence.isOpen {
             chips.append(Chip(text: compact ? "" : "Odloženo", symbol: "arrow.turn.up.right", color: Theme.postponed))
         }
         if occurrence.status == .skipped && !compact {
             chips.append(Chip(text: "Přeskočeno", color: Theme.skipped))
-        }
-        if task?.isRecurring == true && !compact {
-            chips.append(Chip(text: "", symbol: "repeat"))
         }
         return chips
     }
@@ -143,16 +137,16 @@ struct TaskRow: View {
 
     var body: some View {
         let closed = !occurrence.isOpen
-        let chips = TaskChips.chips(for: occurrence, store: store, showDate: showDate, showRoom: showRoom)
+        let chips = TaskChips.chips(for: occurrence, store: store, showDate: showDate, showRoom: showRoom && !showIcon)
         let task = store.task(for: occurrence)
-        HStack(alignment: .center, spacing: 10) {
+        HStack(alignment: .center, spacing: 8) {
             TaskCheckButton(occurrence: occurrence)
             NavigationLink {
                 TaskDetailView(taskID: occurrence.taskID)
             } label: {
                 HStack(spacing: 10) {
                     if showIcon, let task { TaskIcon(task: task) }
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 2) {
                         Text(store.title(of: occurrence))
                             .strikethrough(closed)
                             .foregroundStyle(closed ? .secondary : .primary)
@@ -167,7 +161,6 @@ struct TaskRow: View {
                 }
             }
         }
-        .padding(.vertical, 2)
         .swipeActions(edge: .leading) {
             if occurrence.isOpen {
                 Button { store.complete(occurrence) } label: { Label("Splněno", systemImage: "checkmark") }
@@ -193,7 +186,7 @@ struct TaskRow: View {
 struct TaskIcon: View {
     @Environment(AppStore.self) private var store
     let task: TaskItem
-    var size: CGFloat = 34
+    var size: CGFloat = 28
 
     var body: some View {
         let (symbol, color): (String, Color) = {
@@ -233,7 +226,7 @@ struct HabitRow: View {
                 Image(systemName: status == .done ? "checkmark.circle.fill"
                       : status == .skipped ? "forward.end.circle.fill"
                       : done > 0 ? "circle.lefthalf.filled" : "circle")
-                    .font(.title2)
+                    .font(.title3)
                     .foregroundStyle(status == .done ? Theme.done : status == .skipped ? Theme.skipped : Theme.habit)
                     .contentTransition(.symbolEffect(.replace))
             }
@@ -244,10 +237,10 @@ struct HabitRow: View {
 
             Button { editing = true } label: {
                 HStack(spacing: 10) {
-                    HabitIcon(icon: habit.emoji, color: color)
-                        .frame(width: 34, height: 34)
-                        .background(color.opacity(0.16), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-                    VStack(alignment: .leading, spacing: 3) {
+                    HabitIcon(icon: habit.emoji, color: color, font: .callout)
+                        .frame(width: 28, height: 28)
+                        .background(color.opacity(0.16), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    VStack(alignment: .leading, spacing: 2) {
                         Text(habit.name)
                             .strikethrough(closed)
                             .foregroundStyle(closed ? .secondary : .primary)
@@ -263,7 +256,6 @@ struct HabitRow: View {
             }
             .buttonStyle(.plain)
         }
-        .padding(.vertical, 2)
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             if canCheck && !closed {
                 Button { store.setHabit(habit, on: day, status: .skipped) } label: { Label("Přeskočit", systemImage: "forward.end") }

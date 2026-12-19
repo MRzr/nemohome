@@ -19,6 +19,12 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.6.0 – čtvrté kolo připomínek
+
+- Připomínky (osobní úkoly) jsou vždy bez termínu a bez priority; staré s datem se jednou převedou.
+- U úkolů v Domově a na kartě Dnes už není název místnosti (je tam ikonka) ani ikonka opakování.
+- Užší řádky všude.
+
 ### Verze 0.5.0 – třetí kolo připomínek
 
 - Roztomilejší vzhled: zaoblené písmo, pastelové pozadí, rybička v pozdravu na kartě Dnes.
