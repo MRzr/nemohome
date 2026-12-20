@@ -19,6 +19,11 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.18.2 – vypínání funkcí, čistší karty
+- Nastavení › Funkce: každý si v telefonu může vypnout Nákupní seznam, Věrnostní karty, Narozeniny a výročí, Sezónní výzvy, Akvárko, Týden s Nemem a Nápady od Nema (data zůstávají). Bez nákupu mají karty vlastní záložku. Každá nová funkce dostane svůj přepínač.
+- Karty se z Nákupu otevírají rovnou přes celou obrazovku.
+- Kód z fotky se ořízne a překreslí digitálně; původní fotka se neukládá ani neukazuje (jen výřez kódu, který appka neumí nakreslit). Na dlaždici je počáteční písmeno obchodu v jeho barvě na bílém kolečku.
+
 ### Verze 0.18.1 – karty nahoře v Nákupu
 - Tlačítko „Karty“ vlevo nahoře v Nákupu (místo „Vše koupeno“) otevře věrnostní karty; sekce pod seznamem zmizela.
 

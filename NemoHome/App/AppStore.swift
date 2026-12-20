@@ -219,8 +219,10 @@ final class AppStore {
 
     func scheduleNotifications() {
         NotificationScheduler.reschedule(planner: planner, settings: notificationSettings, today: today, memberID: me.id,
-                                         shopping: shopping, occasions: occasions)
-        LoyaltyReminders.shared.refresh(visibleLoyaltyCards)
+                                         shopping: AppFeature.shopping.isOn ? shopping : [],
+                                         occasions: AppFeature.occasions.isOn ? occasions : [],
+                                         weeklyReport: AppFeature.weeklyReport.isOn)
+        LoyaltyReminders.shared.refresh(AppFeature.loyaltyCards.isOn ? visibleLoyaltyCards : [])
     }
 
     /// Picks up changes made elsewhere (ticking something off in a widget).
@@ -731,7 +733,7 @@ final class AppStore {
 
     /// On Sunday and Monday Today shows the report until it's closed.
     var showsWeeklyReport: Bool {
-        WeeklyReport.isReportDay(today) && closedWeeklyReport != weeklyReport.key
+        AppFeature.weeklyReport.isOn && WeeklyReport.isReportDay(today) && closedWeeklyReport != weeklyReport.key
     }
 
     func closeWeeklyReport() {
@@ -762,6 +764,7 @@ final class AppStore {
 
     /// The seasonal challenge to offer on Today, if any.
     var seasonalChallenge: SeasonalChallenge? {
+        guard AppFeature.challenges.isOn else { return nil }
         // Someone else already accepted the running challenge: offer it to join, unless I'm in.
         if let room = rooms.first(where: { $0.isActiveChallenge(on: today) }) {
             guard let key = room.challengeKey, !answeredChallenges.contains(key),
@@ -871,7 +874,8 @@ final class AppStore {
 
     /// Recurring tasks that keep being postponed or skipped, with a calmer interval.
     var frequencySuggestions: [FrequencySuggestion] {
-        FrequencyAdvisor.suggestions(planner: planner, today: today, dismissed: dismissedFrequencyKeys)
+        guard AppFeature.tips.isOn else { return [] }
+        return FrequencyAdvisor.suggestions(planner: planner, today: today, dismissed: dismissedFrequencyKeys)
     }
 
     func applyFrequency(_ suggestion: FrequencySuggestion) {
@@ -1121,6 +1125,8 @@ final class AppStore {
         c.name = c.name.trimmingCharacters(in: .whitespacesAndNewlines)
         c.code = c.code?.trimmingCharacters(in: .whitespacesAndNewlines)
         if c.code?.isEmpty == true { c.code = nil; c.symbology = nil }
+        // The app redraws the code itself, so the photo isn't needed any more.
+        if c.canDrawCode { c.photo = nil }
         guard !c.name.isEmpty else { return }
         if let i = loyaltyCards.firstIndex(where: { $0.id == c.id }) {
             loyaltyCards[i] = c
