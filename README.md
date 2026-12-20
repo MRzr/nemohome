@@ -19,6 +19,9 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.21.3 – diktování nepřepisuje předchozí položky
+- Po pauze v mluvení nebo po novém klepnutí na mikrofon se nadiktované věci přidávají za předchozí místo přepsání.
+
 ### Verze 0.21.2 – klávesnice v Nákupu
 - Klepnutí do pole „Potřebuji…“ v Nákupu zase otevře klávesnici (klepnutí na pole už nepohltí gesto okolo).
 

@@ -15,12 +15,20 @@ final class ShoppingDictation {
     private let engine = AVAudioEngine()
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
+    /// What was said before the current stretch of speech: earlier taps on the microphone, and
+    /// earlier sentences when the recognizer starts over after a pause. Never overwritten.
+    private var committed = ""
+    /// The current stretch as last reported (to notice when the recognizer starts over).
+    private var current = ""
 
     /// Words the recognizer should expect: the household's own items, then the catalogue.
     var hints: [String] = []
 
     func start() async {
         problem = nil
+        // Tapping the microphone again adds to what's already there.
+        committed = transcript
+        current = ""
         guard await Self.speechAllowed() else {
             problem = "Povol rozpoznávání řeči v Nastavení › NEMO home."
             return
@@ -59,7 +67,7 @@ final class ShoppingDictation {
                 let finished = error != nil || (result?.isFinal ?? false)
                 Task { @MainActor in
                     guard let self else { return }
-                    if let text { self.transcript = text }
+                    if let text { self.heard(text) }
                     if finished { self.stop() }
                 }
             }
@@ -67,6 +75,35 @@ final class ShoppingDictation {
             problem = "Mikrofon se nepodařilo spustit."
             stop()
         }
+    }
+
+    /// A new partial result. When the recognizer starts a new sentence after a pause it reports
+    /// only the new words; keep the earlier ones instead of replacing them.
+    private func heard(_ text: String) {
+        let previous = current.trimmingCharacters(in: .whitespaces)
+        let new = text.trimmingCharacters(in: .whitespaces)
+        if !previous.isEmpty, Self.startedOver(previous: previous, new: new) {
+            committed = Self.join(committed, previous)
+        }
+        current = new
+        transcript = Self.join(committed, new)
+    }
+
+    /// True when `new` is not a continuation of `previous` and is shorter: the recognizer began
+    /// a fresh segment.
+    nonisolated static func startedOver(previous: String, new: String) -> Bool {
+        let a = previous.lowercased(), b = new.lowercased()
+        if b.hasPrefix(a.prefix(max(1, min(a.count, 6)))) { return false }
+        // A correction of the same sentence keeps (or grows) its length; a fresh segment starts short.
+        return b.count < a.count
+    }
+
+    nonisolated static func join(_ a: String, _ b: String) -> String {
+        let left = a.trimmingCharacters(in: .whitespaces), right = b.trimmingCharacters(in: .whitespaces)
+        if left.isEmpty { return right }
+        if right.isEmpty { return left }
+        let separator = left.hasSuffix(",") || left.hasSuffix(".") ? " " : ", "
+        return left + separator + right
     }
 
     func stop() {
