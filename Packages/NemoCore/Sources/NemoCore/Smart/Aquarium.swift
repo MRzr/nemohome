@@ -72,7 +72,8 @@ public enum Aquarium {
 
     /// Each completed seasonal challenge counts like this many household chores (extra plants).
     public static let challengeBonus = 10
-    /// What not doing a chore or habit costs the water; skipping costs a quarter of it.
+    /// What not doing a chore or habit costs the water. Skipping a habit or a seasonal-challenge
+    /// chore costs a quarter of it; skipping an ordinary household chore ("not needed now") costs nothing.
     public static let missedChorePenalty = 0.08
     public static let missedHabitPenalty = 0.04
     public static let skipShare = 0.25
@@ -80,7 +81,8 @@ public enum Aquarium {
     /// Days on vacation don't count as neglect. Completed seasonal challenges add their emoji as a
     /// treasure and count extra towards plants.
     public static func build(planner: Planner, memberID: UUID?, today: LocalDate, vacation: Vacation? = nil,
-                             completedChallenges: [SeasonalChallenge] = []) -> AquariumState {
+                             completedChallenges: [SeasonalChallenge] = [],
+                             challengeRoomIDs: Set<UUID> = []) -> AquariumState {
         let homeDone = planner.occurrences.filter { occ in
             occ.status == .done && (occ.closedBy == nil || occ.closedBy == memberID)
                 && planner.task(occ.taskID)?.kind == .home
@@ -117,7 +119,8 @@ public enum Aquarium {
         } ?? 0
         var health = lastActive == nil ? 1 : min(1, 0.35 + Double(weekHome + weekHabits) / 10)
         if daysIdle >= 2 { health -= Double(daysIdle - 1) * 0.2 }
-        // Chores and habits left undone in the last week cloud the water; skipped ones a quarter as much.
+        // Chores and habits left undone in the last week cloud the water; skipped habits and
+        // challenge chores a quarter as much, skipped household chores not at all.
         if lastActive != nil {
             let yesterday = today.adding(days: -1)
             let counted = weekStart.through(yesterday).filter { vacation?.contains($0) != true }
@@ -130,7 +133,8 @@ public enum Aquarium {
                 occ.isOpen && !occ.isUndated && countedSet.contains(occ.effectiveDate) && mine(occ)
             }.count
             let skippedChores = planner.occurrences.filter { occ in
-                guard occ.status == .skipped, let closed = occ.closedAt, mine(occ) else { return false }
+                guard occ.status == .skipped, let closed = occ.closedAt, mine(occ),
+                      let room = planner.task(occ.taskID)?.roomID, challengeRoomIDs.contains(room) else { return false }
                 return countedSet.contains(LocalDate(date: closed))
             }.count
             var missedHabits = 0, skippedHabits = 0
