@@ -94,7 +94,7 @@ final class ShoppingAIParser {
             if #available(iOS 26.0, *) {
                 let session = LanguageModelSession(instructions: """
                     You translate grocery names from a shopping list into Czech, as a Czech family writes them: \
-                    basic form, capital first letter, no amounts. A name already in Czech stays as it is.
+                    basic form (nominative), capital first letter, no amounts. A Czech name is only put into that basic form.
                     """)
                 for name in names.prefix(30) {
                     if let answer = try? await session.respond(to: "Name: \"\(name)\"", generating: GeneratedTranslation.self) {

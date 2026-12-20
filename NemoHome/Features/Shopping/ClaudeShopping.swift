@@ -163,7 +163,8 @@ enum ClaudeShoppingClient {
                 You translate grocery names from a recipe app's shopping list into Czech, as a Czech family \
                 would write them on a shopping list: basic form, capital first letter, no amounts \
                 ("heavy cream" → "Smetana ke šlehání", "scallions" → "Jarní cibulka"). \
-                A name that is already Czech stays as it is. Return every name given, with "original" unchanged.
+                A Czech name is only put into that basic form ("sekaných rajčat v plechovce" → "Rajčata v plechovce", \
+                "soli" → "Sůl"). Return every name given, with "original" unchanged.
                 """,
             user: "Names:\n" + names.joined(separator: "\n"), schema: translationSchema, key: key)
         return payload.items

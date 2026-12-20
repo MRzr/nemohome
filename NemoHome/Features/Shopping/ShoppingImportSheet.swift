@@ -31,10 +31,10 @@ struct ShoppingImportSheet: View {
         }
         return result
     }
-    /// Names left in another language: plain ASCII and unknown to the catalogue.
+    /// Names the catalogue doesn't know: maybe English, or Czech in the wrong case ("Sekaných rajčat").
     private var foreignNames: [String] {
         parsed.map(\.name).filter { name in
-            name.unicodeScalars.allSatisfy(\.isASCII) && GroceryCatalog.isUnknown(name)
+            GroceryCatalog.isUnknown(name)
                 && !store.shopping.contains { $0.key == ShoppingItem.key(name) }
         }
     }

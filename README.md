@@ -19,6 +19,12 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.22.4 – import podle skutečného exportu z Cookidoo
+
+- Nadpisy oddělení z Cookidoo (VELKÝMI PÍSMENY) se přeskočí.
+- „400 gramů sekaných rajčat“ → Rajčata, 400 g; „1 čajová lžička soli“ → Sůl, 1 lžička; „0.5 čajové lžičky mletého černého pepře“ → Pepř, 0,5 lžička.
+- Názvy, které katalog nezná, převede AI do základního tvaru.
+
 ### Verze 0.22.3 – odškrtnuté rovnou do Naposledy nakupované
 
 - Odškrtnutá položka zmizí ze seznamu a jde rovnou do „Naposledy nakupované“; sekce „Koupeno“ už není. Omyl vrátíš klepnutím na položku v Naposledy nakupované.
