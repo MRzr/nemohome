@@ -148,11 +148,12 @@ public enum GroceryCatalog {
         guard !key.isEmpty else { return [] }
         var seen = Set<String>()
         var result: [Entry] = []
-        let mine = known.sorted { $0.timesBought > $1.timesBought }
+        let hidden = Set(known.filter(\.isHidden).flatMap { [$0.key] + ($0.catalogName.map { [ShoppingItem.key($0)] } ?? []) })
+        let mine = known.filter { !$0.isHidden }.sorted { $0.timesBought > $1.timesBought }
             .map { Entry(name: $0.name, emoji: $0.emoji, category: $0.category) }
         for entry in mine + entries {
             let k = ShoppingItem.key(entry.name)
-            guard k.contains(key), seen.insert(k).inserted else { continue }
+            guard k.contains(key), !hidden.contains(k), seen.insert(k).inserted else { continue }
             result.append(entry)
             if result.count == limit { break }
         }
@@ -169,7 +170,7 @@ public enum GroceryCatalog {
         // A renamed built-in is found under its original catalogue name too.
         for item in known { if let original = item.catalogName { knownByKey[ShoppingItem.key(original)] = item } }
         let own = known.filter { item in
-            guard item.category == category else { return false }
+            guard item.category == category, !item.isHidden else { return false }
             if let original = item.catalogName, builtInAisle[ShoppingItem.key(original)] == category { return false }
             return builtInAisle[item.key] != category
         }
@@ -178,6 +179,7 @@ public enum GroceryCatalog {
         let builtIn: [Entry] = entries.compactMap { entry in
             guard entry.category == category else { return nil }
             guard let mine = knownByKey[ShoppingItem.key(entry.name)] else { return entry }
+            if mine.isHidden { return nil }
             return mine.category == category ? Entry(name: mine.name, emoji: mine.emoji, category: category) : nil
         }
         return own + builtIn

@@ -19,6 +19,10 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.17.4 – mazání položek z nabídky
+- Dlouhé podržení dlaždice v „Potraviny a další“ → „Smazat z nabídky“: položka zmizí z katalogu, návrhů i „Naposledy nakupované“ pro celou domácnost. Smazání vestavěné položky ji skryje, vlastní položka se odstraní.
+- Pod katalogem „Smazané položky (N)“ vrátí skryté zpět; napsat nebo nadiktovat ji jménem ji vrátí taky.
+
 ### Verze 0.17.3 – přeskočení doma akvárku neškodí
 - „Přeskočit“ u úkolu doma znamená, že teď není potřeba: akvárko to nezhorší. Přeskočený návyk nebo úkol ze sezónní výzvy dál ubírá čtvrtinou.
 

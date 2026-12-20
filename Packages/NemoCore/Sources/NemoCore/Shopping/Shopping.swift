@@ -78,8 +78,12 @@ public struct ShoppingItem: Identifiable, Codable, Hashable, Sendable {
     public var catalogName: String?
     /// Bought on this trip: still shown greyed at the bottom of the list until "Vyčistit koupené".
     public var inCart: Bool?
+    /// Removed from the catalogue by the household ("plenky už nepotřebujeme"): not offered anywhere
+    /// until someone adds it by name again or brings it back.
+    public var hiddenFromCatalog: Bool?
 
     public var isInCart: Bool { inCart == true }
+    public var isHidden: Bool { hiddenFromCatalog == true }
 
     public init(id: UUID = UUID(), name: String, emoji: String, category: GroceryCategory, isOnList: Bool = true,
                 addedAt: Date = Date(), addedBy: UUID? = nil, lastBoughtAt: Date? = nil, timesBought: Int = 0,
@@ -120,7 +124,7 @@ public enum ShoppingList {
 
     /// "Naposledy nakupované": not on the list, bought before; often-bought and recent first.
     public static func recent(_ items: [ShoppingItem], now: Date = Date(), limit: Int = 24) -> [ShoppingItem] {
-        items.filter { !$0.isOnList && !$0.isInCart && $0.lastBoughtAt != nil }
+        items.filter { !$0.isOnList && !$0.isInCart && !$0.isHidden && $0.lastBoughtAt != nil }
             .sorted { score($0, now: now) > score($1, now: now) }
             .prefix(limit)
             .map { $0 }
@@ -140,6 +144,7 @@ public enum ShoppingList {
         guard !clean.isEmpty else { return nil }
         let key = ShoppingItem.key(clean)
         if let i = items.firstIndex(where: { $0.key == key }) {
+            items[i].hiddenFromCatalog = nil
             if !items[i].isOnList {
                 items[i].isOnList = true
                 items[i].inCart = nil
@@ -153,6 +158,29 @@ public enum ShoppingList {
                                 category: guess.category, addedAt: now, addedBy: member)
         items.append(item)
         return item.id
+    }
+
+    /// Takes a thing out of the catalogue for good (and off the list). Built-in names are remembered
+    /// as hidden so they don't come back; the household's own things are simply removed.
+    public static func hide(name: String, emoji: String, category: GroceryCategory, in items: inout [ShoppingItem]) {
+        let key = ShoppingItem.key(name)
+        let builtIn = GroceryCatalog.entries.contains { ShoppingItem.key($0.name) == key }
+        if let i = items.firstIndex(where: { $0.key == key || $0.catalogName.map(ShoppingItem.key) == key }) {
+            let isBuiltIn = builtIn || items[i].catalogName != nil
+            guard isBuiltIn else { items.remove(at: i); return }
+            items[i].hiddenFromCatalog = true
+            items[i].isOnList = false
+            items[i].inCart = nil
+        } else if builtIn {
+            var item = ShoppingItem(name: name, emoji: emoji, category: category, isOnList: false)
+            item.hiddenFromCatalog = true
+            items.append(item)
+        }
+    }
+
+    /// Hidden things, to bring back.
+    public static func hidden(_ items: [ShoppingItem]) -> [ShoppingItem] {
+        items.filter(\.isHidden).sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
     }
 
     /// Tapped on the list: bought, off the list, remembered for next time.
