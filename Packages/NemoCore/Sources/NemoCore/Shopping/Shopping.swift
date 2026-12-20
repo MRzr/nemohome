@@ -385,6 +385,19 @@ extension ShoppingList {
         return anyKnown && result.count >= 2 ? result : nil
     }
 
+    /// Adds an imported thing: when it is already on the list, the amounts are added up
+    /// ("200 g" on the list + "300 g" from a recipe → "500 g"); otherwise like `add`.
+    @discardableResult
+    public static func addSumming(_ name: String, note: String, to items: inout [ShoppingItem], by member: UUID?,
+                                  now: Date = Date()) -> UUID? {
+        let key = ShoppingItem.key(name)
+        if let i = items.firstIndex(where: { $0.key == key && $0.isOnList }) {
+            items[i].note = ShoppingQuantity.sum(items[i].note, note)
+            return items[i].id
+        }
+        return add(name, note: note, to: &items, by: member, now: now)
+    }
+
     /// Adds a thing with an optional note (overwrites the note when given).
     @discardableResult
     public static func add(_ name: String, note: String, to items: inout [ShoppingItem], by member: UUID?,

@@ -22,7 +22,7 @@ final class ShoppingImportTests: XCTestCase {
         let lines = ShoppingImport.parse(text)
         let byName = Dictionary(uniqueKeysWithValues: lines.map { ($0.name, $0.note) })
         XCTAssertEqual(byName["Mrkev"], "300 g")
-        XCTAssertEqual(byName["Cibule"], "2 ks + 2 ks")
+        XCTAssertEqual(byName["Cibule"], "4 ks")
         XCTAssertEqual(byName["Česnek"], "2 stroužky")
         XCTAssertEqual(byName["Máslo"], "100 g")
         XCTAssertEqual(byName["Hladká mouka"] ?? byName["Mouka hladká"], "500 g")
@@ -36,5 +36,29 @@ final class ShoppingImportTests: XCTestCase {
         XCTAssertEqual(lines.map(\.name), ["Rajčata", "Cukr", "Olivový olej"])
         XCTAssertEqual(lines[1].note, "špetka")
         XCTAssertEqual(lines[2].note, "extra panenský")
+    }
+
+    func testGramsWithoutSpaceAndAmountsAddedUp() {
+        let lines = ShoppingImport.parse("300g malin\n200 g malin\n0,5 kg mouky\n600 g mouky")
+        XCTAssertEqual(lines.first?.name, "Maliny")
+        XCTAssertEqual(lines.first?.note, "500 g")
+        XCTAssertEqual(lines.last?.note, "1,1 kg")
+        XCTAssertEqual(ShoppingQuantity.sum("2 lžíce", "100 g"), "2 lžíce + 100 g")
+        XCTAssertEqual(ShoppingQuantity.sum("300 g, na posypání", "200 g"), "500 g, na posypání")
+        XCTAssertEqual(ShoppingQuantity.sum("", "1 l"), "1 l")
+        XCTAssertEqual(ShoppingQuantity.sum("2×", "3 ks"), "5 ks")
+    }
+
+    func testImportAddsToWhatIsAlreadyOnTheList() {
+        var items: [ShoppingItem] = []
+        ShoppingList.add("Maliny", note: "200 g", to: &items, by: nil)
+        ShoppingList.addSumming("Maliny", note: "300 g", to: &items, by: nil)
+        XCTAssertEqual(items.count, 1)
+        XCTAssertEqual(items[0].note, "500 g")
+        // Bought earlier (not on the list): the old note doesn't count.
+        ShoppingList.markBought(items[0].id, in: &items)
+        ShoppingList.addSumming("Maliny", note: "100 g", to: &items, by: nil)
+        XCTAssertEqual(items[0].note, "100 g")
+        XCTAssertTrue(items[0].isOnList)
     }
 }

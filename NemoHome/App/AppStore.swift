@@ -1015,6 +1015,13 @@ final class AppStore {
         askAIForAisles(ids)
     }
 
+    /// A list from another app (Cookidoo): amounts of things already on the list are added up.
+    func importToShopping(_ lines: [ShoppingImport.Line]) {
+        let ids = lines.compactMap { ShoppingList.addSumming($0.name, note: $0.note, to: &shopping, by: me.id) }
+        save()
+        askAIForAisles(ids)
+    }
+
     /// New things the app had no idea about (🛒 Ostatní) get their aisle and icon from Apple
     /// Intelligence or Claude, when one is available. Only the thing's name is sent.
     private func askAIForAisles(_ ids: [UUID]) {
