@@ -3,7 +3,7 @@ import SwiftUI
 /// Parts of the app each person can switch off in Settings › Funkce (on this iPhone only).
 /// Every new feature gets its own switch here.
 enum AppFeature: String, CaseIterable, Identifiable {
-    case shopping, loyaltyCards, goals, occasions, challenges, aquarium, weeklyReport, tips
+    case shopping, cloudDictation, loyaltyCards, goals, occasions, challenges, aquarium, weeklyReport, tips
 
     var id: String { rawValue }
     /// The UserDefaults key, for @AppStorage.
@@ -12,6 +12,7 @@ enum AppFeature: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .shopping: return "Nákupní seznam"
+        case .cloudDictation: return "Diktování přes Claude"
         case .loyaltyCards: return "Věrnostní karty"
         case .goals: return "Cíle a předsevzetí"
         case .occasions: return "Narozeniny a výročí"
@@ -25,6 +26,7 @@ enum AppFeature: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .shopping: return "cart.fill"
+        case .cloudDictation: return "waveform.badge.magnifyingglass"
         case .loyaltyCards: return "wallet.pass.fill"
         case .goals: return "target"
         case .occasions: return "gift.fill"
@@ -38,6 +40,7 @@ enum AppFeature: String, CaseIterable, Identifiable {
     var detail: String {
         switch self {
         case .shopping: return "Záložka Nákup, řádek na Dnes a nákup v ranním souhrnu."
+        case .cloudDictation: return "Nadiktovaný nákup upraví Claude v cloudu (když iPhone nemá Apple Intelligence). Potřebuje API klíč níže."
         case .loyaltyCards: return "Karty a upozornění u obchodu. Bez nákupního seznamu mají vlastní záložku."
         case .goals: return "Záložka Cíle, check-in na Dnes a jeho připomenutí."
         case .occasions: return "Karta na Dnes, seznam v Domově a připomenutí."
@@ -63,6 +66,19 @@ struct FeaturesSettingsView: View {
                 }
             } footer: {
                 Text("Vypnutá funkce zmizí jen v tomto iPhonu. Data zůstávají uložená, po zapnutí je najdeš zase na svém místě.")
+            }
+            Section {
+                NavigationLink {
+                    ClaudeKeySettingsView()
+                } label: {
+                    LabeledContent {
+                        Text(ClaudeKey.masked == nil ? "Nenastaveno" : "Klíč uložen")
+                    } label: {
+                        Label("Claude (AI v cloudu)", systemImage: "key.fill")
+                    }
+                }
+            } footer: {
+                Text("Pro diktování nákupu na iPhonu bez Apple Intelligence.")
             }
         }
         .navigationTitle("Funkce")

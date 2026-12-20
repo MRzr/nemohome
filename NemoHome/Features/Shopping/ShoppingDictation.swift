@@ -137,12 +137,16 @@ struct ShoppingDictationSheet: View {
 
                 if ShoppingAIParser.isAvailable && !dictation.transcript.isEmpty {
                     HStack(spacing: 6) {
+                        let engineName = ShoppingAIParser.engine == .claude ? "Claude" : "Apple Intelligence"
                         if ai.isWorking {
                             ProgressView().controlSize(.mini)
-                            Text("Apple Intelligence upravuje seznam…")
+                            Text("\(engineName) upravuje seznam…")
                         } else if aiReady {
                             Image(systemName: "sparkles")
-                            Text("Upraveno pomocí Apple Intelligence")
+                            Text("Upraveno pomocí \(engineName)")
+                        } else if let problem = ai.problem {
+                            Image(systemName: "exclamationmark.triangle")
+                            Text(problem)
                         }
                     }
                     .font(.caption)

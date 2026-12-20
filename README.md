@@ -19,6 +19,12 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.20.1 – diktování nákupu přes Claude
+- Na iPhonu bez Apple Intelligence může nadiktovaný nákup upravit Claude v cloudu: správné tvary, opravené přeslechy, rozdělené věci, množství do poznámky.
+- API klíč se vkládá v Nastavení › Funkce › Claude (AI v cloudu); je jen v Klíčence iPhonu. Tlačítko Vyzkoušet ověří, že funguje.
+- Posílá se jen nadiktovaná věta a obvyklé názvy věcí. Bez klíče, bez internetu nebo při chybě se použijí vlastní pravidla.
+- Vypínač „Diktování přes Claude“ v Nastavení › Funkce.
+
 ### Verze 0.20.0 – Cíle a předsevzetí
 - Nová záložka **Cíle**: roční, čtvrtletní a měsíční cíle. Nic se neodškrtává denně, jen check-in jednou týdně nebo měsíčně.
 - Tři druhy měření: číslo (12 knih, 50 000 Kč), kroky (seznam dílčích kroků) a pocit (1–5).
