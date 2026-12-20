@@ -287,6 +287,7 @@ final class AppStore {
         let now = LocalDate.today()
         if now != today { today = now }
         migrateChallenges0160()
+        resetChallengeAnswers0205()
         closeEndedChallenges()
     }
 
@@ -870,6 +871,16 @@ final class AppStore {
                 try p.updateTask(task, today: today, by: me.id)
             }
         }
+    }
+
+    /// 0.20.5 (Barbora's wish): once on every iPhone, forget all "Teď ne" / accepted answers, so the
+    /// current seasonal challenge is offered again on Today (or offered to join if someone already runs it).
+    func resetChallengeAnswers0205() {
+        let flag = "challengeReset0205"
+        guard !UserDefaults.standard.bool(forKey: flag) else { return }
+        UserDefaults.standard.set(true, forKey: flag)
+        answeredChallenges = []
+        UserDefaults.standard.set([String](), forKey: "answeredChallenges")
     }
 
     // MARK: - Smart suggestions

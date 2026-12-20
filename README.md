@@ -19,6 +19,9 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.20.5 – sezónní výzvy znovu
+- Jednorázově na každém iPhonu: zapomenou se odpovědi na sezónní výzvy („Teď ne“ i přijaté), takže se aktuální výzva znovu nabídne na Dnes (nebo nabídne přidat se, když ji už někdo vede).
+
 ### Verze 0.20.4 – místnost vedle dlaždic na šířku
 - Domov na šířku: klepnutí na místnost posune dlaždice doleva (2 sloupce) a místnost se otevře vpravo. Otevřená dlaždice je zvýrazněná, křížek nebo nové klepnutí ji zavře.
 
