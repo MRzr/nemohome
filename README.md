@@ -19,6 +19,9 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.19.2 – diktování nákupu s Apple Intelligence
+- Nadiktovaný nákup po krátké pauze zpracuje Apple Intelligence přímo v telefonu (FoundationModels, iOS 26): rozdělí věci, dá je do 1. pádu, množství do poznámky a názvy srovná s vašimi položkami a katalogem. Bez Apple Intelligence se použijí dosavadní pravidla.
+
 ### Verze 0.19.1 – widgety se vejdou, velké widgety na iPadu
 - Widget s úkoly počítá místo i s mezerami mezi kategoriemi, takže text nepřetéká; menší ikonky a řádky.
 - Na iPadu extra velký widget: úkoly ve dvou sloupcích, nákup ve třech.
