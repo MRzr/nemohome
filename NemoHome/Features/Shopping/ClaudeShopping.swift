@@ -169,6 +169,13 @@ enum ClaudeShoppingClient {
         return payload.items
     }
 
+    /// The parts of a Messages API reply that are read here.
+    private struct MessagesResponse: Decodable {
+        struct Block: Decodable { let type: String; let text: String? }
+        let content: [Block]
+        let stop_reason: String?
+    }
+
     /// One structured request to the Messages API; the reply is decoded into `T`.
     private static func ask<T: Decodable>(system: String, user: String, schema: [String: Any], key: String) async throws -> T {
         let body: [String: Any] = [
@@ -202,12 +209,7 @@ enum ClaudeShoppingClient {
         default: throw Failure.http(status)
         }
 
-        struct Response: Decodable {
-            struct Block: Decodable { let type: String; let text: String? }
-            let content: [Block]
-            let stop_reason: String?
-        }
-        let decoded = try JSONDecoder().decode(Response.self, from: data)
+        let decoded = try JSONDecoder().decode(MessagesResponse.self, from: data)
         guard decoded.stop_reason != "refusal" else { throw Failure.refused }
         guard let text = decoded.content.first(where: { $0.type == "text" })?.text,
               let payload = try? JSONDecoder().decode(T.self, from: Data(text.utf8)) else {
