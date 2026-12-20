@@ -19,6 +19,14 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.21.0 – cíle v akvárku, check-in z upozornění
+- Ikony cílů jako Apple ikonky (bílý symbol na barevném zaobleném čtverci), i ve výběru ikon.
+- Check-in z upozornění: podržením vybereš 🤩/🙂/😐/😕 a uloží se rovnou, klepnutí otevře celý check-in. Jedno upozornění na každý cíl.
+- „Jak se daří?“: klikací odpovědi (Daří se, Nemám čas, Chybí motivace, Potřebuju pomoc…) k poznámce; v detailu cíle přehled „Jak se dařilo“.
+- Akvárko: check-iny čistí vodu a oživují ho; splněné cíle přidají rostliny a poklad (měsíční 🎖️, čtvrtletní 🥇, roční 🏆 nejvíc), napůl splněné polovinu.
+- iPhone na šířku: už žádná záložka „Více“ (rozhoduje typ zařízení, ne šířka).
+- Domov: Narozeniny a výročí a Pozvat do domácnosti jdou zase otevřít.
+
 ### Verze 0.20.7 – diktování celé věty bez pauz
 - Věta řečená jedním dechem („chci koupit tuňáka rýži dvě mléka“) se rozdělí na jednotlivé věci i bez „a“ a čárek: Tuňák, Rýže, Mléko (2 ks).
 - Číslo patří k věci za ním, „bez laktózy“ jde do poznámky, přídavná jména zůstanou u věci („dobrý čaj“). Neznámé fráze zůstanou pohromadě.

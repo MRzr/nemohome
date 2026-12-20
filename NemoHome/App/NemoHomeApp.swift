@@ -40,7 +40,11 @@ struct RootView: View {
     @AppStorage(AppFeature.goals.key) private var goalsOn = true
     /// iPhone fits 5 tabs; a 6th would hide in "Více", where tabs don't open properly.
     /// Then Statistics moves to a button in the Goals tab.
-    private var statisticsInGoals: Bool { sizeClass != .regular && (shoppingOn || cardsOn) && goalsOn }
+    private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+    private var statisticsInGoals: Bool {
+        // By device, not size class: a large iPhone on its side is "regular" but still has a tab bar.
+        UIDevice.current.userInterfaceIdiom == .phone && (shoppingOn || cardsOn) && goalsOn
+    }
 
     var body: some View {
         TabView(selection: $tab) {
@@ -92,8 +96,8 @@ struct RootView: View {
             if let toast = store.toast {
                 // Right at the bottom, just above the tab bar (iPad: tabs are on top), clear of the + button.
                 ToastView(toast: toast) { store.undo() }
-                    .padding(.trailing, showsAddButton && sizeClass != .regular ? 78 : 0)
-                    .padding(.bottom, sizeClass == .regular ? 20 : 56)
+                    .padding(.trailing, showsAddButton && !isPad ? 78 : 0)
+                    .padding(.bottom, isPad ? 20 : 56)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .task(id: toast.id) {
                         try? await Task.sleep(for: .seconds(4))
@@ -108,6 +112,9 @@ struct RootView: View {
         .task {
             await NotificationScheduler.requestPermission()
             store.scheduleNotifications()
+        }
+        .sheet(item: Binding(get: { store.openGoalCheckIn }, set: { store.openGoalCheckIn = $0 })) { goal in
+            GoalCheckInSheet(goal: goal)
         }
         .fullScreenCover(item: Binding(
             get: { store.openCardID.flatMap { id in store.loyaltyCards.first { $0.id == id } } },

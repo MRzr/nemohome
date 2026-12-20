@@ -9,6 +9,8 @@ public struct PlannedNotification: Hashable, Sendable, Identifiable {
     public var time: TimeOfDay
     /// Groups notifications in Notification Center.
     public var thread: String
+    /// A goal's check-in: the notification offers quick moods and opens the check-in.
+    public var goalID: UUID? = nil
 }
 
 /// Works out which notifications the coming days need: the morning summary and the evening
@@ -68,12 +70,15 @@ public enum NotificationPlanner {
                     && (goal.nextCheckIn == day || goal.endsOn.adding(days: 1) == day)
                     && !(goal.lastCheckIn.map { $0.date >= day } ?? false)
             }
-            if !goalsToday.isEmpty {
-                let reviews = goalsToday.filter { $0.endsOn < day }
-                let title = reviews.count == goalsToday.count ? "🏁 Čas vyhodnotit cíl" : "🎯 Čas na check-in"
-                forDay.append(PlannedNotification(id: "nemo-plan-goals-\(day)", title: title,
-                                                  body: "Jak jde " + Czech.list(goalsToday.map { "„\($0.title)“" }) + "? Zabere to minutku.",
-                                                  day: day, time: goalCheckInTime, thread: "goals"))
+            // One per goal, so it can be answered right from the notification.
+            for goal in goalsToday {
+                let review = goal.endsOn < day
+                forDay.append(PlannedNotification(
+                    id: "nemo-plan-goal-\(goal.id)-\(day)",
+                    title: review ? "🏁 Čas vyhodnotit cíl" : "🎯 Čas na check-in",
+                    body: review ? "Jak dopadl cíl „\(goal.title)“?"
+                                 : "Jak jde „\(goal.title)“? Podrž a vyber, nebo klepni pro celý check-in.",
+                    day: day, time: goalCheckInTime, thread: "goals", goalID: review ? nil : goal.id))
             }
 
             if weeklyReport && settings.morningSummaryEnabled && day.weekday == .sunday {
