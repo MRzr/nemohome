@@ -184,4 +184,13 @@ final class GoalFeelingTests: XCTestCase {
         let decoded = try JSONDecoder().decode(Goal.CheckIn.self, from: Data(old.utf8))
         XCTAssertNil(decoded.tags)
     }
+
+    func testIconSuggestedFromTheGoalsWords() {
+        XCTAssertEqual(Goals.suggestedSymbol(for: "Uběhnout půlmaraton"), "figure.run")
+        XCTAssertEqual(Goals.suggestedSymbol(for: "Přečíst 12 knih"), "book.fill")
+        XCTAssertEqual(Goals.suggestedSymbol(for: "Ušetřit 50 000 Kč"), "banknote.fill")
+        XCTAssertEqual(Goals.suggestedSymbol(for: "Naučit se španělsky"), "character.bubble.fill")
+        XCTAssertEqual(Goals.suggestedSymbol(for: "Méně času na mobilu"), "iphone.slash")
+        XCTAssertNil(Goals.suggestedSymbol(for: "Xyz"))
+    }
 }
