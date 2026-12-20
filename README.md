@@ -19,6 +19,11 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.22.5 – import čte Claude
+
+- S uloženým klíčem Claude (Nastavení › Funkce) přečte celý exportovaný seznam najednou: krátké názvy v 1. pádě („staršího pečiva“ → Pečivo), oddělí smetanu na vaření od šlehačky, převede jednotky, sečte stejné věci a dá oddělení i ikonku. Bez klíče (nebo když selže) zůstávají vlastní pravidla.
+- Pravidla: smetana ke šlehání → Šlehačka, pečivo, houby (🍄) v katalogu.
+
 ### Verze 0.22.4 – import podle skutečného exportu z Cookidoo
 
 - Nadpisy oddělení z Cookidoo (VELKÝMI PÍSMENY) se přeskočí.

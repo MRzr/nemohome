@@ -1017,7 +1017,17 @@ final class AppStore {
 
     /// A list from another app (Cookidoo): amounts of things already on the list are added up.
     func importToShopping(_ lines: [ShoppingImport.Line]) {
-        let ids = lines.compactMap { ShoppingList.addSumming($0.name, note: $0.note, to: &shopping, by: me.id) }
+        var ids: [UUID] = []
+        for line in lines {
+            let existed = shopping.contains { $0.key == ShoppingItem.key(line.name) }
+            guard let id = ShoppingList.addSumming(line.name, note: line.note, to: &shopping, by: me.id) else { continue }
+            ids.append(id)
+            // A new thing takes the icon and aisle the AI gave it.
+            if !existed, let i = shopping.firstIndex(where: { $0.id == id }) {
+                if let emoji = line.emoji, !emoji.isEmpty { shopping[i].emoji = emoji }
+                if let category = line.category { shopping[i].category = category }
+            }
+        }
         save()
         askAIForAisles(ids)
     }

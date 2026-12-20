@@ -110,4 +110,16 @@ final class ShoppingImportTests: XCTestCase {
         XCTAssertEqual(byName["Voda"], "350 g")
         XCTAssertEqual(lines.count, 7, "\(lines)")
     }
+
+    func testCreamsBreadAndMushrooms() {
+        let lines = ShoppingImport.parse("""
+        200 gramů smetany ke šlehání
+        100 mililitrů smetany na vaření
+        50 gramů staršího pečiva
+        300 gramů hub
+        """)
+        XCTAssertEqual(lines.map(\.name), ["Šlehačka", "Smetana na vaření", "Pečivo", "Houby"])
+        XCTAssertEqual(lines.map(\.note), ["200 g", "100 ml", "50 g", "300 g"])
+        XCTAssertEqual(GroceryCatalog.guess("Houby").emoji, "🍄")
+    }
 }
