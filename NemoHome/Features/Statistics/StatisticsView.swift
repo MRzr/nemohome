@@ -54,6 +54,20 @@ struct StatisticsContent: View {
             }
             .tracksWideLayout($isWide)
             .background(SeaBackground())
+            // Month by default; week and year are switched at the bottom (her wish).
+            .safeAreaInset(edge: .bottom) {
+                Picker("Období", selection: $period) {
+                    Text("Týden").tag(7)
+                    Text("Měsíc").tag(30)
+                    Text("Rok").tag(365)
+                }
+                .pickerStyle(.segmented)
+                .padding(6)
+                .background(.ultraThinMaterial, in: Capsule())
+                .frame(maxWidth: 360)
+                .padding(.horizontal)
+                .padding(.bottom, 8)
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     ShareLink(item: CSVFile(text: CSVExport.history(planner: store.planner, rooms: store.rooms,
@@ -68,16 +82,9 @@ struct StatisticsContent: View {
 }
 
 extension StatisticsContent {
-    /// Period picker, the summary, the weekly report and shells.
+    /// The summary, the weekly report and shells.
     @ViewBuilder fileprivate func overview(start: LocalDate, today: LocalDate) -> some View {
         VStack(spacing: 16) {
-            Picker("Období", selection: $period) {
-                Text("Týden").tag(7)
-                Text("Měsíc").tag(30)
-                Text("Rok").tag(365)
-            }
-            .pickerStyle(.segmented)
-
             SummaryCard(start: start, today: today, period: period)
             if aquariumOn { AquariumCard() }
             if weeklyOn {

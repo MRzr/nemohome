@@ -19,6 +19,10 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.22.9 – Statistika: období dole
+
+- Statistika ukazuje výchozí Měsíc; Týden | Měsíc | Rok se přepíná v plovoucím přepínači dole (nahoře už nejsou dva přepínače pod sebou).
+
 ### Verze 0.22.8 – Nákup zase s tlačítkem Karty
 
 - Přepínač „Nákupní seznam | Věrnostní karty“ vrácen zpět (její přání: přepínač jen u Cílů); karty se otevírají tlačítkem Karty jako dřív.
