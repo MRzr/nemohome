@@ -255,6 +255,8 @@ private struct HomeCard: View {
         }
         let perMember = store.activeMembers
             .map { m in (member: m, count: done.filter { $0.closedBy == m.id }.count) }
+            // Only profiles that did something (old duplicates from before joining stay hidden).
+            .filter { $0.count > 0 }
             .sorted { $0.count > $1.count }
         let maxCount = max(1, perMember.map(\.count).max() ?? 1)
         let perRoom = store.sortedRooms
