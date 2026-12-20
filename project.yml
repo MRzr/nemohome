@@ -39,7 +39,7 @@ targets:
       base:
         PRODUCT_NAME: NEMO home
         PRODUCT_BUNDLE_IDENTIFIER: cz.nemohome.app
-        MARKETING_VERSION: 0.22.5
+        MARKETING_VERSION: 0.22.6
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -90,7 +90,7 @@ targets:
       base:
         PRODUCT_NAME: NemoWidgets
         PRODUCT_BUNDLE_IDENTIFIER: cz.nemohome.app.widgets
-        MARKETING_VERSION: 0.22.5
+        MARKETING_VERSION: 0.22.6
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -128,7 +128,7 @@ targets:
       base:
         PRODUCT_NAME: NemoShare
         PRODUCT_BUNDLE_IDENTIFIER: cz.nemohome.app.share
-        MARKETING_VERSION: 0.22.5
+        MARKETING_VERSION: 0.22.6
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
