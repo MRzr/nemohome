@@ -1,0 +1,127 @@
+import XCTest
+@testable import NemoCore
+
+final class GoalTests: XCTestCase {
+    let jan1 = LocalDate(2027, 1, 1)
+
+    func emptyState() -> NemoState {
+        let sample = SampleData.make(today: jan1)
+        return NemoState(planner: Planner(), household: sample.household, members: sample.members,
+                         rooms: sample.rooms, categories: sample.categories, notificationSettings: NotificationSettings())
+    }
+
+    func books(_ value: Double? = nil, on day: LocalDate? = nil) -> Goal {
+        var g = Goal(title: "Přečíst 12 knih", horizon: .year, startsOn: jan1, endsOn: LocalDate(2027, 12, 31),
+                     cadence: .monthly, measure: .target, target: 12, unit: "knih")
+        if let value, let day { g.checkIn(.init(date: day, mood: 4, value: value)) }
+        return g
+    }
+
+    func testPeriods() {
+        XCTAssertEqual(Goal.Horizon.quarter.period(containing: LocalDate(2027, 5, 14)),
+                       LocalDate(2027, 4, 1)...LocalDate(2027, 6, 30))
+        XCTAssertEqual(Goal.Horizon.month.nextPeriod(after: LocalDate(2027, 12, 3)),
+                       LocalDate(2028, 1, 1)...LocalDate(2028, 1, 31))
+        XCTAssertEqual(Goal.new(horizon: .month, today: LocalDate(2027, 2, 10)).endsOn, LocalDate(2027, 2, 28))
+        XCTAssertEqual(books().periodLabel, "Rok 2027")
+    }
+
+    func testProgressAndPace() {
+        let mid = LocalDate(2027, 7, 1)
+        XCTAssertEqual(books().pace(on: mid), .notStarted)
+        let behind = books(3, on: mid)
+        XCTAssertEqual(behind.progress, 0.25, accuracy: 0.001)
+        XCTAssertEqual(behind.pace(on: mid), .behind)
+        XCTAssertEqual(books(6, on: mid).pace(on: mid), .onTrack)
+        XCTAssertEqual(books(9, on: mid).pace(on: mid), .ahead)
+        XCTAssertEqual(books(12, on: mid).pace(on: mid), .achieved)
+        XCTAssertEqual(behind.progressText, "3 z 12 knih")
+        // 9 books left in 26 weeks.
+        XCTAssertEqual(behind.neededPerWeek(on: mid)!, 9 / (184.0 / 7), accuracy: 0.01)
+    }
+
+    func testMilestonesAndFeeling() {
+        var steps = Goal(title: "Sklep", horizon: .quarter, startsOn: jan1, endsOn: LocalDate(2027, 3, 31),
+                         measure: .milestones, milestones: [.init(title: "A", doneOn: jan1), .init(title: "B"), .init(title: "C"), .init(title: "D")])
+        XCTAssertEqual(steps.progress, 0.25)
+        steps.milestones[1].doneOn = jan1
+        XCTAssertEqual(steps.progressText, "2 z 4 kroků")
+        var rest = Goal(title: "Víc odpočívat", horizon: .month, startsOn: jan1, endsOn: LocalDate(2027, 1, 31), measure: .feeling)
+        rest.checkIn(.init(date: LocalDate(2027, 1, 8), mood: 2))
+        XCTAssertEqual(rest.pace(on: LocalDate(2027, 1, 8)), .behind)
+        rest.checkIn(.init(date: LocalDate(2027, 1, 15), mood: 5))
+        XCTAssertEqual(rest.progress, ((2.0 + 5) / 2 - 1) / 4, accuracy: 0.001)
+        XCTAssertEqual(rest.pace(on: LocalDate(2027, 1, 15)), .ahead)
+    }
+
+    func testCheckInSchedule() {
+        var weekly = Goal(title: "Běh", horizon: .month, startsOn: jan1, endsOn: LocalDate(2027, 1, 31), cadence: .weekly)
+        XCTAssertFalse(weekly.isCheckInDue(on: LocalDate(2027, 1, 7)))
+        XCTAssertTrue(weekly.isCheckInDue(on: LocalDate(2027, 1, 8)))
+        weekly.checkIn(.init(date: LocalDate(2027, 1, 9), mood: 3))
+        XCTAssertEqual(weekly.nextCheckIn, LocalDate(2027, 1, 16))
+        XCTAssertFalse(weekly.isCheckInDue(on: LocalDate(2027, 1, 12)))
+        // The last one is on the final day; afterwards the review waits.
+        weekly.checkIn(.init(date: LocalDate(2027, 1, 28), mood: 3))
+        XCTAssertEqual(weekly.nextCheckIn, LocalDate(2027, 1, 31))
+        XCTAssertTrue(weekly.needsReview(on: LocalDate(2027, 2, 1)))
+        weekly.outcome = .partly
+        XCTAssertFalse(weekly.needsReview(on: LocalDate(2027, 2, 1)))
+        XCTAssertFalse(weekly.isCheckInDue(on: LocalDate(2027, 2, 1)))
+        XCTAssertEqual(books().nextCheckIn, LocalDate(2027, 2, 1))
+    }
+
+    func testStreakAndOneCheckInPerDay() {
+        var g = Goal(title: "x", startsOn: jan1, endsOn: LocalDate(2027, 12, 31), cadence: .weekly)
+        for d in [1, 8, 15, 15, 22] { g.checkIn(.init(date: LocalDate(2027, 1, d), mood: 3)) }
+        XCTAssertEqual(g.checkIns.count, 4)
+        XCTAssertEqual(g.checkInStreak, 4)
+        g.checkIn(.init(date: LocalDate(2027, 2, 20), mood: 3))
+        XCTAssertEqual(g.checkInStreak, 1)
+    }
+
+    func testContinuedAndSuggestedOutcome() {
+        var savings = Goal(title: "Spořit", horizon: .month, startsOn: LocalDate(2027, 1, 5), endsOn: LocalDate(2027, 1, 31),
+                           measure: .target, target: 5000, unit: "Kč", milestones: [.init(title: "a", doneOn: jan1)])
+        savings.checkIn(.init(date: LocalDate(2027, 1, 31), mood: 4, value: 3000))
+        XCTAssertEqual(savings.suggestedOutcome, .partly)
+        let next = savings.continued(today: LocalDate(2027, 2, 1), keepValue: true)
+        XCTAssertEqual(next.startsOn, LocalDate(2027, 2, 1))
+        XCTAssertEqual(next.endsOn, LocalDate(2027, 2, 28))
+        XCTAssertEqual(next.startValue, 3000)
+        XCTAssertTrue(next.checkIns.isEmpty)
+        XCTAssertFalse(next.milestones[0].isDone)
+    }
+
+    func testRecordsKeepGoalsAndSharing() throws {
+        var state = emptyState()
+        var shared = books()
+        shared.shared = true
+        state.goals = [books(), shared]
+        let records = try RecordCodec.records(from: state)
+        let goalRecords = records.filter { $0.kind == .goal }
+        XCTAssertEqual(goalRecords.count, 2)
+        XCTAssertEqual(goalRecords.filter(\.isShared).count, 1)
+        XCTAssertEqual(RecordCodec.state(from: records)?.state.goals.count, 2)
+    }
+
+    func testNotificationOnCheckInDay() {
+        let state = emptyState()
+        var settings = state.notificationSettings
+        settings.maxPerDay = 10
+        let plan = NotificationPlanner.plan(planner: state.planner, settings: settings, today: LocalDate(2027, 1, 30),
+                                            now: TimeOfDay(8, 0), memberID: nil,
+                                            goals: [books()], days: 5)
+        let goal = plan.filter { $0.thread == "goals" }
+        XCTAssertEqual(goal.map(\.day), [LocalDate(2027, 2, 1)])
+        XCTAssertTrue(goal[0].body.contains("Přečíst 12 knih"))
+    }
+
+    func testYearSummary() {
+        let mid = LocalDate(2027, 7, 1)
+        let s = Goals.summary([books(6, on: mid), books(12, on: mid), books(1, on: mid)], year: 2027, today: mid)
+        XCTAssertEqual(s.total, 3)
+        XCTAssertEqual(s.achieved, 1)
+        XCTAssertEqual(s.onTrack, 1)
+    }
+}
