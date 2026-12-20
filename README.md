@@ -19,6 +19,10 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.20.7 – diktování celé věty bez pauz
+- Věta řečená jedním dechem („chci koupit tuňáka rýži dvě mléka“) se rozdělí na jednotlivé věci i bez „a“ a čárek: Tuňák, Rýže, Mléko (2 ks).
+- Číslo patří k věci za ním, „bez laktózy“ jde do poznámky, přídavná jména zůstanou u věci („dobrý čaj“). Neznámé fráze zůstanou pohromadě.
+
 ### Verze 0.20.6 – bez záložky Více, bez dvojích profilů
 - iPhone: když je zapnutý Nákup (nebo Karty) i Cíle, Statistiky se přesunou na tlačítko vlevo nahoře v Cílech, aby nevznikla nefunkční záložka „Více“.
 - Dvojí profily (stejné jméno z doby před propojením domácnosti), které nikdo nepoužil, se nikde neukazují: členové, filtr na Dnes, nastavení, výběr ve widgetu (`NemoState.usedMembers`).

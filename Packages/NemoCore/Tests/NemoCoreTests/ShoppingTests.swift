@@ -79,6 +79,19 @@ final class ShoppingDictationTests: XCTestCase {
         XCTAssertEqual(items.first?.note, "2 ks")
     }
 
+    func testDictationWholeSentenceWithoutPauses() {
+        let a = ShoppingList.parseDictation("chci koupit tuňáka rýži dvě mléka")
+        XCTAssertEqual(a.map(\.name), ["Tuňák", "Rýže", "Mléko"])
+        XCTAssertEqual(a.map(\.note), ["", "", "2 ks"])
+        let b = ShoppingList.parseDictation("potřebuju rohlíky máslo šunku sýr")
+        XCTAssertEqual(b.map(\.name), ["Rohlíky", "Máslo", "Šunka", "Sýr"])
+        let c = ShoppingList.parseDictation("mléko bez laktózy banány 2 kila mouky")
+        XCTAssertEqual(c.map(\.name), ["Mléko", "Banány", "Mouka"])
+        XCTAssertEqual(c.map(\.note), ["bez laktózy", "", "2 kg"])
+        let d = ShoppingList.parseDictation("jablka dobrý čaj a chleba")
+        XCTAssertEqual(d.map(\.name), ["Jablka", "Dobrý čaj", "Chléb"])
+    }
+
     func testDictationSplitsRunOnAndFixesMishearing() {
         let parsed = ShoppingList.parseDictation("potřebuju mléko chleba vejce a jogurd")
         XCTAssertEqual(parsed.map(\.name), ["Mléko", "Chléb", "Vejce", "Jogurt"])

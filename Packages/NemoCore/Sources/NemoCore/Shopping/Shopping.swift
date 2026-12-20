@@ -295,10 +295,10 @@ extension ShoppingList {
             }
             let spoken = words.joined(separator: " ").trimmingCharacters(in: .whitespaces)
             guard !spoken.isEmpty else { continue }
-            if GroceryCatalog.exactOrStem(spoken, known: known) == nil,
-               let pieces = GroceryCatalog.split(spoken, known: known) {
-                // "mléko chleba vajíčka" said in one breath: separate things (the amount goes to the first).
-                for (index, piece) in pieces.enumerated() { result.append((piece, index == 0 ? note : "")) }
+            if words.count >= 2, GroceryCatalog.exactOrStem(spoken, known: known) == nil,
+               let pieces = segment(words, firstNote: note, known: known, numbers: numbers, units: units, fillers: fillers) {
+                // "tuňáka rýži dvě mléka" said in one breath, without "a" or pauses: separate things.
+                result += pieces
                 continue
             }
             let name = GroceryCatalog.baseName(spoken, known: known)
@@ -306,6 +306,83 @@ extension ShoppingList {
             result.append((name, note))
         }
         return result
+    }
+
+    /// Splits words said in one breath into things: known names (up to 3 words, catalogue or the
+    /// household's own) become separate items, a number belongs to the thing after it, words
+    /// starting with "bez", "na", "s"… after a thing go to its note ("mléko bez laktózy"), and other
+    /// unknown words stay together as one thing. Nil when nothing in it is known (then the whole
+    /// phrase is one thing, e.g. "modrý papír na dárky").
+    static func segment(_ words: [String], firstNote: String, known: [ShoppingItem], numbers: [String: Int],
+                        units: [String: String], fillers: Set<String>) -> [(String, String)]? {
+        let connectors: Set<String> = ["bez", "na", "s", "se", "z", "ze", "do", "pro", "k", "ke", "od", "v", "ve", "na"]
+        var result: [(String, String)] = []
+        var unknown: [String] = []
+        var pendingNote = firstNote
+        var anyKnown = false
+        var i = 0
+
+        func capitalized(_ text: String) -> String { text.prefix(1).uppercased() + text.dropFirst() }
+        func flushUnknown() {
+            guard !unknown.isEmpty else { return }
+            let text = unknown.joined(separator: " ")
+            unknown = []
+            // "bez laktózy" right after a thing: a detail for it, not a thing of its own.
+            if let first = text.split(separator: " ").first, connectors.contains(String(first)), !result.isEmpty {
+                let last = result.count - 1
+                result[last].1 = result[last].1.isEmpty ? text : result[last].1 + ", " + text
+                return
+            }
+            result.append((GroceryCatalog.baseName(text, known: known) ?? capitalized(text), pendingNote))
+            pendingNote = ""
+        }
+
+        while i < words.count {
+            let word = words[i]
+            if let n = Int(word) ?? numbers[word], i + 1 < words.count {
+                flushUnknown()
+                pendingNote = "\(n) ks"
+                if i + 2 < words.count, let unit = units[words[i + 1]] {
+                    pendingNote = "\(n) \(unit)"
+                    i += 1
+                }
+                i += 1
+                continue
+            }
+            if unknown.isEmpty, fillers.contains(word), !connectors.contains(word) {
+                i += 1
+                continue
+            }
+            var matched = false
+            for length in stride(from: min(3, words.count - i), through: 1, by: -1) {
+                let piece = words[i..<(i + length)].joined(separator: " ")
+                let name = GroceryCatalog.exactOrStem(piece, known: known)
+                    // A misheard single word only at the start of a thing ("na dárky" must not become "Párky").
+                    ?? (length == 1 && piece.count >= 4 && unknown.isEmpty ? GroceryCatalog.baseName(piece, known: known) : nil)
+                if var name {
+                    // "dobrý čaj", "červená paprika": adjectives belong to the thing after them.
+                    let adjectiveEndings = ["ý", "á", "é", "í", "ou"]
+                    if !unknown.isEmpty, unknown.count <= 2,
+                       unknown.allSatisfy({ w in adjectiveEndings.contains { w.hasSuffix($0) } && w.count >= 4 }) {
+                        name = capitalized(unknown.joined(separator: " ") + " " + name.lowercased())
+                        unknown = []
+                    }
+                    flushUnknown()
+                    result.append((name, pendingNote))
+                    pendingNote = ""
+                    anyKnown = true
+                    i += length
+                    matched = true
+                    break
+                }
+            }
+            if !matched {
+                unknown.append(word)
+                i += 1
+            }
+        }
+        flushUnknown()
+        return anyKnown && result.count >= 2 ? result : nil
     }
 
     /// Adds a thing with an optional note (overwrites the note when given).
