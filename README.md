@@ -19,6 +19,10 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.19.1 – widgety se vejdou, velké widgety na iPadu
+- Widget s úkoly počítá místo i s mezerami mezi kategoriemi, takže text nepřetéká; menší ikonky a řádky.
+- Na iPadu extra velký widget: úkoly ve dvou sloupcích, nákup ve třech.
+
 ### Verze 0.19.0 – verze pro iPad
 - Aplikace i widgety běží nativně na iPadu (všechny orientace, Split View). Na iPadu se záložky dají přepnout na postranní panel; obrazovky používají široké rozložení podle šířky okna.
 
