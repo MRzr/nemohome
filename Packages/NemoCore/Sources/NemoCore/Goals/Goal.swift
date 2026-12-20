@@ -152,16 +152,31 @@ public struct Goal: Identifiable, Codable, Hashable, Sendable {
         public var value: Double?
         public var note: String
         public var memberID: UUID?
+        /// Quick answers tapped at the check-in ("Nemám čas", "Daří se"); see `Goal.feelings`.
+        public var tags: [String]?
 
         public init(id: UUID = UUID(), date: LocalDate, mood: Int, value: Double? = nil, note: String = "",
-                    memberID: UUID? = nil) {
+                    memberID: UUID? = nil, tags: [String] = []) {
             self.id = id
             self.date = date
             self.mood = min(5, max(1, mood))
             self.value = value
             self.note = note
             self.memberID = memberID
+            self.tags = tags.isEmpty ? nil : tags
         }
+    }
+
+    /// Tap-to-answer options for "Jak se daří?" (most useful for feeling goals).
+    public static let feelings = ["💪 Daří se", "✨ Líp, než jsem čekala", "🎉 Mám radost", "🐢 Jde to pomalu",
+                                  "⏰ Nemám čas", "😴 Chybí motivace", "🧱 Zasekla jsem se", "🙋 Potřebuju pomoc",
+                                  "🤒 Nebylo mi dobře", "🔁 Začínám znovu"]
+
+    /// How often each quick answer was picked, most frequent first (for the overview).
+    public var feelingCounts: [(tag: String, count: Int)] {
+        var counts: [String: Int] = [:]
+        for tag in checkIns.flatMap({ $0.tags ?? [] }) { counts[tag, default: 0] += 1 }
+        return counts.map { ($0.key, $0.value) }.sorted { ($0.count, $1.tag) > ($1.count, $0.tag) }
     }
 
     public static let moods = ["😣", "😕", "😐", "🙂", "🤩"]

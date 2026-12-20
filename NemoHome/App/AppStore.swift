@@ -30,6 +30,8 @@ final class AppStore {
     var goals: [Goal] = []
     /// Set by a tap on a "you're at the shop" notification: that card is shown full screen.
     var openCardID: UUID?
+    /// Set by a tap on a goal's check-in notification: its check-in sheet opens.
+    var openGoalCheckIn: Goal?
     var today: LocalDate
     var toast: Toast?
     /// Bumped on every completion; drives the success haptic.
@@ -288,6 +290,7 @@ final class AppStore {
         if now != today { today = now }
         migrateChallenges0160()
         resetChallengeAnswers0205()
+        applyPendingGoalAnswers()
         closeEndedChallenges()
     }
 
@@ -1194,13 +1197,30 @@ final class AppStore {
         save()
     }
 
+    /// Quick moods picked in a notification, and a tapped notification (opens the check-in).
+    func applyPendingGoalAnswers() {
+        for (goalID, mood) in GoalNotification.pending {
+            if let goal = goals.first(where: { $0.id == goalID }) {
+                checkIn(goal, mood: mood, value: nil, note: "", milestones: goal.milestones)
+            }
+        }
+        GoalNotification.pending = [:]
+        if let id = GoalNotification.pendingOpen {
+            openGoalCheckIn = goals.first { $0.id == id }
+            GoalNotification.pendingOpen = nil
+        }
+    }
+
     /// Saves a check-in together with the steps ticked off in it.
-    func checkIn(_ goal: Goal, mood: Int, value: Double?, note: String, milestones: [Goal.Milestone]) {
+    func checkIn(_ goal: Goal, mood: Int, value: Double?, note: String, milestones: [Goal.Milestone], tags: [String] = []) {
         guard let i = goals.firstIndex(where: { $0.id == goal.id }) else { return }
         let wasAchieved = goals[i].pace(on: today) == .achieved
         goals[i].milestones = milestones
-        goals[i].checkIn(Goal.CheckIn(date: today, mood: mood, value: value,
-                                      note: note.trimmingCharacters(in: .whitespacesAndNewlines), memberID: me.id))
+        // A quick mood from a notification keeps the number reached so far.
+        let keptValue = value ?? (goals[i].measure == .target ? goals[i].currentValue : nil)
+        goals[i].checkIn(Goal.CheckIn(date: today, mood: mood, value: keptValue,
+                                      note: note.trimmingCharacters(in: .whitespacesAndNewlines), memberID: me.id,
+                                      tags: tags))
         successTick += 1
         save()
         let g = goals[i]

@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         // Silent pushes let iCloud deliver changes from the other iPhone right away.
         application.registerForRemoteNotifications()
         UNUserNotificationCenter.current().delegate = self
+        GoalNotification.register()
         return true
     }
 
@@ -27,6 +28,19 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
     /// A tap on "Jsi u Albertu" opens that card.
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        // A goal check-in: a quick mood is saved right away, a tap opens the full check-in.
+        if let raw = response.notification.request.content.userInfo["goalID"] as? String, let goalID = UUID(uuidString: raw) {
+            let mood = GoalNotification.moods.first { $0.id == response.actionIdentifier }?.mood
+            await MainActor.run {
+                if let mood {
+                    GoalNotification.pending[goalID] = mood
+                } else {
+                    GoalNotification.pendingOpen = goalID
+                }
+                AppStore.live?.applyPendingGoalAnswers()
+            }
+            return
+        }
         guard let raw = response.notification.request.content.userInfo["cardID"] as? String,
               let id = UUID(uuidString: raw) else { return }
         await MainActor.run {

@@ -77,12 +77,41 @@ public enum Aquarium {
     public static let missedChorePenalty = 0.08
     public static let missedHabitPenalty = 0.04
     public static let skipShare = 0.25
+    /// A goal check-in this week freshens the water by this much (each, up to `maxCheckInBoost`).
+    public static let checkInBoost = 0.1
+    public static let maxCheckInBoost = 0.3
+
+    /// What an achieved goal is worth (in household chores, i.e. plants): the longer the goal, the more.
+    /// Half for "Napůl", nothing for "Nevyšlo".
+    public static func goalBonus(_ goal: Goal) -> Int {
+        let full: Int
+        switch goal.horizon {
+        case .month: full = 5
+        case .quarter: full = 12
+        case .year: full = 30
+        }
+        switch goal.outcome {
+        case .achieved: return full
+        case .partly: return full / 2
+        default: return 0
+        }
+    }
+
+    /// The treasure an achieved goal leaves in the tank.
+    public static func goalTreasure(_ goal: Goal) -> String? {
+        guard goal.outcome == .achieved else { return nil }
+        switch goal.horizon {
+        case .month: return "🎖️"
+        case .quarter: return "🥇"
+        case .year: return "🏆"
+        }
+    }
 
     /// Days on vacation don't count as neglect. Completed seasonal challenges add their emoji as a
     /// treasure and count extra towards plants.
     public static func build(planner: Planner, memberID: UUID?, today: LocalDate, vacation: Vacation? = nil,
                              completedChallenges: [SeasonalChallenge] = [],
-                             challengeRoomIDs: Set<UUID> = []) -> AquariumState {
+                             challengeRoomIDs: Set<UUID> = [], goals: [Goal] = []) -> AquariumState {
         let homeDone = planner.occurrences.filter { occ in
             occ.status == .done && (occ.closedBy == nil || occ.closedBy == memberID)
                 && planner.task(occ.taskID)?.kind == .home
@@ -91,7 +120,11 @@ public enum Aquarium {
         let shells = Rewards.shells(planner: planner, memberID: memberID)
         let badges = Rewards.badges(planner: planner, memberID: memberID, today: today)
 
-        let homeScore = homeDone.count + completedChallenges.count * challengeBonus
+        // Goals: mine and the household's. Achieved ones count extra (a year's goal the most).
+        let myGoals = goals.filter { $0.shared || $0.ownerID == nil || $0.ownerID == memberID }
+        let goalScore = myGoals.map(goalBonus).reduce(0, +)
+        let checkInDays = myGoals.flatMap { $0.checkIns.map(\.date) }
+        let homeScore = homeDone.count + completedChallenges.count * challengeBonus + goalScore
         let plantCount = min(maxPlants, homeScore / homePerPlant)
         let plants = (0..<plantCount).map { AquariumState.Plant.allCases[$0 % AquariumState.Plant.allCases.count] }
         let friendCount = min(friendsInOrder.count, habitsDone.count / habitsPerFriend)
@@ -100,6 +133,7 @@ public enum Aquarium {
         let treasureFor: [String: String] = ["first": "⭐️", "shells50": "💎", "shells200": "👑", "streak7": "🏮",
                                               "streak30": "🏰", "home25": "🪸", "rooms5": "⚓️", "ontime10": "🧭"]
         let treasures = badges.filter(\.isEarned).compactMap { treasureFor[$0.id] } + completedChallenges.map(\.emoji)
+            + myGoals.compactMap(goalTreasure)
 
         // This week: chores and habit check-ins in the last 7 days.
         let weekStart = today.adding(days: -6)
@@ -109,15 +143,22 @@ public enum Aquarium {
             return !(day < weekStart) && !(today < day)
         }.count
         let weekHabits = habitsDone.filter { !($0.date < weekStart) && !(today < $0.date) }.count
-        let liveliness = min(1, Double(weekHome + weekHabits) / 20)
+        let weekCheckIns = checkInDays.filter { !($0 < weekStart) && !(today < $0) }.count
+        let liveliness = min(1, Double(weekHome + weekHabits + weekCheckIns * 2) / 20)
 
         // Care: the last day anything was done, and how much this week.
-        let activeDays = homeDone.compactMap { $0.closedAt.map { LocalDate(date: $0) } } + habitsDone.map(\.date)
+        let activeDays = homeDone.compactMap { $0.closedAt.map { LocalDate(date: $0) } } + habitsDone.map(\.date) + checkInDays
         let lastActive = activeDays.filter { !(today < $0) }.max()
         let daysIdle = lastActive.map { last in
             last == today ? 0 : last.adding(days: 1).through(today).filter { vacation?.contains($0) != true }.count
         } ?? 0
         var health = lastActive == nil ? 1 : min(1, 0.35 + Double(weekHome + weekHabits) / 10)
+        // Check-ins on goals (once a week or month) keep the water fresh too.
+        health += min(maxCheckInBoost, Double(weekCheckIns) * checkInBoost)
+        // A goal achieved in the last two weeks makes the whole tank sparkle (the longer the goal, the more).
+        for goal in myGoals where goal.outcome == .achieved && goal.endsOn.adding(days: 14) >= today {
+            health += goal.horizon == .year ? 0.3 : (goal.horizon == .quarter ? 0.15 : 0.08)
+        }
         if daysIdle >= 2 { health -= Double(daysIdle - 1) * 0.2 }
         // Chores and habits left undone in the last week cloud the water; skipped habits and
         // challenge chores a quarter as much, skipped household chores not at all.

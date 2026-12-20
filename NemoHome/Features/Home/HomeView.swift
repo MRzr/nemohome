@@ -462,6 +462,8 @@ struct MembersView: View {
     @AppStorage(AppFeature.occasions.key) private var occasionsOn = true
     /// False inside HomeView, which already draws the sea behind everything.
     var ownBackground = true
+    @State private var showOccasions = false
+    @State private var showInvite = false
     /// Sections (member id, or nil for "Kdokoli") that also show the coming days.
     @State private var showingFuture: Set<UUID?> = []
 
@@ -505,18 +507,36 @@ struct MembersView: View {
                 }
             }
             Section {
+                // Buttons + navigationDestination: a plain NavigationLink here didn't react to taps.
                 if occasionsOn {
-                    NavigationLink { OccasionsView() } label: {
-                        Label("Narozeniny a výročí", systemImage: "gift")
+                    Button { showOccasions = true } label: {
+                        LinkRow(title: "Narozeniny a výročí", symbol: "gift")
                     }
                 }
-                NavigationLink { HouseholdSettingsView() } label: {
-                    Label("Pozvat do domácnosti", systemImage: "person.badge.plus")
+                Button { showInvite = true } label: {
+                    LinkRow(title: "Pozvat do domácnosti", symbol: "person.badge.plus")
                 }
             }
         }
         .contentMargins(.bottom, 90, for: .scrollContent)
         .nemoListStyle(background: ownBackground)
+        .navigationDestination(isPresented: $showOccasions) { OccasionsView() }
+        .navigationDestination(isPresented: $showInvite) { HouseholdSettingsView() }
+    }
+}
+
+/// A list row that looks like a NavigationLink (label + chevron) but is a plain button.
+private struct LinkRow: View {
+    let title: String
+    let symbol: String
+
+    var body: some View {
+        HStack {
+            Label(title, systemImage: symbol).foregroundStyle(.primary)
+            Spacer()
+            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+        }
+        .contentShape(Rectangle())
     }
 }
 

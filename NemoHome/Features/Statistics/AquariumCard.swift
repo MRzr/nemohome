@@ -13,7 +13,8 @@ struct AquariumCard: View {
         let state = Aquarium.build(planner: store.planner, memberID: store.me.id, today: store.today,
                                    vacation: store.vacation,
                                    completedChallenges: SeasonalChallenge.completed(rooms: store.rooms, planner: store.planner),
-                                   challengeRoomIDs: Set(store.rooms.filter(\.isChallenge).map(\.id)))
+                                   challengeRoomIDs: Set(store.rooms.filter(\.isChallenge).map(\.id)),
+                                   goals: AppFeature.goals.isOn ? store.visibleGoals : [])
         Card {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {

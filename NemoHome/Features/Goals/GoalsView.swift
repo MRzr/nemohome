@@ -121,6 +121,24 @@ struct GoalsView: View {
 
 // MARK: - Pieces
 
+/// A goal's icon the way Apple draws app and Settings icons: a white, filled SF Symbol on a
+/// rounded square in the goal's colour.
+struct GoalIconBadge: View {
+    let symbol: String
+    let colorHex: String
+    var size: CGFloat = 44
+
+    var body: some View {
+        Image(systemName: RoomIconBadge.filled(symbol))
+            .font(.system(size: size * 0.48, weight: .semibold))
+            .symbolRenderingMode(.monochrome)
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(Color(hex: colorHex).gradient, in: RoundedRectangle(cornerRadius: size * 0.26, style: .continuous))
+            .accessibilityHidden(true)
+    }
+}
+
 extension Goal {
     var color: Color { Color(hex: colorHex) }
     var gradient: LinearGradient {
@@ -205,11 +223,8 @@ struct GoalCard: View {
         let pace = goal.pace(on: today)
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
-                Image(systemName: goal.symbol)
-                    .font(.title3)
-                    .foregroundStyle(goal.color)
-                    .frame(width: 44, height: 44)
-                    .background(.white, in: Circle())
+                GoalIconBadge(symbol: goal.symbol, colorHex: goal.colorHex, size: 44)
+                    .overlay(RoundedRectangle(cornerRadius: 44 * 0.26, style: .continuous).stroke(.white.opacity(0.7), lineWidth: 1.5))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(goal.title)
                         .font(.headline)
@@ -297,10 +312,7 @@ private struct GoalDueRow: View {
         let review = goal.needsReview(on: store.today)
         Button(action: action) {
             HStack(spacing: 12) {
-                Image(systemName: goal.symbol)
-                    .foregroundStyle(.white)
-                    .frame(width: 36, height: 36)
-                    .background(goal.gradient, in: Circle())
+                GoalIconBadge(symbol: goal.symbol, colorHex: goal.colorHex, size: 36)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(goal.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
                     Text(review ? "Období skončilo, jak to dopadlo?" : "Jak to jde? Zabere to minutku.")
@@ -359,10 +371,7 @@ private struct GoalsEmptyState: View {
                 ForEach(Goals.templates.prefix(6), id: \.title) { template in
                     Button { start(GoalTemplates.apply(template, today: store.today)) } label: {
                         HStack(spacing: 10) {
-                            Image(systemName: template.symbol)
-                                .foregroundStyle(.white)
-                                .frame(width: 32, height: 32)
-                                .background(template.gradient, in: Circle())
+                            GoalIconBadge(symbol: template.symbol, colorHex: template.colorHex, size: 32)
                             Text(template.title).foregroundStyle(.primary)
                             Spacer()
                             Text(template.horizon.czech).font(.caption).foregroundStyle(.secondary)
@@ -506,6 +515,27 @@ struct GoalDetailView: View {
                     }
                 }
 
+                if !goal.feelingCounts.isEmpty {
+                    Card {
+                        VStack(alignment: .leading, spacing: 10) {
+                            SectionHeader(title: "Jak se dařilo", symbol: "heart.text.square.fill", color: goal.color)
+                            let top = goal.feelingCounts.prefix(6)
+                            let most = top.first?.count ?? 1
+                            ForEach(Array(top), id: \.tag) { item in
+                                HStack(spacing: 10) {
+                                    Text(item.tag).font(.subheadline).frame(width: 190, alignment: .leading)
+                                    GeometryReader { geo in
+                                        Capsule().fill(goal.color.gradient)
+                                            .frame(width: max(8, geo.size.width * CGFloat(item.count) / CGFloat(most)))
+                                    }
+                                    .frame(height: 10)
+                                    Text("\(item.count)×").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
+
                 if !goal.checkIns.isEmpty {
                     Card {
                         VStack(alignment: .leading, spacing: 10) {
@@ -523,6 +553,11 @@ struct GoalDetailView: View {
                                             if let who = store.member(entry.memberID), store.members.count > 1 {
                                                 MemberAvatar(member: who, size: 18)
                                             }
+                                        }
+                                        if let entryTags = entry.tags, !entryTags.isEmpty {
+                                            Text(entryTags.joined(separator: " · "))
+                                                .font(.caption)
+                                                .foregroundStyle(goal.color)
                                         }
                                         if !entry.note.isEmpty {
                                             Text(entry.note).font(.caption).foregroundStyle(.secondary)
@@ -624,17 +659,14 @@ struct GoalCheckInSheet: View {
     @State private var value: Double = 0
     @State private var note = ""
     @State private var milestones: [Goal.Milestone] = []
+    @State private var tags: Set<String> = []
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 20) {
                     VStack(spacing: 8) {
-                        Image(systemName: goal.symbol)
-                            .font(.title)
-                            .foregroundStyle(.white)
-                            .frame(width: 64, height: 64)
-                            .background(goal.gradient, in: Circle())
+                        GoalIconBadge(symbol: goal.symbol, colorHex: goal.colorHex, size: 64)
                         Text(goal.title).font(.title3.weight(.bold)).multilineTextAlignment(.center)
                         if !goal.why.isEmpty {
                             Text("„\(goal.why)“").font(.subheadline.italic()).foregroundStyle(.secondary)
@@ -699,6 +731,34 @@ struct GoalCheckInSheet: View {
                     }
 
                     Card {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(goal.measure == .feeling ? "Jak se daří?" : "Co k tomu?").font(.headline)
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], alignment: .leading, spacing: 8) {
+                                ForEach(Goal.feelings, id: \.self) { feeling in
+                                    let on = tags.contains(feeling)
+                                    Button {
+                                        withAnimation(.spring(duration: 0.25)) {
+                                            if on { tags.remove(feeling) } else { tags.insert(feeling) }
+                                        }
+                                    } label: {
+                                        Text(feeling)
+                                            .font(.subheadline)
+                                            .lineLimit(1)
+                                            .minimumScaleFactor(0.8)
+                                            .frame(maxWidth: .infinity)
+                                            .padding(.vertical, 8)
+                                            .foregroundStyle(on ? .white : .primary)
+                                            .background(on ? AnyShapeStyle(goal.color) : AnyShapeStyle(goal.color.opacity(0.12)),
+                                                        in: Capsule())
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            .sensoryFeedback(.selection, trigger: tags)
+                        }
+                    }
+
+                    Card {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Poznámka").font(.headline)
                             TextField("Co se povedlo, co drhne…", text: $note, axis: .vertical)
@@ -716,7 +776,8 @@ struct GoalCheckInSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Uložit") {
                         store.checkIn(goal, mood: mood, value: goal.measure == .target ? value : nil,
-                                      note: note, milestones: milestones)
+                                      note: note, milestones: milestones,
+                                      tags: Goal.feelings.filter { tags.contains($0) })
                         dismiss()
                     }
                     .bold()
@@ -852,13 +913,19 @@ struct GoalEditor: View {
                 }
 
                 Section("Vzhled") {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 8), spacing: 10) {
+                    HStack {
+                        Spacer()
+                        GoalIconBadge(symbol: goal.symbol, colorHex: goal.colorHex, size: 64)
+                        Spacer()
+                    }
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 12) {
                         ForEach(Goals.symbols, id: \.self) { symbol in
                             Button { goal.symbol = symbol } label: {
-                                Image(systemName: symbol)
-                                    .frame(width: 34, height: 34)
-                                    .foregroundStyle(goal.symbol == symbol ? .white : goal.color)
-                                    .background(goal.symbol == symbol ? goal.color : goal.color.opacity(0.12), in: Circle())
+                                GoalIconBadge(symbol: symbol, colorHex: goal.colorHex, size: 40)
+                                    .opacity(goal.symbol == symbol ? 1 : 0.55)
+                                    .overlay(RoundedRectangle(cornerRadius: 40 * 0.26 + 3, style: .continuous)
+                                        .stroke(Color.primary, lineWidth: goal.symbol == symbol ? 2.5 : 0)
+                                        .padding(-3))
                             }
                             .buttonStyle(.plain)
                         }
@@ -1050,11 +1117,7 @@ struct GoalsDueCard: View {
                     if review { reviewing = goal } else { checkingIn = goal }
                 } label: {
                     HStack(spacing: 10) {
-                        Image(systemName: goal.symbol)
-                            .font(.caption)
-                            .foregroundStyle(.white)
-                            .frame(width: 28, height: 28)
-                            .background(goal.gradient, in: Circle())
+                        GoalIconBadge(symbol: goal.symbol, colorHex: goal.colorHex, size: 28)
                         Text(goal.title).font(.subheadline).foregroundStyle(.primary)
                         Spacer()
                         Text(review ? "Vyhodnotit" : "Check-in")

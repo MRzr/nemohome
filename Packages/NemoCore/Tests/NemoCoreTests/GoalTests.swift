@@ -115,6 +115,7 @@ final class GoalTests: XCTestCase {
         let goal = plan.filter { $0.thread == "goals" }
         XCTAssertEqual(goal.map(\.day), [LocalDate(2027, 2, 1)])
         XCTAssertTrue(goal[0].body.contains("Přečíst 12 knih"))
+        XCTAssertNotNil(goal[0].goalID)
     }
 
     func testYearSummary() {
@@ -144,5 +145,43 @@ final class UsedMembersTests: XCTestCase {
         state.goals = []
         XCTAssertEqual(state.usedMembers(deviceMemberID: nil).map(\.avatarEmoji), ["🐠", "🐳", "👵"])
         XCTAssertEqual(state.usedMembers(deviceMemberID: fox.id).map(\.avatarEmoji), ["🐳", "🦊", "👵"])
+    }
+}
+
+final class GoalAquariumTests: XCTestCase {
+    func testAchievedGoalsAndCheckInsHelpTheTank() {
+        let today = LocalDate(2027, 1, 20)
+        let planner = Planner()
+        let base = Aquarium.build(planner: planner, memberID: nil, today: today)
+        var month = Goal(title: "m", horizon: .month, startsOn: LocalDate(2026, 12, 1), endsOn: LocalDate(2026, 12, 31))
+        month.outcome = .achieved
+        var year = Goal(title: "y", horizon: .year, startsOn: LocalDate(2026, 1, 1), endsOn: LocalDate(2026, 12, 31))
+        year.outcome = .achieved
+        XCTAssertGreaterThan(Aquarium.goalBonus(year), Aquarium.goalBonus(month))
+        let withGoals = Aquarium.build(planner: planner, memberID: nil, today: today, goals: [month, year])
+        XCTAssertEqual(withGoals.plants.count, (5 + 30) / Aquarium.homePerPlant)
+        XCTAssertTrue(withGoals.treasures.contains("🏆"))
+        XCTAssertGreaterThan(withGoals.level, base.level)
+
+        // A check-in counts as activity: the water stays clean.
+        var running = Goal(title: "r", horizon: .year, startsOn: LocalDate(2027, 1, 1), endsOn: LocalDate(2027, 12, 31))
+        running.checkIn(.init(date: today, mood: 4))
+        let fresh = Aquarium.build(planner: planner, memberID: nil, today: today, goals: [running])
+        XCTAssertEqual(fresh.daysIdle, 0)
+        XCTAssertGreaterThan(fresh.liveliness, 0)
+    }
+}
+
+final class GoalFeelingTests: XCTestCase {
+    func testFeelingCountsAndOldDataDecodes() throws {
+        var g = Goal(title: "Víc odpočívat", horizon: .month, startsOn: LocalDate(2027, 1, 1), endsOn: LocalDate(2027, 1, 31), measure: .feeling)
+        g.checkIn(.init(date: LocalDate(2027, 1, 8), mood: 2, tags: ["⏰ Nemám čas", "😴 Chybí motivace"]))
+        g.checkIn(.init(date: LocalDate(2027, 1, 15), mood: 3, tags: ["⏰ Nemám čas"]))
+        XCTAssertEqual(g.feelingCounts.first?.tag, "⏰ Nemám čas")
+        XCTAssertEqual(g.feelingCounts.first?.count, 2)
+        // A check-in saved before 0.21 (no tags) still loads.
+        let old = #"{"id":"6F1C2D0E-0000-4000-8000-000000000001","date":{"year":2027,"month":1,"day":8},"mood":4,"note":""}"#
+        let decoded = try JSONDecoder().decode(Goal.CheckIn.self, from: Data(old.utf8))
+        XCTAssertNil(decoded.tags)
     }
 }

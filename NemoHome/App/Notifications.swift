@@ -43,6 +43,10 @@ enum NotificationScheduler {
                 content.body = item.body
                 content.sound = .default
                 content.threadIdentifier = item.thread
+                if let goalID = item.goalID {
+                    content.categoryIdentifier = GoalNotification.category
+                    content.userInfo = ["goalID": goalID.uuidString]
+                }
                 var when = DateComponents()
                 when.year = item.day.year
                 when.month = item.day.month
@@ -66,5 +70,36 @@ enum NotificationScheduler {
             content.threadIdentifier = "household"
             center.add(UNNotificationRequest(identifier: "nemo-news-\(UUID().uuidString)", content: content, trigger: nil))
         }
+    }
+}
+
+/// A goal's check-in right from the notification: long press shows quick moods.
+enum GoalNotification {
+    static let category = "goal-checkin"
+    static let moods: [(id: String, title: String, mood: Int)] = [
+        ("goal-mood-5", "🤩 Skvěle", 5),
+        ("goal-mood-4", "🙂 Dobře", 4),
+        ("goal-mood-3", "😐 Jde to", 3),
+        ("goal-mood-2", "😕 Nic moc", 2),
+    ]
+
+    /// Answers that arrived before the app's store was ready; applied by `AppStore.applyPendingGoalAnswers`.
+    /// Kept in UserDefaults: a quick answer can arrive while the app isn't running at all.
+    static var pending: [UUID: Int] {
+        get {
+            let raw = UserDefaults.standard.dictionary(forKey: "goalPendingMoods") as? [String: Int] ?? [:]
+            return Dictionary(uniqueKeysWithValues: raw.compactMap { key, value in UUID(uuidString: key).map { ($0, value) } })
+        }
+        set {
+            UserDefaults.standard.set(Dictionary(uniqueKeysWithValues: newValue.map { ($0.key.uuidString, $0.value) }),
+                                      forKey: "goalPendingMoods")
+        }
+    }
+    static var pendingOpen: UUID?
+
+    static func register() {
+        let actions = moods.map { UNNotificationAction(identifier: $0.id, title: $0.title, options: []) }
+        let category = UNNotificationCategory(identifier: category, actions: actions, intentIdentifiers: [], options: [])
+        UNUserNotificationCenter.current().setNotificationCategories([category])
     }
 }
