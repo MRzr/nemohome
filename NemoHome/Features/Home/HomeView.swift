@@ -11,17 +11,30 @@ struct HomeView: View {
     @Environment(AppStore.self) private var store
     @State private var segment: Segment = .members
     @State private var isWide = false
+    /// Landscape: the room open on the right, next to the room tiles.
+    @State private var openRoom: UUID? = nil
 
     var body: some View {
         NavigationStack {
             Group {
-                if isWide {
+                if isWide, let openRoom {
+                    // Landscape with a room open: tiles move left, the room is on the right.
+                    HStack(alignment: .top, spacing: 16) {
+                        RoomsGrid(selection: $openRoom, columns: 2)
+                            .containerRelativeFrame(.horizontal) { width, _ in width * 0.42 }
+                        RoomDetailView(roomID: openRoom, ownBackground: false) {
+                            withAnimation(.spring(duration: 0.35)) { self.openRoom = nil }
+                        }
+                        .id(openRoom)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                    }
+                } else if isWide {
                     // Landscape: members on the left, rooms on the right.
                     HStack(alignment: .top, spacing: 24) {
                         // No own background in a column: it would end in the middle as a visible seam.
                         MembersView(ownBackground: false)
                             .containerRelativeFrame(.horizontal) { width, _ in width * 0.45 }
-                        RoomsGrid()
+                        RoomsGrid(selection: $openRoom)
                     }
                 } else {
                     VStack(spacing: 0) {
@@ -40,6 +53,8 @@ struct HomeView: View {
                 }
             }
             .tracksWideLayout($isWide)
+            .onChange(of: isWide) { _, wide in if !wide { openRoom = nil } }
+            .animation(.spring(duration: 0.35), value: openRoom)
             .background(SeaBackground())
             .navigationTitle(store.household.name)
         }
@@ -54,6 +69,25 @@ struct RoomsGrid: View {
     @State private var reordering = false
     @State private var isWide = false
     @State private var showEmpty = false
+    /// Landscape: tapping a tile opens the room next to the grid instead of pushing it.
+    var selection: Binding<UUID?>? = nil
+    /// Fixed number of columns (2 when the grid shares the screen with an open room).
+    var columns: Int? = nil
+
+    @ViewBuilder private func tile(_ room: Room) -> some View {
+        if let selection {
+            let isOpen = selection.wrappedValue == room.id
+            Button { selection.wrappedValue = isOpen ? nil : room.id } label: {
+                RoomTile(room: room)
+                    .overlay(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous)
+                        .stroke(Theme.brand, lineWidth: isOpen ? 3 : 0))
+            }
+            .buttonStyle(.plain)
+        } else {
+            NavigationLink { RoomDetailView(roomID: room.id) } label: { RoomTile(room: room) }
+                .buttonStyle(.plain)
+        }
+    }
 
     /// Rooms with at least one chore; the others wait behind "Prázdné místnosti".
     private func hasTasks(_ room: Room) -> Bool {
@@ -69,14 +103,12 @@ struct RoomsGrid: View {
                 // Two tiles per row upright, four on its side.
                 // The seasonal challenge room: always first, full width.
                 ForEach(store.sortedRooms.filter(\.isChallenge)) { room in
-                    NavigationLink { RoomDetailView(roomID: room.id) } label: { RoomTile(room: room) }
-                        .buttonStyle(.plain)
+                    tile(room)
                 }
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: isWide ? 4 : 2),
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: columns ?? (isWide ? 4 : 2)),
                           spacing: 12) {
                     ForEach(showEmpty ? used + empty : used) { room in
-                        NavigationLink { RoomDetailView(roomID: room.id) } label: { RoomTile(room: room) }
-                            .buttonStyle(.plain)
+                        tile(room)
                     }
                     if !empty.isEmpty {
                         Button { withAnimation { showEmpty.toggle() } } label: {
@@ -300,6 +332,10 @@ struct RoomDetailView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let roomID: UUID
+    /// False when shown beside the room tiles (HomeView draws the background).
+    var ownBackground = true
+    /// Set when shown beside the room tiles: closes the panel instead of going back.
+    var onClose: (() -> Void)? = nil
     @State private var editing = false
     @State private var adding = false
     @State private var confirmDelete = false
@@ -375,13 +411,21 @@ struct RoomDetailView: View {
                 }
             }
             .contentMargins(.bottom, 90, for: .scrollContent)
-            .nemoListStyle()
+            .nemoListStyle(background: ownBackground)
             .navigationTitle(room.name)
             .toolbar {
-                Menu {
-                    Button { editing = true } label: { Label("Upravit místnost", systemImage: "pencil") }
-                    Button(role: .destructive) { confirmDelete = true } label: { Label("Smazat místnost", systemImage: "trash") }
-                } label: { Image(systemName: "ellipsis.circle") }
+                if let onClose {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button(action: onClose) { Image(systemName: "xmark.circle.fill") }
+                            .accessibilityLabel("Zavřít místnost")
+                    }
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button { editing = true } label: { Label("Upravit místnost", systemImage: "pencil") }
+                        Button(role: .destructive) { confirmDelete = true } label: { Label("Smazat místnost", systemImage: "trash") }
+                    } label: { Image(systemName: "ellipsis.circle") }
+                }
             }
             .sheet(isPresented: $editing) { RoomFormView(existing: room) }
             .sheet(isPresented: $adding) { TaskFormView(mode: .new(.home, roomID: roomID)) }
@@ -394,7 +438,7 @@ struct RoomDetailView: View {
             .confirmationDialog("Smazat místnost \(room.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Smazat, úkoly přesunout do Koše", role: .destructive) {
                     store.deleteRoom(room)
-                    dismiss()
+                    if let onClose { onClose() } else { dismiss() }
                 }
             }
         } else {
