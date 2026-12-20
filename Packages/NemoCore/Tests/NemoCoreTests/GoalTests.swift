@@ -125,3 +125,24 @@ final class GoalTests: XCTestCase {
         XCTAssertEqual(s.onTrack, 1)
     }
 }
+
+final class UsedMembersTests: XCTestCase {
+    func testUnusedNamesakesAreHidden() {
+        let fox = HouseholdMember(displayName: "Barbora", avatarEmoji: "🦊", colorHex: "#888888")
+        let fish = HouseholdMember(displayName: "Barbora", avatarEmoji: "🐠", colorHex: "#F28C38")
+        let bear = HouseholdMember(displayName: "Matěj", avatarEmoji: "🐻", colorHex: "#888888")
+        let whale = HouseholdMember(displayName: "Matěj", avatarEmoji: "🐳", colorHex: "#4C8BF5")
+        let solo = HouseholdMember(displayName: "Babička", avatarEmoji: "👵", colorHex: "#888888")
+        let sample = SampleData.make(today: LocalDate(2027, 1, 1))
+        var state = NemoState(planner: Planner(), household: sample.household, members: [fish, whale, fox, bear, solo],
+                              rooms: [], categories: [], notificationSettings: NotificationSettings())
+        state.planner.tasks = [TaskItem(kind: .home, title: "Vysát", assigneeIDs: [bear.id])]
+        state.goals = [Goal(title: "x", startsOn: LocalDate(2027, 1, 1), endsOn: LocalDate(2027, 2, 1), ownerID: fox.id)]
+        XCTAssertEqual(state.usedMembers(deviceMemberID: nil).map(\.avatarEmoji), ["🦊", "🐻", "👵"])
+        // Nobody used yet: the first of each name stays.
+        state.planner.tasks = []
+        state.goals = []
+        XCTAssertEqual(state.usedMembers(deviceMemberID: nil).map(\.avatarEmoji), ["🐠", "🐳", "👵"])
+        XCTAssertEqual(state.usedMembers(deviceMemberID: fox.id).map(\.avatarEmoji), ["🐳", "🦊", "👵"])
+    }
+}

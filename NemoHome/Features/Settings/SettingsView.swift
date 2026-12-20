@@ -214,7 +214,7 @@ struct HouseholdSettingsView: View {
                     .onSubmit { store.renameHousehold(name) }
             }
             Section {
-                ForEach(store.members) { m in
+                ForEach(store.activeMembers) { m in
                     NavigationLink { ProfileEditView(member: m) } label: {
                         HStack {
                             MemberAvatar(member: m, size: 30)

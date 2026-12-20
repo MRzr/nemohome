@@ -407,7 +407,7 @@ struct TodayView: View {
             Picker("Čí úkoly", selection: $person) {
                 Label("Všech", systemImage: "person.3").tag("all")
                 Label("Moje (a kohokoli)", systemImage: "person").tag("me")
-                ForEach(store.members.filter { $0.id != store.me.id }) { member in
+                ForEach(store.activeMembers.filter { $0.id != store.me.id }) { member in
                     Text("\(member.avatarEmoji) \(member.displayName)").tag(member.id.uuidString)
                 }
             }

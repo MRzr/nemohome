@@ -61,8 +61,7 @@ struct MemberQuery: EntityQuery {
     }
 
     func suggestedEntities() async throws -> [MemberEntity] {
-        (WidgetData.load()?.members ?? [])
-            .filter { $0.status == .active }
+        (WidgetData.load()?.usedMembers(deviceMemberID: NemoStorage.deviceMemberID) ?? [])
             .map { MemberEntity(id: $0.id, name: $0.displayName, emoji: $0.avatarEmoji) }
     }
 }
