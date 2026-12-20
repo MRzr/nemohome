@@ -1,7 +1,7 @@
 import Foundation
 
 /// What the morning notification should contain: which kinds of things, and whether it only
-/// counts them ("3 návyky") or lists them ("Návyky: Čtení, Vitamíny, Pleť"). Set in Settings.
+/// counts them ("3 návyky") or lists them (each item on its own line). Set in Settings.
 public struct MorningContent: Codable, Hashable, Sendable {
     public enum Style: String, Codable, CaseIterable, Sendable {
         case count, list
@@ -37,6 +37,20 @@ extension NotificationSettings {
 /// Builds the morning notification for one day from the chosen content.
 public enum MorningMessage {
     public static let title = "Dobré ráno! ☀️"
+
+    /// "• name" lines in first-seen order; repeated names are merged as "• name (3×)".
+    static func bulleted(_ names: [String]) -> [String] {
+        var order: [String] = []
+        var counts: [String: Int] = [:]
+        for name in names {
+            if counts[name] == nil { order.append(name) }
+            counts[name, default: 0] += 1
+        }
+        return order.map { name in
+            let n = counts[name] ?? 1
+            return n > 1 ? "• \(name) (\(n)×)" : "• \(name)"
+        }
+    }
 
     /// nil when there is nothing to say for the chosen kinds (no notification that day).
     public static func build(planner: Planner, today: LocalDate, memberID: UUID?, shopping: [ShoppingItem],
@@ -90,12 +104,17 @@ public enum MorningMessage {
             }
             body = sentences.joined(separator: " ")
         case .list:
-            var lines: [String] = []
-            if !habitNames.isEmpty { lines.append("🌿 Návyky: " + habitNames.joined(separator: ", ")) }
-            if !homeNames.isEmpty { lines.append("🏠 Domov: " + homeNames.joined(separator: ", ")) }
-            if !reminderNames.isEmpty { lines.append("🔔 Připomínky: " + reminderNames.joined(separator: ", ")) }
-            if !shoppingNames.isEmpty { lines.append("🛒 Nákup: " + shoppingNames.joined(separator: ", ")) }
-            body = lines.joined(separator: "\n")
+            // One item per line under each heading; the same task in several rooms shows once with "(3×)".
+            var blocks: [String] = []
+            func block(_ heading: String, _ names: [String]) {
+                guard !names.isEmpty else { return }
+                blocks.append(([heading] + bulleted(names)).joined(separator: "\n"))
+            }
+            block("🌿 Návyky", habitNames)
+            block("🏠 Domov", homeNames)
+            block("🔔 Připomínky", reminderNames)
+            block("🛒 Nákup", shoppingNames)
+            body = blocks.joined(separator: "\n")
         }
         if overdue > 0 {
             let late = Czech.count(overdue, "úkol po termínu", "úkoly po termínu", "úkolů po termínu")

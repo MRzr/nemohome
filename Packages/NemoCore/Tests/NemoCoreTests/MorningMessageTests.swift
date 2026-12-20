@@ -29,7 +29,12 @@ final class MorningMessageTests: XCTestCase {
     func testListStyle() {
         let content = MorningContent(habits: true, home: true, reminders: true, shopping: true, style: .list)
         let body = MorningMessage.build(planner: planner(), today: today, memberID: me, shopping: shopping, content: content)?.body
-        XCTAssertEqual(body, "🌿 Návyky: Čtení, Vitamíny\n🏠 Domov: Vytřít\n🔔 Připomínky: Lékař\n🛒 Nákup: Rohlíky, Mléko")
+        XCTAssertEqual(body, "🌿 Návyky\n• Čtení\n• Vitamíny\n🏠 Domov\n• Vytřít\n🔔 Připomínky\n• Lékař\n🛒 Nákup\n• Rohlíky\n• Mléko")
+    }
+
+    func testListMergesRepeatedNames() {
+        XCTAssertEqual(MorningMessage.bulleted(["Uklidit", "Vytřít", "Uklidit", "Uklidit"]),
+                       ["• Uklidit (3×)", "• Vytřít"])
     }
 
     func testNothingChosenMeansNoNotification() {

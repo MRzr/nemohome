@@ -19,6 +19,10 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.17.1 – ranní souhrn jako seznam, přehlednější widget
+- Ranní souhrn ve stylu „Výpis“ má každou položku na vlastním řádku (• …) pod nadpisem kategorie; stejný úkol ve více místnostech se ukáže jednou s „(3×)“.
+- Widget s úkoly má mezeru mezi kategoriemi (návyky, domov, připomínky).
+
 ### Verze 0.17.0 – narozeniny a výročí, noční akvárko
 - Domov › Členové › **Narozeniny a výročí**: narozeniny, svátky, výročí a další data (s rokem nebo bez), nápad na dárek.
 - Připomenutí týden předem (i s nápadem na dárek) a v den D v čase ranního souhrnu; na Dnes karta s blížícími se daty (7 dní) a tlačítko „Dárek do nákupu“.
