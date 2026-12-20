@@ -19,6 +19,9 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.20.3 – jen místnosti s úkoly
+- Domov › Místnosti ukazuje jen místnosti, kde jsou úkoly. Prázdné jsou schované pod dlaždicí „Prázdné místnosti (N)“.
+
 ### Verze 0.20.2 – statistika jen s používanými profily
 - Statistiky › Domácnost ukazují jen profily, které něco udělaly (staré prázdné profily zmizí).
 

@@ -53,8 +53,17 @@ struct RoomsGrid: View {
     @State private var addingRoom = false
     @State private var reordering = false
     @State private var isWide = false
+    @State private var showEmpty = false
+
+    /// Rooms with at least one chore; the others wait behind "Prázdné místnosti".
+    private func hasTasks(_ room: Room) -> Bool {
+        store.planner.activeTasks.contains { $0.roomID == room.id }
+    }
 
     var body: some View {
+        let rooms = store.sortedRooms.filter { !$0.isChallenge }
+        let used = rooms.filter(hasTasks)
+        let empty = rooms.filter { !hasTasks($0) }
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 // Two tiles per row upright, four on its side.
@@ -65,9 +74,24 @@ struct RoomsGrid: View {
                 }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: isWide ? 4 : 2),
                           spacing: 12) {
-                    ForEach(store.sortedRooms.filter { !$0.isChallenge }) { room in
+                    ForEach(showEmpty ? used + empty : used) { room in
                         NavigationLink { RoomDetailView(roomID: room.id) } label: { RoomTile(room: room) }
                             .buttonStyle(.plain)
+                    }
+                    if !empty.isEmpty {
+                        Button { withAnimation { showEmpty.toggle() } } label: {
+                            VStack(spacing: 8) {
+                                Image(systemName: showEmpty ? "eye.slash" : "square.grid.2x2").font(.title2)
+                                Text(showEmpty ? "Skrýt prázdné" : "Prázdné místnosti (\(empty.count))")
+                                    .font(.subheadline)
+                                    .multilineTextAlignment(.center)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 110)
+                            .foregroundStyle(.secondary)
+                            .background(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous)
+                                .fill(Theme.card.opacity(0.6)))
+                        }
+                        .buttonStyle(.plain)
                     }
                     Button { addingRoom = true } label: {
                         VStack(spacing: 8) {
