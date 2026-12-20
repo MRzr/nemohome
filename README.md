@@ -19,6 +19,14 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.22.0 – nákupní seznam z Cookidoo
+
+- V Cookidoo (nebo Poznámkách, Zprávách…) Nákupní seznam › Sdílet › **NEMO home**. Po otevření NEMO se ukáže, co Nemo v seznamu našel; odškrtneš, co doma máš, a „Přidat“.
+- Nebo v Nákupu tlačítko ⬇︎ (vedle sdílení) › Vložit zkopírovaný text.
+- Rozumí řádkům jako „300 g mrkve“, „Mouka hladká 500 g“, „2 cibule“, „česnek (2 stroužky)“, množství jde do poznámky, stejné věci z více receptů se sloučí („2 ks + 2 ks“). Nadpisy, odkazy a odškrtnuté řádky přeskočí.
+- Nový cíl v projektu: rozšíření **NemoShare** (cz.nemohome.app.share, App Group group.cz.nemohome.app). Po `xcodegen` ho Xcode podepíše automaticky stejným týmem.
+- Vypínač v Nastavení › Funkce › Import nákupu (Cookidoo).
+
 ### Verze 0.21.4 – odhad oddělení a ikonky u neznámých položek
 
 - Položka, kterou katalog nezná, dostane oddělení a ikonku podle slov v názvu: „Jahodový jogurt Activia“ → Mléčné 🥛, „Granule pro kočku“ → Ostatní, „Vepřový řízek“ → Maso, „Mražené maliny“ → Mražené.

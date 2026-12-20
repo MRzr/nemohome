@@ -17,6 +17,7 @@ targets:
     dependencies:
       - package: NemoCore
       - target: NemoWidgets
+      - target: NemoShare
     entitlements:
       path: NemoHome/NemoHome.entitlements
       properties:
@@ -38,7 +39,7 @@ targets:
       base:
         PRODUCT_NAME: NEMO home
         PRODUCT_BUNDLE_IDENTIFIER: cz.nemohome.app
-        MARKETING_VERSION: 0.21.4
+        MARKETING_VERSION: 0.22.0
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -89,7 +90,45 @@ targets:
       base:
         PRODUCT_NAME: NemoWidgets
         PRODUCT_BUNDLE_IDENTIFIER: cz.nemohome.app.widgets
-        MARKETING_VERSION: 0.21.4
+        MARKETING_VERSION: 0.22.0
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ""
+        SKIP_INSTALL: YES
+  NemoShare:
+    # Sdílet › NEMO home: a shopping list as text from Cookidoo or any app.
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: NemoShare
+    dependencies:
+      - package: NemoCore
+    entitlements:
+      path: NemoShare/NemoShare.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.cz.nemohome.app
+    info:
+      path: NemoShare/Info.plist
+      properties:
+        CFBundleDisplayName: NEMO home
+        CFBundleDevelopmentRegion: cs
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsFileWithMaxCount: 1
+    settings:
+      base:
+        PRODUCT_NAME: NemoShare
+        PRODUCT_BUNDLE_IDENTIFIER: cz.nemohome.app.share
+        MARKETING_VERSION: 0.22.0
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"

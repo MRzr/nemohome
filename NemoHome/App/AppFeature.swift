@@ -3,7 +3,7 @@ import SwiftUI
 /// Parts of the app each person can switch off in Settings › Funkce (on this iPhone only).
 /// Every new feature gets its own switch here.
 enum AppFeature: String, CaseIterable, Identifiable {
-    case shopping, cloudDictation, loyaltyCards, goals, occasions, challenges, aquarium, weeklyReport, tips
+    case shopping, listImport, cloudDictation, loyaltyCards, goals, occasions, challenges, aquarium, weeklyReport, tips
 
     var id: String { rawValue }
     /// The UserDefaults key, for @AppStorage.
@@ -12,6 +12,7 @@ enum AppFeature: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .shopping: return "Nákupní seznam"
+        case .listImport: return "Import nákupu (Cookidoo)"
         case .cloudDictation: return "Diktování přes Claude"
         case .loyaltyCards: return "Věrnostní karty"
         case .goals: return "Cíle a předsevzetí"
@@ -26,6 +27,7 @@ enum AppFeature: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .shopping: return "cart.fill"
+        case .listImport: return "square.and.arrow.down"
         case .cloudDictation: return "waveform.badge.magnifyingglass"
         case .loyaltyCards: return "wallet.pass.fill"
         case .goals: return "target"
@@ -40,6 +42,7 @@ enum AppFeature: String, CaseIterable, Identifiable {
     var detail: String {
         switch self {
         case .shopping: return "Záložka Nákup, řádek na Dnes a nákup v ranním souhrnu."
+        case .listImport: return "Nákupní seznam z Cookidoo nebo jiné aplikace: Sdílet › NEMO home, nebo vložit zkopírovaný text v Nákupu."
         case .cloudDictation: return "Nadiktovaný nákup upraví Claude v cloudu a u neznámých položek odhadne oddělení a ikonku (když iPhone nemá Apple Intelligence). Potřebuje API klíč níže."
         case .loyaltyCards: return "Karty a upozornění u obchodu. Bez nákupního seznamu mají vlastní záložku."
         case .goals: return "Záložka Cíle, check-in na Dnes a jeho připomenutí."
