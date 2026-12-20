@@ -930,6 +930,7 @@ struct GoalEditor: View {
     @State var goal: Goal
     @State private var nextPeriod = false
     @State private var newStep = ""
+    @State private var pickingSymbol = false
 
     private var isNew: Bool { !store.goals.contains { $0.id == goal.id } }
 
@@ -980,6 +981,12 @@ struct GoalEditor: View {
                             }
                             .buttonStyle(.plain)
                         }
+                    }
+                    Button { pickingSymbol = true } label: {
+                        Label("Další ikonky…", systemImage: "square.grid.3x3.fill")
+                    }
+                    .sheet(isPresented: $pickingSymbol) {
+                        GoalSymbolPicker(symbol: $goal.symbol, colorHex: goal.colorHex)
                     }
                     HStack {
                         ForEach(Goals.colors, id: \.self) { hex in
