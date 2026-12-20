@@ -998,14 +998,37 @@ final class AppStore {
     }
 
     func addToShopping(_ name: String, note: String) {
-        ShoppingList.add(name, note: note, to: &shopping, by: me.id)
+        let id = ShoppingList.add(name, note: note, to: &shopping, by: me.id)
         save()
+        askAIForAisles([id].compactMap { $0 })
     }
 
     /// Several things at once, e.g. from dictation.
     func addToShopping(_ things: [(name: String, note: String)]) {
-        for thing in things { ShoppingList.add(thing.name, note: thing.note, to: &shopping, by: me.id) }
+        let ids = things.compactMap { ShoppingList.add($0.name, note: $0.note, to: &shopping, by: me.id) }
         save()
+        askAIForAisles(ids)
+    }
+
+    /// New things the app had no idea about (🛒 Ostatní) get their aisle and icon from Apple
+    /// Intelligence or Claude, when one is available. Only the thing's name is sent.
+    private func askAIForAisles(_ ids: [UUID]) {
+        let unknown = shopping.filter { item in
+            ids.contains(item.id) && item.timesBought == 0 && item.category == .other
+                && item.emoji == GroceryCatalog.unknownEmoji
+        }
+        guard !unknown.isEmpty, ShoppingAIParser.isAvailable else { return }
+        for item in unknown.prefix(10) {
+            Task { @MainActor in
+                guard let guess = await ShoppingAIParser.guessAisle(item.name),
+                      let i = self.shopping.firstIndex(where: { $0.id == item.id }),
+                      self.shopping[i].category == .other, self.shopping[i].emoji == GroceryCatalog.unknownEmoji
+                else { return }
+                self.shopping[i].category = guess.category
+                self.shopping[i].emoji = guess.emoji
+                self.save()
+            }
+        }
     }
 
     /// A thing of the household's own, with its own icon and aisle. If the name already exists,

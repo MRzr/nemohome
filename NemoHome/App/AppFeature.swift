@@ -40,7 +40,7 @@ enum AppFeature: String, CaseIterable, Identifiable {
     var detail: String {
         switch self {
         case .shopping: return "Záložka Nákup, řádek na Dnes a nákup v ranním souhrnu."
-        case .cloudDictation: return "Nadiktovaný nákup upraví Claude v cloudu (když iPhone nemá Apple Intelligence). Potřebuje API klíč níže."
+        case .cloudDictation: return "Nadiktovaný nákup upraví Claude v cloudu a u neznámých položek odhadne oddělení a ikonku (když iPhone nemá Apple Intelligence). Potřebuje API klíč níže."
         case .loyaltyCards: return "Karty a upozornění u obchodu. Bez nákupního seznamu mají vlastní záložku."
         case .goals: return "Záložka Cíle, check-in na Dnes a jeho připomenutí."
         case .occasions: return "Karta na Dnes, seznam v Domově a připomenutí."

@@ -55,6 +55,40 @@ final class ShoppingAIParser {
         source = text
     }
 
+    /// Aisle and icon for a thing neither the catalogue nor the word roots know, asked from Apple
+    /// Intelligence or Claude. nil when no AI is available or it didn't answer.
+    static func guessAisle(_ name: String) async -> (emoji: String, category: GroceryCategory)? {
+        switch engine {
+        case .apple?:
+            #if canImport(FoundationModels)
+            if #available(iOS 26.0, *) {
+                let aisles = GroceryCategory.allCases.map { "\($0.rawValue) = \($0.czech)" }.joined(separator: ", ")
+                let session = LanguageModelSession(instructions: """
+                    You sort things on a Czech family shopping list into supermarket aisles: \(aisles). \
+                    Pet food, flowers and gifts go to "other". Pick one single emoji that best shows the thing.
+                    """)
+                guard let answer = try? await session.respond(to: "Thing: \"\(name)\"", generating: GeneratedAisle.self),
+                      let category = GroceryCategory(rawValue: answer.content.aisle) else { return nil }
+                return (Self.oneEmoji(answer.content.emoji), category)
+            }
+            #endif
+            return nil
+        case .claude?:
+            guard let key = ClaudeKey.value,
+                  let answer = try? await ClaudeShoppingClient.guess(name, key: key),
+                  let category = GroceryCategory(rawValue: answer.aisle) else { return nil }
+            return (Self.oneEmoji(answer.emoji), category)
+        case nil:
+            return nil
+        }
+    }
+
+    /// The first emoji of an answer, or the cart when there is none.
+    static func oneEmoji(_ text: String) -> String {
+        text.first(where: { $0.unicodeScalars.contains { $0.properties.isEmojiPresentation || $0.properties.isEmoji && $0.value > 0x2000 } })
+            .map(String.init) ?? GroceryCatalog.unknownEmoji
+    }
+
     private func claude(_ text: String, own: [String]) async -> [(String, String)]? {
         guard let key = ClaudeKey.value else { return nil }
         do {
@@ -107,6 +141,15 @@ final class ShoppingAIParser {
 struct GeneratedShopping {
     @Guide(description: "Every separate thing to buy, in the order it was said")
     var items: [GeneratedShoppingItem]
+}
+
+@available(iOS 26.0, *)
+@Generable
+struct GeneratedAisle {
+    @Guide(description: "The supermarket aisle", .anyOf(["produce", "bakery", "dairy", "meat", "deli", "frozen", "pantry", "sweets", "drinks", "drugstore", "household", "other"]))
+    var aisle: String
+    @Guide(description: "One single emoji that best shows the thing")
+    var emoji: String
 }
 
 @available(iOS 26.0, *)

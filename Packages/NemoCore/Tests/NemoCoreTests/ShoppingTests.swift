@@ -12,6 +12,27 @@ final class ShoppingTests: XCTestCase {
         XCTAssertEqual(GroceryCatalog.suggestions(for: "ban", known: []).first?.name, "Banány")
     }
 
+    func testUnknownThingsGetAGuessedAisleAndIcon() {
+        // A word of a longer name that is in the catalogue: the noun wins over the adjective.
+        XCTAssertEqual(GroceryCatalog.guess("Jahodový jogurt Activia").category, .dairy)
+        XCTAssertEqual(GroceryCatalog.guess("Čokoládové mléko").emoji, "🥛")
+        XCTAssertEqual(GroceryCatalog.guess("Sýr Gouda plátky").category, .deli)
+        // Word roots for things that are not in the catalogue at all.
+        XCTAssertEqual(GroceryCatalog.guess("Bezlepkové těstoviny").category, .pantry)
+        XCTAssertEqual(GroceryCatalog.guess("Granule pro kočku").category, .other)
+        XCTAssertEqual(GroceryCatalog.guess("Toaletní papír Zewa").category, .drugstore)
+        XCTAssertEqual(GroceryCatalog.guess("Vepřový řízek").category, .meat)
+        XCTAssertEqual(GroceryCatalog.guess("Mražené maliny").category, .frozen)
+        XCTAssertEqual(GroceryCatalog.guess("Mražené maliny").emoji, "🫐")
+        XCTAssertEqual(GroceryCatalog.guess("Pleťový krém").category, .drugstore)
+        XCTAssertEqual(GroceryCatalog.guess("Kapsle do pračky").category, .household)
+        XCTAssertEqual(GroceryCatalog.guess("Rybíz").category, .produce)
+        XCTAssertEqual(GroceryCatalog.guess("Rybí filé").category, .meat)
+        // Nothing to go on: still the cart, so an AI may be asked.
+        XCTAssertTrue(GroceryCatalog.isUnknown("Xyzzy"))
+        XCTAssertFalse(GroceryCatalog.isUnknown("Mléko"))
+    }
+
     func testListBuyAndRemember() {
         var items: [ShoppingItem] = []
         let t0 = Date(timeIntervalSince1970: 1_000_000)
