@@ -69,7 +69,8 @@ final class AquariumTests: XCTestCase {
     }
 
     func testSkippingCostsAQuarterOfNotDoing() throws {
-        func health(skip: Bool) throws -> Double {
+        func health(skip: Bool, challenge: Bool = true) throws -> Double {
+            let room = UUID()
             var planner = Planner()
             let start = today.adding(days: -10)
             planner.addHabit(Habit(name: "Voda", emoji: "💧", colorHex: "#000000", recurrence: .everyDay(from: start)))
@@ -78,14 +79,15 @@ final class AquariumTests: XCTestCase {
             }
             for i in 0..<4 {
                 let id = UUID()
-                planner.addTask(TaskItem(id: id, kind: .home, title: "Úkol \(i)"), date: today.adding(days: -3),
+                planner.addTask(TaskItem(id: id, kind: .home, title: "Úkol \(i)", roomID: room), date: today.adding(days: -3),
                                 actor: me, today: today.adding(days: -3))
                 if skip {
                     let occ = planner.occurrences.first { $0.taskID == id }!
                     _ = try planner.skip(occ.id, on: today.adding(days: -3), by: me, now: today.adding(days: -3).at(hour: 10, minute: 0))
                 }
             }
-            return Aquarium.build(planner: planner, memberID: me, today: today).health
+            return Aquarium.build(planner: planner, memberID: me, today: today,
+                                  challengeRoomIDs: challenge ? [room] : []).health
         }
         let full = Aquarium.build(planner: { var p = Planner()
             let start = today.adding(days: -10)
@@ -95,6 +97,8 @@ final class AquariumTests: XCTestCase {
         let skipped = try health(skip: true), missed = try health(skip: false)
         XCTAssertEqual(full - missed, 4 * Aquarium.missedChorePenalty, accuracy: 0.001)
         XCTAssertEqual(full - skipped, 4 * Aquarium.missedChorePenalty * Aquarium.skipShare, accuracy: 0.001)
+        // An ordinary household chore skipped as "not needed now" doesn't hurt at all.
+        XCTAssertEqual(try health(skip: true, challenge: false), full, accuracy: 0.001)
     }
 
     func testCompletedChallengeGivesBonus() {
