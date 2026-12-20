@@ -8,14 +8,21 @@ import NemoCore
 /// month, and NEMO shows whether each goal keeps pace with the time that has passed.
 struct GoalsView: View {
     @Environment(AppStore.self) private var store
-    /// On iPhone with six features on, Statistics lives behind a button here (5 tabs fit).
+    /// On iPhone with six features on, Statistics is the second page of this tab (5 tabs fit).
     var showsStatisticsButton = false
     @State private var editing: Goal? = nil
     @State private var checkingIn: Goal? = nil
     @State private var reviewing: Goal? = nil
     @State private var filter: Goal.Horizon? = nil
     @State private var showFinished = false
-    @State private var showStatistics = false
+    /// iPhone: "Předsevzetí | Statistika" like "Členové | Místnosti" in Domov.
+    @State private var page: Page = .goals
+
+    enum Page: String, CaseIterable, Identifiable {
+        case goals = "Předsevzetí"
+        case statistics = "Statistika"
+        var id: String { rawValue }
+    }
 
     var body: some View {
         let today = store.today
@@ -25,6 +32,18 @@ struct GoalsView: View {
         let horizons = Goal.Horizon.allCases.filter { h in active.contains { $0.horizon == h } }
         let finished = Goals.finished(goals)
         NavigationStack {
+            VStack(spacing: 0) {
+            if showsStatisticsButton {
+                Picker("Zobrazení", selection: $page) {
+                    ForEach(Page.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+                .padding(.bottom, 8)
+            }
+            if showsStatisticsButton && page == .statistics {
+                StatisticsContent()
+            } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     if goals.isEmpty {
@@ -97,21 +116,19 @@ struct GoalsView: View {
                 .padding()
                 .padding(.bottom, 80)
             }
+            }
+            }
             .background(SeaBackground())
-            .navigationTitle("Cíle")
+            .navigationTitle(showsStatisticsButton && page == .statistics ? "Statistika" : "Cíle")
             .navigationDestination(for: UUID.self) { GoalDetailView(goalID: $0) }
             .toolbar {
-                if showsStatisticsButton {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button { showStatistics = true } label: { Label("Statistiky", systemImage: "chart.bar.fill") }
+                if !(showsStatisticsButton && page == .statistics) {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { editing = Goal.new(horizon: filter ?? .year, today: today) } label: { Image(systemName: "plus") }
+                            .accessibilityLabel("Nový cíl")
                     }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { editing = Goal.new(horizon: filter ?? .year, today: today) } label: { Image(systemName: "plus") }
-                        .accessibilityLabel("Nový cíl")
-                }
             }
-            .sheet(isPresented: $showStatistics) { StatisticsView() }
             .sheet(item: $editing) { GoalEditor(goal: $0) }
             .sheet(item: $checkingIn) { GoalCheckInSheet(goal: $0) }
             .sheet(item: $reviewing) { GoalReviewSheet(goal: $0) }

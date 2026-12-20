@@ -5,6 +5,17 @@ import NemoCore
 
 /// Statistics on one simple page: a summary, habits with their streaks, and who did what at home.
 struct StatisticsView: View {
+    var body: some View {
+        NavigationStack {
+            StatisticsContent()
+                .navigationTitle("Statistiky")
+        }
+    }
+}
+
+/// The statistics page without its own navigation, so it can also sit in a tab of Cíle
+/// (iPhone: "Předsevzetí | Statistika", like "Členové | Místnosti" in Domov).
+struct StatisticsContent: View {
     @Environment(AppStore.self) private var store
     @State private var isWide = false
     @State private var period = 30
@@ -14,7 +25,6 @@ struct StatisticsView: View {
     var body: some View {
         let today = store.today
         let start = today.adding(days: -(period - 1))
-        NavigationStack {
             Group {
                 if isWide {
                     // Landscape: overview on the left, habits and home on the right.
@@ -44,7 +54,6 @@ struct StatisticsView: View {
             }
             .tracksWideLayout($isWide)
             .background(SeaBackground())
-            .navigationTitle("Statistiky")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     ShareLink(item: CSVFile(text: CSVExport.history(planner: store.planner, rooms: store.rooms,
@@ -55,11 +64,10 @@ struct StatisticsView: View {
                     .accessibilityLabel("Exportovat historii")
                 }
             }
-        }
     }
 }
 
-extension StatisticsView {
+extension StatisticsContent {
     /// Period picker, the summary, the weekly report and shells.
     @ViewBuilder fileprivate func overview(start: LocalDate, today: LocalDate) -> some View {
         VStack(spacing: 16) {
