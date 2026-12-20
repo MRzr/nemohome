@@ -30,7 +30,7 @@ struct ShoppingView: View {
                 if isWide {
                     // Landscape: the list on the left, recent and the catalogue on the right.
                     HStack(alignment: .top, spacing: 24) {
-                        ScrollView { VStack(spacing: 18) { addField; listSection(aisles); cartSection }.padding().padding(.bottom, 80) }
+                        ScrollView { VStack(spacing: 18) { addField; listSection(aisles); cartSection; LoyaltyCardsSection() }.padding().padding(.bottom, 80) }
                         ScrollView { VStack(spacing: 18) { recentSection(recent); catalogueSection }.padding().padding(.bottom, 80) }
                     }
                 } else {
@@ -39,6 +39,7 @@ struct ShoppingView: View {
                             addField
                             listSection(aisles)
                             cartSection
+                            LoyaltyCardsSection()
                             recentSection(recent)
                             catalogueSection
                         }
