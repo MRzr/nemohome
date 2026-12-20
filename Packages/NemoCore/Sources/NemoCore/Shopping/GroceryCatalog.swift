@@ -118,6 +118,30 @@ public enum GroceryCatalog {
         }
     }
 
+    /// The dictionary form of a spoken name: "tuňáka" → "Tuňák", "rýži" → "Rýže", "hladkou mouku"
+    /// → "Hladká mouka". Looks at the household's own items first, then the catalogue, comparing
+    /// word stems with Czech case endings cut off. nil when nothing fits.
+    public static func baseName(_ spoken: String, known: [ShoppingItem] = []) -> String? {
+        let key = ShoppingItem.key(spoken)
+        guard !key.isEmpty else { return nil }
+        let names = known.map(\.name) + entries.map(\.name)
+        if let exact = names.first(where: { ShoppingItem.key($0) == key }) { return exact }
+        let spokenStems = stems(key)
+        return names.first { stems(ShoppingItem.key($0)) == spokenStems }
+    }
+
+    /// Each word without its case ending ("mleka" → "mlek", "ryzi" → "ryz"); short words stay whole.
+    static func stems(_ key: String) -> [String] {
+        let endings = ["ami", "ech", "ich", "ovi", "um", "ou", "em", "a", "u", "y", "e", "i", "o"]
+        return key.split(separator: " ").map { word in
+            let w = String(word)
+            for ending in endings where w.hasSuffix(ending) && w.count - ending.count >= 3 {
+                return String(w.dropLast(ending.count))
+            }
+            return w
+        }
+    }
+
     /// Names to offer while typing: what the household bought before first, then the catalogue.
     public static func suggestions(for text: String, known: [ShoppingItem], limit: Int = 8) -> [Entry] {
         let key = ShoppingItem.key(text)

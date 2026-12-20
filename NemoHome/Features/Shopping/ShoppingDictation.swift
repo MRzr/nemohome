@@ -16,6 +16,9 @@ final class ShoppingDictation {
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
 
+    /// Words the recognizer should expect: the household's own items, then the catalogue.
+    var hints: [String] = []
+
     func start() async {
         problem = nil
         guard await Self.speechAllowed() else {
@@ -38,6 +41,8 @@ final class ShoppingDictation {
             let request = SFSpeechAudioBufferRecognitionRequest()
             request.shouldReportPartialResults = true
             request.addsPunctuation = true
+            request.taskHint = .dictation
+            request.contextualStrings = Array(hints.prefix(100))
             if recognizer.supportsOnDeviceRecognition { request.requiresOnDeviceRecognition = true }
             self.request = request
 
@@ -100,7 +105,7 @@ struct ShoppingDictationSheet: View {
     @State private var dictation = ShoppingDictation()
 
     var body: some View {
-        let things = ShoppingList.parseDictation(dictation.transcript)
+        let things = ShoppingList.parseDictation(dictation.transcript, known: store.shopping)
         NavigationStack {
             VStack(spacing: 20) {
                 Button {
@@ -116,7 +121,7 @@ struct ShoppingDictationSheet: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(dictation.isListening ? "Zastavit diktování" : "Začít diktovat")
 
-                Text(dictation.isListening ? "Poslouchám… třeba „dvě mléka, rohlíky a banány“"
+                Text(dictation.isListening ? "Poslouchám… třeba „chci koupit tuňáka, rýži a 2 mléka“"
                                            : "Klepni na mikrofon a řekni, co potřebuješ.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -159,7 +164,11 @@ struct ShoppingDictationSheet: View {
                     .disabled(things.isEmpty)
                 }
             }
-            .task { await dictation.start() }
+            .task {
+                let own = store.shopping.sorted { $0.timesBought > $1.timesBought }.map(\.name)
+                dictation.hints = own + GroceryCatalog.entries.map(\.name).filter { !own.contains($0) }
+                await dictation.start()
+            }
             .onDisappear { dictation.stop() }
         }
         .presentationDetents([.medium, .large])

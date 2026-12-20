@@ -225,36 +225,49 @@ extension ShoppingList {
                 String(text[text.index(after: comma)...]).trimmingCharacters(in: .whitespaces))
     }
 
-    /// Spoken list → things to buy: "dvě mléka, rohlíky a banány a pak taky kávu"
-    /// → [("mléka", "2×"), ("rohlíky", ""), ("banány", ""), ("kávu", "")].
-    public static func parseDictation(_ text: String) -> [(name: String, note: String)] {
+    /// Spoken list → things to buy: "chci koupit tuňáka, rýži a 2 mléka"
+    /// → [("Tuňák", ""), ("Rýže", ""), ("Mléko", "2 ks")].
+    /// Lead-in words are dropped, numbers become a note, and spoken forms ("tuňáka", "mléka")
+    /// are turned back into the household's own item or the catalogue name.
+    public static func parseDictation(_ text: String, known: [ShoppingItem] = []) -> [(name: String, note: String)] {
         var normalized = " " + text.lowercased() + " "
-        for joiner in [" a pak ", " a taky ", " a ještě ", " pak ", " potom ", " taky ", " ještě ", " a ", " plus "] {
+        for joiner in [" a pak ", " a taky ", " a ještě ", " a také ", " pak ", " potom ", " taky ", " také ",
+                       " ještě ", " a ", " i ", " plus ", " nebo "] {
             normalized = normalized.replacingOccurrences(of: joiner, with: " , ")
         }
-        normalized = normalized.replacingOccurrences(of: ".", with: ",").replacingOccurrences(of: ";", with: ",")
-        let numbers: [String: Int] = ["jeden": 1, "jedna": 1, "jedno": 1, "dva": 2, "dvě": 2, "tři": 3, "čtyři": 4,
-                                      "pět": 5, "šest": 6, "sedm": 7, "osm": 8, "devět": 9, "deset": 10]
+        for mark in [".", ";", "!", "?", ":"] { normalized = normalized.replacingOccurrences(of: mark, with: ",") }
+        let numbers: [String: Int] = ["jeden": 1, "jedna": 1, "jedno": 1, "jednu": 1, "dva": 2, "dvě": 2, "tři": 3,
+                                      "čtyři": 4, "pět": 5, "šest": 6, "sedm": 7, "osm": 8, "devět": 9, "deset": 10]
+        // Words that only lead in to the list ("chci koupit", "potřebuju ještě", "kup prosím").
+        let fillers: Set<String> = ["a", "pak", "potom", "taky", "také", "ještě", "plus", "i", "chci", "chtěla", "chtěl",
+                                    "bych", "bychom", "chceme", "koupit", "nakoupit", "kup", "kupte", "koupíme", "koupím",
+                                    "potřebuju", "potřebuji", "potřebujeme", "musím", "musíme", "prosím", "přidej",
+                                    "přidat", "napiš", "zapiš", "do", "seznamu", "nákupu", "nákupního", "mi", "nám",
+                                    "tam", "si", "nějaké", "nějaký", "nějakou", "něco", "jo", "no", "tak", "taky,"]
+        let units: [String: String] = ["kila": "kg", "kilo": "kg", "kil": "kg", "kg": "kg", "litry": "l", "litr": "l",
+                                       "litrů": "l", "l": "l", "balení": "balení", "kusy": "ks", "kusů": "ks", "kus": "ks",
+                                       "ks": "ks", "gramů": "g", "g": "g", "deka": "dkg", "dkg": "dkg",
+                                       "plechovky": "plechovky", "plechovek": "plechovek"]
         var result: [(String, String)] = []
         for part in normalized.split(separator: ",") {
             var words = part.split(separator: " ").map(String.init)
-            // Drop leftover filler words at the start ("taky kávu", "ještě máslo").
-            let fillers: Set<String> = ["a", "pak", "potom", "taky", "také", "ještě", "plus", "a,"]
             while let first = words.first, fillers.contains(first) { words.removeFirst() }
             guard !words.isEmpty else { continue }
             var note = ""
             if let n = Int(words[0]) ?? numbers[words[0]], words.count > 1 {
-                note = "\(n)×"
+                note = "\(n) ks"
                 words.removeFirst()
                 // "2 kila mouky", "3 litry mléka": keep the unit in the note.
-                let units = ["kila", "kilo", "kg", "litry", "litr", "litrů", "balení", "kusy", "kusů", "kus", "ks", "plechovky"]
-                if words.count > 1, units.contains(words[0]) {
-                    note = "\(n) \(words[0])"
+                if words.count > 1, let unit = units[words[0]] {
+                    note = "\(n) \(unit)"
                     words.removeFirst()
                 }
             }
-            let name = words.joined(separator: " ").trimmingCharacters(in: .whitespaces)
-            if !name.isEmpty { result.append((name, note)) }
+            let spoken = words.joined(separator: " ").trimmingCharacters(in: .whitespaces)
+            guard !spoken.isEmpty else { continue }
+            let name = GroceryCatalog.baseName(spoken, known: known)
+                ?? spoken.prefix(1).uppercased() + spoken.dropFirst()
+            result.append((name, note))
         }
         return result
     }
