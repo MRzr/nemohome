@@ -19,6 +19,9 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.18.1 – karty nahoře v Nákupu
+- Tlačítko „Karty“ vlevo nahoře v Nákupu (místo „Vše koupeno“) otevře věrnostní karty; sekce pod seznamem zmizela.
+
 ### Verze 0.18.0 – věrnostní karty
 - Nákup › **Věrnostní karty**: pastelové dlaždice v barvě obchodu, filtr podle druhu obchodu (Supermarkety, Drogerie, Lékárny…), dlaždice „+ Karta“.
 - Přidání vyfocením nebo z galerie; čárový/QR kód a název obchodu se přečtou přímo v telefonu (Vision). Jde i jen opsat číslo.
