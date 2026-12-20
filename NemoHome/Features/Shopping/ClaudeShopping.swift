@@ -133,6 +133,42 @@ enum ClaudeShoppingClient {
             user: "Thing: \"\(name)\"", schema: guessSchema, key: key)
     }
 
+    struct Translation: Decodable, Equatable {
+        let original: String
+        let czech: String
+    }
+
+    private static let translationSchema: [String: Any] = [
+        "type": "object",
+        "properties": [
+            "items": [
+                "type": "array",
+                "items": [
+                    "type": "object",
+                    "properties": ["original": ["type": "string"], "czech": ["type": "string"]],
+                    "required": ["original", "czech"],
+                    "additionalProperties": false,
+                ],
+            ],
+        ],
+        "required": ["items"],
+        "additionalProperties": false,
+    ]
+
+    /// Shopping list names in another language (mostly English) in Czech ("Heavy cream" → "Smetana ke šlehání").
+    static func translate(_ names: [String], key: String) async throws -> [Translation] {
+        struct Payload: Decodable { let items: [Translation] }
+        let payload: Payload = try await ask(
+            system: """
+                You translate grocery names from a recipe app's shopping list into Czech, as a Czech family \
+                would write them on a shopping list: basic form, capital first letter, no amounts \
+                ("heavy cream" → "Smetana ke šlehání", "scallions" → "Jarní cibulka"). \
+                A name that is already Czech stays as it is. Return every name given, with "original" unchanged.
+                """,
+            user: "Names:\n" + names.joined(separator: "\n"), schema: translationSchema, key: key)
+        return payload.items
+    }
+
     /// One structured request to the Messages API; the reply is decoded into `T`.
     private static func ask<T: Decodable>(system: String, user: String, schema: [String: Any], key: String) async throws -> T {
         let body: [String: Any] = [
