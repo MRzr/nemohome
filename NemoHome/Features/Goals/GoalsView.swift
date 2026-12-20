@@ -660,6 +660,8 @@ struct GoalCheckInSheet: View {
     @State private var note = ""
     @State private var milestones: [Goal.Milestone] = []
     @State private var tags: Set<String> = []
+    @State private var customTag = ""
+    @State private var customTags: [String] = []
 
     var body: some View {
         NavigationStack {
@@ -733,8 +735,11 @@ struct GoalCheckInSheet: View {
                     Card {
                         VStack(alignment: .leading, spacing: 10) {
                             Text(goal.measure == .feeling ? "Jak se daří?" : "Co k tomu?").font(.headline)
+                            ForEach(allGroups, id: \.title) { group in
+                            Text(group.title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                                .padding(.top, 4)
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], alignment: .leading, spacing: 8) {
-                                ForEach(Goal.feelings, id: \.self) { feeling in
+                                ForEach(group.options, id: \.self) { feeling in
                                     let on = tags.contains(feeling)
                                     Button {
                                         withAnimation(.spring(duration: 0.25)) {
@@ -754,8 +759,17 @@ struct GoalCheckInSheet: View {
                                     .buttonStyle(.plain)
                                 }
                             }
-                            .sensoryFeedback(.selection, trigger: tags)
+                            }
+                            HStack {
+                                TextField("Vlastní odpověď…", text: $customTag)
+                                    .onSubmit(addCustomTag)
+                                Button(action: addCustomTag) { Image(systemName: "plus.circle.fill").font(.title3) }
+                                    .disabled(customTag.trimmingCharacters(in: .whitespaces).isEmpty)
+                                    .tint(goal.color)
+                            }
+                            .padding(.top, 4)
                         }
+                        .sensoryFeedback(.selection, trigger: tags)
                     }
 
                     Card {
@@ -777,7 +791,7 @@ struct GoalCheckInSheet: View {
                     Button("Uložit") {
                         store.checkIn(goal, mood: mood, value: goal.measure == .target ? value : nil,
                                       note: note, milestones: milestones,
-                                      tags: Goal.feelings.filter { tags.contains($0) })
+                                      tags: (Goal.feelings + customTags).filter { tags.contains($0) })
                         dismiss()
                     }
                     .bold()
@@ -786,9 +800,29 @@ struct GoalCheckInSheet: View {
             .onAppear {
                 value = goal.currentValue
                 milestones = goal.milestones
+                // Own answers used before on this goal come back as options.
+                customTags = goal.feelingCounts.map(\.tag).filter { !Goal.feelings.contains($0) }
                 mood = goal.lastCheckIn?.mood ?? 4
             }
         }
+    }
+}
+
+extension GoalCheckInSheet {
+    /// The built-in groups plus "Moje" with own answers.
+    fileprivate var allGroups: [(title: String, options: [String])] {
+        var groups = Goal.feelingGroups
+        if !customTags.isEmpty { groups.append((title: "Moje", options: customTags)) }
+        return groups
+    }
+
+    fileprivate func addCustomTag() {
+        let text = customTag.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        let tag = "💬 " + text
+        if !customTags.contains(tag) { customTags.append(tag) }
+        tags.insert(tag)
+        customTag = ""
     }
 }
 

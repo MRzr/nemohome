@@ -168,9 +168,17 @@ public struct Goal: Identifiable, Codable, Hashable, Sendable {
     }
 
     /// Tap-to-answer options for "Jak se daří?" (most useful for feeling goals).
-    public static let feelings = ["💪 Daří se", "✨ Líp, než jsem čekala", "🎉 Mám radost", "🐢 Jde to pomalu",
-                                  "⏰ Nemám čas", "😴 Chybí motivace", "🧱 Zasekla jsem se", "🙋 Potřebuju pomoc",
-                                  "🤒 Nebylo mi dobře", "🔁 Začínám znovu"]
+    public static let feelingGroups: [(title: String, options: [String])] = [
+        ("Co se daří", ["💪 Daří se", "✨ Líp, než jsem čekala", "🎉 Mám radost", "🏃 Mám energii",
+                        "🧘 Jsem v klidu", "📈 Vidím pokrok", "🔥 Chytlo mě to", "🤝 Pomohl mi někdo",
+                        "🎯 Splnila jsem plán", "🌱 Je to už zvyk"]),
+        ("Co drhne", ["🐢 Jde to pomalu", "⏰ Nemám čas", "😴 Chybí motivace", "🧱 Zasekla jsem se",
+                      "😩 Jsem unavená", "🤒 Nebylo mi dobře", "💸 Chybí peníze", "🌀 Moc věcí najednou",
+                      "📱 Rozptyluju se", "😟 Mám obavy", "🎄 Svátky / návštěvy", "✈️ Byla jsem pryč"]),
+        ("Co dál", ["🔁 Začínám znovu", "🙋 Potřebuju pomoc", "✂️ Zmenším cíl", "📅 Naplánuju si čas",
+                    "🎁 Odměním se", "👯 Zapojím ostatní", "📝 Rozdělím na kroky", "⏸️ Dám si pauzu"]),
+    ]
+    public static let feelings: [String] = feelingGroups.flatMap(\.options)
 
     /// How often each quick answer was picked, most frequent first (for the overview).
     public var feelingCounts: [(tag: String, count: Int)] {
