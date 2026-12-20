@@ -1,0 +1,210 @@
+import SwiftUI
+import Security
+import NemoCore
+
+/// The Anthropic API key for dictation, kept in this iPhone's Keychain (never in the shared
+/// household data, backups or iCloud).
+enum ClaudeKey {
+    private static let service = "cz.nemohome.claude"
+    private static let account = "api-key"
+
+    private static var query: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: service,
+         kSecAttrAccount as String: account]
+    }
+
+    static var value: String? {
+        get {
+            var q = query
+            q[kSecReturnData as String] = true
+            q[kSecMatchLimit as String] = kSecMatchLimitOne
+            var result: AnyObject?
+            guard SecItemCopyMatching(q as CFDictionary, &result) == errSecSuccess,
+                  let data = result as? Data, let key = String(data: data, encoding: .utf8), !key.isEmpty else { return nil }
+            return key
+        }
+        set {
+            SecItemDelete(query as CFDictionary)
+            guard let newValue, !newValue.isEmpty else { return }
+            var q = query
+            q[kSecValueData as String] = Data(newValue.utf8)
+            q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            SecItemAdd(q as CFDictionary, nil)
+        }
+    }
+
+    static var isSet: Bool { value != nil }
+
+    /// "sk-ant-…abcd", to show which key is saved without showing it.
+    static var masked: String? {
+        value.map { "sk-ant-…" + String($0.suffix(4)) }
+    }
+}
+
+/// Sends the dictated sentence to Claude and gets back a clean list (name + note).
+/// Only the sentence and the household's usual item names are sent.
+enum ClaudeShoppingClient {
+    static let model = "claude-opus-5-5"
+    private static let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
+
+    struct Item: Decodable, Equatable {
+        let name: String
+        let note: String
+    }
+
+    enum Failure: LocalizedError {
+        case badKey, noCredit, busy, refused, unreadable, http(Int)
+
+        var errorDescription: String? {
+            switch self {
+            case .badKey: return "Klíč Claude nefunguje. Zkontroluj ho v Nastavení › Funkce."
+            case .noCredit: return "Na účtu Claude došel kredit."
+            case .busy: return "Claude je teď přetížený, seznam je podle vlastních pravidel."
+            case .refused: return "Claude tenhle text nezpracoval."
+            case .unreadable: return "Odpověď od Claude se nepodařilo přečíst."
+            case .http(let code): return "Claude odpověděl chybou \(code)."
+            }
+        }
+    }
+
+    private static let instructions = """
+        You turn a Czech spoken shopping request (speech-to-text, so words may be misheard) into a shopping list. \
+        Ignore filler words like "chci koupit", "potřebuju", "a taky", "prosím", "ještě". \
+        Write each item in Czech in its basic dictionary form as written on a shopping list (nominative), \
+        with a capital first letter: "tuňáka" → "Tuňák", "rýži" → "Rýže", "dvě mléka" → "Mléko". \
+        Fix obvious mishearings ("jogurd" → "Jogurt"). Split things said in one breath into separate items \
+        ("mléko chleba vajíčka" → Mléko, Chléb, Vejce), but keep real multi-word products together \
+        ("toaletní papír", "kokosové mléko"). Never merge two different things into one item. \
+        Put the amount into the note: "2 ks", "1 kg", "500 g", "3 l", or a short detail like "bez laktózy"; \
+        leave the note empty when nothing was said. When the family's usual item names are given, \
+        use exactly that name for the same thing.
+        """
+
+    private static let schema: [String: Any] = [
+        "type": "object",
+        "properties": [
+            "items": [
+                "type": "array",
+                "items": [
+                    "type": "object",
+                    "properties": ["name": ["type": "string"], "note": ["type": "string"]],
+                    "required": ["name", "note"],
+                    "additionalProperties": false,
+                ],
+            ],
+        ],
+        "required": ["items"],
+        "additionalProperties": false,
+    ]
+
+    static func parse(_ text: String, own: [String], key: String) async throws -> [Item] {
+        let ownLine = own.isEmpty ? "" : "\nThe family usually buys: \(own.joined(separator: ", "))."
+        let body: [String: Any] = [
+            "model": model,
+            "max_tokens": 4096,
+            "system": instructions,
+            "messages": [["role": "user", "content": "Spoken request: \"\(text)\"\(ownLine)"]],
+            // A short, simple job: low effort keeps it quick and cheap.
+            "output_config": ["effort": "low", "format": ["type": "json_schema", "schema": schema]],
+            // If this model declines, the API retries on a suitable fallback model by itself.
+            "fallbacks": "default",
+        ]
+        var request = URLRequest(url: endpoint, timeoutInterval: 20)
+        request.httpMethod = "POST"
+        request.setValue(key, forHTTPHeaderField: "x-api-key")
+        request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+        request.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
+        request.setValue("application/json", forHTTPHeaderField: "content-type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        switch status {
+        case 200: break
+        case 401, 403: throw Failure.badKey
+        case 402: throw Failure.noCredit
+        case 400:
+            let message = String(data: data, encoding: .utf8) ?? ""
+            throw message.contains("credit") ? Failure.noCredit : Failure.http(400)
+        case 429, 500...599: throw Failure.busy
+        default: throw Failure.http(status)
+        }
+
+        struct Response: Decodable {
+            struct Block: Decodable { let type: String; let text: String? }
+            let content: [Block]
+            let stop_reason: String?
+        }
+        struct Payload: Decodable { let items: [Item] }
+        let decoded = try JSONDecoder().decode(Response.self, from: data)
+        guard decoded.stop_reason != "refusal" else { throw Failure.refused }
+        guard let text = decoded.content.first(where: { $0.type == "text" })?.text,
+              let payload = try? JSONDecoder().decode(Payload.self, from: Data(text.utf8)) else {
+            throw Failure.unreadable
+        }
+        return payload.items
+    }
+}
+
+/// Settings › Funkce › Claude: paste the API key, try it out, remove it.
+struct ClaudeKeySettingsView: View {
+    @State private var draft = ""
+    @State private var saved = ClaudeKey.masked
+    @State private var testing = false
+    @State private var testResult: String?
+
+    var body: some View {
+        Form {
+            Section {
+                if let saved {
+                    LabeledContent("Uložený klíč", value: saved)
+                    Button("Vyzkoušet") { Task { await test() } }
+                        .disabled(testing)
+                    if testing { ProgressView() }
+                    if let testResult { Text(testResult).font(.callout) }
+                    Button("Smazat klíč", role: .destructive) {
+                        ClaudeKey.value = nil
+                        self.saved = nil
+                        testResult = nil
+                    }
+                } else {
+                    SecureField("sk-ant-…", text: $draft)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    Button("Uložit klíč") {
+                        ClaudeKey.value = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+                        draft = ""
+                        saved = ClaudeKey.masked
+                        Task { await test() }
+                    }
+                    .disabled(!draft.trimmingCharacters(in: .whitespaces).hasPrefix("sk-"))
+                }
+            } header: {
+                Text("API klíč")
+            } footer: {
+                Text("Klíč zůstává jen v Klíčence tohoto iPhonu. Do Claude se posílá jen nadiktovaná věta a názvy věcí, které obvykle kupujete, a to jen když diktuješ. Bez klíče nebo bez internetu diktování použije vlastní pravidla.")
+            }
+            Section("Jak získat klíč") {
+                Text("1. Otevři console.anthropic.com a přihlas se (nebo založ účet).")
+                Text("2. V Settings › Billing dobij kredit, stačí pár dolarů na dlouho.")
+                Text("3. V API Keys klepni na Create Key, zkopíruj ho a vlož sem.")
+                Link("Otevřít console.anthropic.com", destination: URL(string: "https://console.anthropic.com/settings/keys")!)
+            }
+            .font(.callout)
+        }
+        .navigationTitle("Claude (AI v cloudu)")
+    }
+
+    private func test() async {
+        guard let key = ClaudeKey.value else { return }
+        testing = true
+        defer { testing = false }
+        do {
+            let items = try await ClaudeShoppingClient.parse("chci koupit tuňáka, rýži a dvě mléka", own: [], key: key)
+            testResult = "✅ Funguje: " + items.map { $0.note.isEmpty ? $0.name : "\($0.name) (\($0.note))" }.joined(separator: ", ")
+        } catch {
+            testResult = "⚠️ " + ((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
+        }
+    }
+}

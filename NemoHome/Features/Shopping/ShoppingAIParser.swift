@@ -4,7 +4,8 @@ import NemoCore
 import FoundationModels
 #endif
 
-/// Turns a dictated sentence into shopping items with Apple Intelligence, on the iPhone
+/// Turns a dictated sentence into shopping items with Apple Intelligence on the iPhone, or with
+/// Claude in the cloud when the iPhone has no Apple Intelligence and a key is saved
 /// ("chci koupit tuňáka, rýži a dvě mléka" → Tuňák, Rýže, Mléko · 2 ks). The names are then
 /// matched to the household's own items and the catalogue. Without Apple Intelligence (or if it
 /// fails) the built-in rules in `ShoppingList.parseDictation` are used.
@@ -15,17 +16,67 @@ final class ShoppingAIParser {
     private(set) var isWorking = false
     /// The transcript the current `items` belong to.
     private(set) var source = ""
+    /// Why the cloud didn't help this time (shown under the list); nil when all is well.
+    private(set) var problem: String?
 
-    static var isAvailable: Bool { AIRoomSuggester.isAvailable }
+    enum Engine { case apple, claude }
+
+    /// Apple Intelligence when the iPhone has it (on the device, free), else Claude in the cloud
+    /// when a key is saved and the switch in Settings › Funkce is on.
+    static var engine: Engine? {
+        if AIRoomSuggester.isAvailable { return .apple }
+        if AppFeature.cloudDictation.isOn && ClaudeKey.isSet { return .claude }
+        return nil
+    }
+
+    static var isAvailable: Bool { engine != nil }
 
     func parse(_ transcript: String, known: [ShoppingItem]) async {
         let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard Self.isAvailable, !text.isEmpty, text != source else { return }
+        guard let engine = Self.engine, !text.isEmpty, text != source else { return }
+        let own = known.sorted { $0.timesBought > $1.timesBought }.prefix(40).map(\.name)
+        isWorking = true
+        defer { isWorking = false }
+        let raw: [(String, String)]?
+        switch engine {
+        case .apple: raw = await apple(text, own: own)
+        case .claude: raw = await claude(text, own: own)
+        }
+        guard !Task.isCancelled else { return }
+        guard let raw else { items = nil; return }   // fall back to the built-in rules
+        var seen = Set<String>()
+        items = raw.compactMap { (name: String, note: String) -> (name: String, note: String)? in
+            let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { return nil }
+            let matched = GroceryCatalog.baseName(trimmed, known: known) ?? (trimmed.prefix(1).uppercased() + trimmed.dropFirst())
+            guard seen.insert(ShoppingItem.key(matched)).inserted else { return nil }
+            return (matched, note.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+        source = text
+    }
+
+    private func claude(_ text: String, own: [String]) async -> [(String, String)]? {
+        guard let key = ClaudeKey.value else { return nil }
+        do {
+            let result = try await ClaudeShoppingClient.parse(text, own: own, key: key)
+            problem = nil
+            return result.map { ($0.name, $0.note) }
+        } catch is CancellationError {
+            return nil
+        } catch let error as URLError where error.code == .cancelled {
+            return nil
+        } catch let error as URLError {
+            problem = error.code == .notConnectedToInternet ? "Bez internetu, seznam je podle vlastních pravidel." : nil
+            return nil
+        } catch {
+            problem = (error as? LocalizedError)?.errorDescription
+            return nil
+        }
+    }
+
+    private func apple(_ text: String, own: [String]) async -> [(String, String)]? {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
-            isWorking = true
-            defer { isWorking = false }
-            let own = known.sorted { $0.timesBought > $1.timesBought }.prefix(40).map(\.name)
             let ownLine = own.isEmpty ? "" : " The family usually buys: \(own.joined(separator: ", ")). Prefer these exact names."
             do {
                 let session = LanguageModelSession(instructions: """
@@ -40,21 +91,13 @@ final class ShoppingAIParser {
                 let response = try await session.respond(
                     to: "Spoken request: \"\(text)\".\(ownLine)",
                     generating: GeneratedShopping.self)
-                guard !Task.isCancelled else { return }
-                var seen = Set<String>()
-                items = response.content.items.compactMap { item in
-                    let raw = item.name.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !raw.isEmpty else { return nil }
-                    let name = GroceryCatalog.baseName(raw, known: known) ?? (raw.prefix(1).uppercased() + raw.dropFirst())
-                    guard seen.insert(ShoppingItem.key(name)).inserted else { return nil }
-                    return (name, item.note.trimmingCharacters(in: .whitespacesAndNewlines))
-                }
-                source = text
+                return response.content.items.map { ($0.name, $0.note) }
             } catch {
-                items = nil   // fall back to the built-in rules
+                return nil
             }
         }
         #endif
+        return nil
     }
 }
 
