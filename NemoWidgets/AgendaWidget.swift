@@ -192,7 +192,12 @@ struct AgendaWidgetView: View {
                     .font(.headline).frame(maxWidth: .infinity)
                 Spacer()
             } else {
-                ForEach(entry.items.prefix(limit)) { item in itemRow(item) }
+                let shown = Array(entry.items.prefix(limit))
+                ForEach(Array(shown.enumerated()), id: \.element.id) { index, item in
+                    // A little gap where a new category starts (návyky, domov, připomínky).
+                    itemRow(item)
+                        .padding(.top, index > 0 && shown[index - 1].kind != item.kind ? 7 : 0)
+                }
                 if entry.items.count > limit {
                     Text("a další \(entry.items.count - limit)…").font(.caption).foregroundStyle(.secondary)
                 }
