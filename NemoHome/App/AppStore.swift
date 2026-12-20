@@ -754,8 +754,21 @@ final class AppStore {
 
     /// The seasonal challenge to offer on Today, if any.
     var seasonalChallenge: SeasonalChallenge? {
-        SeasonalChallenge.offer(on: today, answered: answeredChallenges,
+        // Someone else already accepted the running challenge: offer it to join, unless I'm in.
+        if let room = rooms.first(where: { $0.isActiveChallenge(on: today) }) {
+            guard let key = room.challengeKey, !answeredChallenges.contains(key),
+                  !SeasonalChallenge.participants(of: room, planner: planner).contains(me.id) else { return nil }
+            return SeasonalChallenge.byID(room.challengeID)
+        }
+        return SeasonalChallenge.offer(on: today, answered: answeredChallenges,
                                 existingTitles: Set(planner.activeTasks.map { $0.title.lowercased() }), rooms: rooms)
+    }
+
+    /// Who already accepted the running challenge (to show "Matěj už se přidal").
+    var challengeParticipants: [HouseholdMember] {
+        guard let room = rooms.first(where: { $0.isActiveChallenge(on: today) }) else { return [] }
+        let ids = SeasonalChallenge.participants(of: room, planner: planner)
+        return activeMembers.filter { ids.contains($0.id) }
     }
 
     private func answer(_ challenge: SeasonalChallenge) {
@@ -770,10 +783,19 @@ final class AppStore {
         let plan = challenge.plan(on: today)
         guard let key = challenge.key(on: today), let bigDay = challenge.activeDay(on: today) else { return }
         answer(challenge)
+        // Already accepted by someone else: join them, so the chores belong to both.
+        if let room = rooms.first(where: { $0.challengeKey == key }) {
+            perform("\(challenge.emoji) Přidáno k výzvě: \(challenge.title)") { planner in
+                try SeasonalChallenge.join(room, member: me.id, planner: &planner, today: today)
+            }
+            successTick += 1
+            return
+        }
         let room = challengeRoom(challenge, key: key, endsOn: bigDay)
         perform("\(challenge.emoji) Výzva přijata: \(challenge.title)") { planner in
             for item in plan {
-                var task = TaskItem(kind: .home, title: item.chore.title, roomID: room.id, isShared: true)
+                var task = TaskItem(kind: .home, title: item.chore.title, roomID: room.id,
+                                    assigneeIDs: [me.id], isShared: true)
                 task.createdBy = me.id
                 _ = planner.addTask(task, date: item.date, lastDone: nil, actor: me.id, today: today)
             }

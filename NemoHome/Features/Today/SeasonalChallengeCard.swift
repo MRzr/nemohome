@@ -21,6 +21,16 @@ struct SeasonalChallengeCard: View {
             Text(challenge.intro)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
+            let joined = store.challengeParticipants
+            if !joined.isEmpty {
+                HStack(spacing: 6) {
+                    HStack(spacing: -7) {
+                        ForEach(joined) { member in MemberAvatar(member: member, size: 22) }
+                    }
+                    Text(Czech.list(joined.map(\.displayName)) + (joined.count == 1 ? " už výzvu přijal(a). Přidáš se?" : " už výzvu přijali. Přidáš se?"))
+                        .font(.footnote.weight(.medium))
+                }
+            }
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(Array(plan.prefix(showAll ? plan.count : 3).enumerated()), id: \.offset) { _, item in
                     HStack(spacing: 6) {
@@ -43,7 +53,7 @@ struct SeasonalChallengeCard: View {
                 Button {
                     withAnimation { store.acceptChallenge(challenge) }
                 } label: {
-                    Text("Přijmout výzvu")
+                    Text(store.challengeParticipants.isEmpty ? "Přijmout výzvu" : "Přidat se")
                         .font(.subheadline.weight(.semibold))
                         .padding(.horizontal, 14).padding(.vertical, 7)
                         .background(Theme.home.opacity(0.2), in: Capsule())

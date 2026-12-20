@@ -67,16 +67,27 @@ final class ShoppingDictationTests: XCTestCase {
         XCTAssertEqual(ShoppingList.splitNote("mléko").name, "mléko")
 
         let parsed = ShoppingList.parseDictation("Dvě mléka, rohlíky a banány a pak taky kávu. 2 kila mouky")
-        XCTAssertEqual(parsed.map(\.name), ["mléka", "rohlíky", "banány", "kávu", "mouky"])
-        XCTAssertEqual(parsed.map(\.note), ["2×", "", "", "", "2 kila"])
+        XCTAssertEqual(parsed.map(\.name), ["Mléko", "Rohlíky", "Banány", "Káva", "Mouka"])
+        XCTAssertEqual(parsed.map(\.note), ["2 ks", "", "", "", "2 kg"])
 
         var items: [ShoppingItem] = []
         for p in parsed { ShoppingList.add(p.name, note: p.note, to: &items, by: nil) }
-        XCTAssertEqual(items.first?.note, "2×")
+        XCTAssertEqual(items.first?.note, "2 ks")
         XCTAssertEqual(items.first?.category, .dairy)
         // Re-adding without a note keeps the old note.
-        ShoppingList.add("mléka", note: "", to: &items, by: nil)
-        XCTAssertEqual(items.first?.note, "2×")
+        ShoppingList.add("Mléko", note: "", to: &items, by: nil)
+        XCTAssertEqual(items.first?.note, "2 ks")
+    }
+
+    func testDictationLeadInAndWordForms() {
+        let parsed = ShoppingList.parseDictation("Chci koupit tuňáka, rýži a 2 mléka")
+        XCTAssertEqual(parsed.map(\.name), ["Tuňák", "Rýže", "Mléko"])
+        XCTAssertEqual(parsed.map(\.note), ["", "", "2 ks"])
+
+        let own = ShoppingItem(name: "Kombucha", emoji: "🫖", category: .drinks, isOnList: false)
+        let more = ShoppingList.parseDictation("potřebuju ještě kombuchu a dvě hladké mouky", known: [own])
+        XCTAssertEqual(more.map(\.name), ["Kombucha", "Hladká mouka"])
+        XCTAssertEqual(more.map(\.note), ["", "2 ks"])
     }
 }
 

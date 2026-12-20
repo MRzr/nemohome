@@ -19,6 +19,10 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.17.2 – spolehlivější diktování, výzva pro toho, kdo ji přijme
+- Diktování nákupu: vynechá úvod („chci koupit“, „potřebuju“…), vrací tvary do 1. pádu podle vlastních položek a katalogu („tuňáka“ → Tuňák, „rýži“ → Rýže), číslo dá do poznámky jako „2 ks“; rozpoznávání dostane nápovědu se jmény položek.
+- Sezónní výzva: úkoly dostane ten, kdo ji přijal; když ji přijme i druhý, karta ukáže „X už výzvu přijal(a). Přidáš se?“ a po přijetí jsou úkoly přiřazené oběma.
+
 ### Verze 0.17.1 – ranní souhrn jako seznam, přehlednější widget
 - Ranní souhrn ve stylu „Výpis“ má každou položku na vlastním řádku (• …) pod nadpisem kategorie; stejný úkol ve více místnostech se ukáže jednou s „(3×)“.
 - Widget s úkoly má mezeru mezi kategoriemi (návyky, domov, připomínky).

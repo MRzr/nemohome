@@ -177,6 +177,32 @@ public struct SeasonalChallenge: Identifiable, Hashable, Sendable {
 
     public static func byID(_ id: String?) -> SeasonalChallenge? { all.first { $0.id == id } }
 
+    /// Who took part in a challenge room: the chores' assignees (a chore with nobody assigned,
+    /// from before 0.17.2, belongs to whoever accepted it).
+    public static func participants(of room: Room, planner: Planner) -> Set<UUID> {
+        var people = Set<UUID>()
+        for task in planner.tasks where task.roomID == room.id && !task.isDeleted {
+            if task.assigneeIDs.isEmpty, let creator = task.createdBy { people.insert(creator) }
+            people.formUnion(task.assigneeIDs)
+        }
+        return people
+    }
+
+    /// A second person accepts the same challenge: they are added to every chore in its room,
+    /// so whoever accepted it has the chores (one person alone, or both).
+    public static func join(_ room: Room, member: UUID, planner: inout Planner, today: LocalDate) throws {
+        for task in planner.tasks where task.roomID == room.id && !task.isDeleted {
+            var updated = task
+            if updated.assigneeIDs.isEmpty, let creator = updated.createdBy { updated.assigneeIDs = [creator] }
+            guard !updated.assigneeIDs.contains(member) else {
+                if updated != task { try planner.updateTask(updated, today: today, by: member) }
+                continue
+            }
+            updated.assigneeIDs.append(member)
+            try planner.updateTask(updated, today: today, by: member)
+        }
+    }
+
     /// How a challenge room is doing: chores done of all, and whether it's complete.
     public static func progress(of room: Room, planner: Planner) -> (done: Int, total: Int, skipped: Int) {
         let ids = Set(planner.tasks.filter { $0.roomID == room.id && !$0.isDeleted }.map(\.id))
