@@ -19,6 +19,13 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.18.0 – věrnostní karty
+- Nákup › **Věrnostní karty**: pastelové dlaždice v barvě obchodu, filtr podle druhu obchodu (Supermarkety, Drogerie, Lékárny…), dlaždice „+ Karta“.
+- Přidání vyfocením nebo z galerie; čárový/QR kód a název obchodu se přečtou přímo v telefonu (Vision). Jde i jen opsat číslo.
+- Klepnutí ukáže kartu přes celou obrazovku s ostrým kódem (EAN kreslí appka sama, QR/Code 128/PDF417/Aztec přes Core Image) a jasem na maximum.
+- U karty jde vybrat pobočky v okolí (Apple Mapy); když k nim přijdeš, přijde upozornění „Jsi u obchodu… Nechceš použít kartu?“ a klepnutí kartu otevře. Sleduje iOS (max. 20 nejbližších poboček), stačí poloha „Při používání“.
+- Karta je sdílená s domácností, nebo jen tvoje (přepínač v úpravách). Nový druh záznamu `loyaltyCard`, bez změny CloudKit schématu.
+
 ### Verze 0.17.4 – mazání položek z nabídky
 - Dlouhé podržení dlaždice v „Potraviny a další“ → „Smazat z nabídky“: položka zmizí z katalogu, návrhů i „Naposledy nakupované“ pro celou domácnost. Smazání vestavěné položky ji skryje, vlastní položka se odstraní.
 - Pod katalogem „Smazané položky (N)“ vrátí skryté zpět; napsat nebo nadiktovat ji jménem ji vrátí taky.

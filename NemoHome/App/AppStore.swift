@@ -25,6 +25,9 @@ final class AppStore {
     var shopping: [ShoppingItem] = []
     /// Birthdays, name days and anniversaries.
     var occasions: [Occasion] = []
+    var loyaltyCards: [LoyaltyCard] = []
+    /// Set by a tap on a "you're at the shop" notification: that card is shown full screen.
+    var openCardID: UUID?
     var today: LocalDate
     var toast: Toast?
     /// Bumped on every completion; drives the success haptic.
@@ -102,6 +105,7 @@ final class AppStore {
         nudges = state.nudges
         shopping = state.shopping
         occasions = state.occasions
+        loyaltyCards = state.loyaltyCards
 
         // 0.10: telling you when someone else finishes a household chore is on by default.
         if !UserDefaults.standard.bool(forKey: "sharedChangesOn10") {
@@ -172,7 +176,8 @@ final class AppStore {
     private var currentState: NemoState {
         NemoState(planner: planner, household: household, members: members, rooms: rooms,
                   categories: categories, notificationSettings: notificationSettings,
-                  nudges: nudges.filter { $0.isFresh() }, shopping: shopping, occasions: occasions)
+                  nudges: nudges.filter { $0.isFresh() }, shopping: shopping, occasions: occasions,
+                  loyaltyCards: loyaltyCards)
     }
 
     @discardableResult
@@ -215,6 +220,7 @@ final class AppStore {
     func scheduleNotifications() {
         NotificationScheduler.reschedule(planner: planner, settings: notificationSettings, today: today, memberID: me.id,
                                          shopping: shopping, occasions: occasions)
+        LoyaltyReminders.shared.refresh(visibleLoyaltyCards)
     }
 
     /// Picks up changes made elsewhere (ticking something off in a widget).
@@ -259,6 +265,7 @@ final class AppStore {
         nudges = state.nudges
         shopping = state.shopping
         occasions = state.occasions
+        loyaltyCards = state.loyaltyCards
         // What someone else did in the shared household (arrives through iCloud).
         // (Not when a whole household just arrived after joining: that isn't news, it's everything.)
         if before.household.id == state.household.id {
@@ -297,6 +304,7 @@ final class AppStore {
         nudges = state.nudges
         shopping = state.shopping
         occasions = state.occasions
+        loyaltyCards = state.loyaltyCards
         if let meID = backup.meID, members.contains(where: { $0.id == meID }) { chooseMe(meID) }
         if save() {
             show("Záloha obnovena: \(Czech.count(planner.habits.count, "návyk", "návyky", "návyků")), "
@@ -1098,6 +1106,37 @@ final class AppStore {
         }
         save()
         show("\(o.kind.emoji) Uloženo: \(o.name)", undo: false)
+    }
+
+    // MARK: - Loyalty cards
+
+    /// Shared cards plus my own private ones, in their order.
+    var visibleLoyaltyCards: [LoyaltyCard] {
+        loyaltyCards.filter { $0.isSharedWithHousehold || $0.addedBy == nil || $0.addedBy == me.id }
+            .sorted { ($0.sortIndex, $0.name.lowercased()) < ($1.sortIndex, $1.name.lowercased()) }
+    }
+
+    func saveLoyaltyCard(_ card: LoyaltyCard) {
+        var c = card
+        c.name = c.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        c.code = c.code?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if c.code?.isEmpty == true { c.code = nil; c.symbology = nil }
+        guard !c.name.isEmpty else { return }
+        if let i = loyaltyCards.firstIndex(where: { $0.id == c.id }) {
+            loyaltyCards[i] = c
+        } else {
+            c.addedBy = me.id
+            c.addedAt = Date()
+            c.sortIndex = (loyaltyCards.map(\.sortIndex).max() ?? 0) + 1
+            loyaltyCards.append(c)
+        }
+        save()
+        show("💳 Uloženo: \(c.name)", undo: false)
+    }
+
+    func deleteLoyaltyCard(_ card: LoyaltyCard) {
+        loyaltyCards.removeAll { $0.id == card.id }
+        save()
     }
 
     func deleteOccasion(_ occasion: Occasion) {

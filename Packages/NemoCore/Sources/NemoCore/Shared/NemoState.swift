@@ -15,10 +15,13 @@ public struct NemoState: Codable, Sendable {
     public var shopping: [ShoppingItem]
     /// Birthdays, name days and anniversaries (shared with the household).
     public var occasions: [Occasion]
+    /// Store loyalty cards kept with the shopping list (shared with the household).
+    public var loyaltyCards: [LoyaltyCard]
 
     public init(planner: Planner, household: Household, members: [HouseholdMember], rooms: [Room],
                 categories: [Category], notificationSettings: NotificationSettings, nudges: [FishNudge] = [],
-                shopping: [ShoppingItem] = [], occasions: [Occasion] = []) {
+                shopping: [ShoppingItem] = [], occasions: [Occasion] = [],
+                loyaltyCards: [LoyaltyCard] = []) {
         self.planner = planner
         self.household = household
         self.members = members
@@ -28,10 +31,11 @@ public struct NemoState: Codable, Sendable {
         self.nudges = nudges
         self.shopping = shopping
         self.occasions = occasions
+        self.loyaltyCards = loyaltyCards
     }
 
     private enum CodingKeys: String, CodingKey {
-        case planner, household, members, rooms, categories, notificationSettings, nudges, shopping, occasions
+        case planner, household, members, rooms, categories, notificationSettings, nudges, shopping, occasions, loyaltyCards
     }
 
     // Files and backups from before 0.12.1 have no fish.
@@ -46,6 +50,7 @@ public struct NemoState: Codable, Sendable {
         nudges = try c.decodeIfPresent([FishNudge].self, forKey: .nudges) ?? []
         shopping = try c.decodeIfPresent([ShoppingItem].self, forKey: .shopping) ?? []
         occasions = try c.decodeIfPresent([Occasion].self, forKey: .occasions) ?? []
+        loyaltyCards = try c.decodeIfPresent([LoyaltyCard].self, forKey: .loyaltyCards) ?? []
     }
 
     /// The person using this device (chosen per device, see `NemoStorage.deviceMemberID`).

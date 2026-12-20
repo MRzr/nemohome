@@ -83,6 +83,11 @@ struct RootView: View {
             await NotificationScheduler.requestPermission()
             store.scheduleNotifications()
         }
+        .fullScreenCover(item: Binding(
+            get: { store.openCardID.flatMap { id in store.loyaltyCards.first { $0.id == id } } },
+            set: { if $0 == nil { store.openCardID = nil } })) { card in
+            LoyaltyCardDetail(card: card)
+        }
         .sheet(isPresented: Binding(get: { store.needsIdentity }, set: { _ in })) {
             WhoAmIView()
         }

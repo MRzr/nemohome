@@ -24,6 +24,15 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         async -> UNNotificationPresentationOptions {
         [.banner, .list, .sound]
     }
+
+    /// A tap on "Jsi u Albertu" opens that card.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        guard let raw = response.notification.request.content.userInfo["cardID"] as? String,
+              let id = UUID(uuidString: raw) else { return }
+        await MainActor.run {
+            AppStore.live?.openCardID = id
+        }
+    }
 }
 
 final class SceneDelegate: NSObject, UIWindowSceneDelegate {
