@@ -1050,8 +1050,28 @@ final class AppStore {
         save()
     }
 
+    /// Deleting a built-in thing hides it from the catalogue (it would come back otherwise);
+    /// the household's own things are removed.
     func deleteShoppingItem(_ item: ShoppingItem) {
-        shopping.removeAll { $0.id == item.id }
+        ShoppingList.hide(name: item.name, emoji: item.emoji, category: item.category, in: &shopping)
+        save()
+    }
+
+    /// A catalogue tile nobody has used yet: "Smazat" hides it for the whole household.
+    func hideFromCatalog(_ entry: GroceryCatalog.Entry) {
+        ShoppingList.hide(name: entry.name, emoji: entry.emoji, category: entry.category, in: &shopping)
+        save()
+    }
+
+    /// Brings a hidden thing back to the catalogue.
+    func unhide(_ item: ShoppingItem) {
+        guard let i = shopping.firstIndex(where: { $0.id == item.id }) else { return }
+        if shopping[i].lastBoughtAt == nil && shopping[i].catalogName == nil
+            && GroceryCatalog.entries.contains(where: { ShoppingItem.key($0.name) == item.key }) {
+            shopping.remove(at: i)   // never used: the plain catalogue tile is enough
+        } else {
+            shopping[i].hiddenFromCatalog = nil
+        }
         save()
     }
 

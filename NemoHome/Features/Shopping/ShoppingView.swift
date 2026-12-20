@@ -292,6 +292,9 @@ struct ShoppingView: View {
                                                                           category: entry.category, isOnList: false,
                                                                           catalogName: entry.name)
                                         } label: { Label("Upravit", systemImage: "pencil") }
+                                        Button(role: .destructive) {
+                                            withAnimation { store.hideFromCatalog(entry) }
+                                        } label: { Label("Smazat z nabídky", systemImage: "trash") }
                                     }
                                 }
                             }
@@ -320,6 +323,21 @@ struct ShoppingView: View {
                     .padding(12)
                     .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
                 }
+            }
+            let hidden = ShoppingList.hidden(store.shopping)
+            if !hidden.isEmpty {
+                Menu {
+                    Section("Vrátit do nabídky") {
+                        ForEach(hidden) { item in
+                            Button("\(item.emoji) \(item.name)") { withAnimation { store.unhide(item) } }
+                        }
+                    }
+                } label: {
+                    Label("Smazané položky (\(hidden.count))", systemImage: "arrow.uturn.backward")
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 4)
             }
         }
     }

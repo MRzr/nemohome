@@ -101,6 +101,24 @@ final class GroceryAisleTests: XCTestCase {
         }
     }
 
+    func testDeletedCatalogueItemStaysAwayUntilAddedAgain() {
+        let diapers = GroceryCatalog.entries.first { $0.name == "Plenky" }!
+        var items: [ShoppingItem] = []
+        ShoppingList.hide(name: diapers.name, emoji: diapers.emoji, category: diapers.category, in: &items)
+        XCTAssertFalse(GroceryCatalog.aisle(diapers.category, known: items).contains { $0.name == "Plenky" })
+        XCTAssertFalse(GroceryCatalog.suggestions(for: "plen", known: items).contains { $0.name == "Plenky" })
+        XCTAssertEqual(ShoppingList.hidden(items).map(\.name), ["Plenky"])
+        // Adding it by name brings it back.
+        ShoppingList.add("plenky", to: &items, by: nil)
+        XCTAssertTrue(ShoppingList.hidden(items).isEmpty)
+        XCTAssertTrue(GroceryCatalog.aisle(diapers.category, known: items).contains { $0.name == "Plenky" })
+
+        // The household's own thing is simply removed.
+        items.append(ShoppingItem(name: "Kombucha", emoji: "🫖", category: .drinks, isOnList: false))
+        ShoppingList.hide(name: "Kombucha", emoji: "🫖", category: .drinks, in: &items)
+        XCTAssertFalse(items.contains { $0.name == "Kombucha" })
+    }
+
     func testCustomItemShowsFirstInItsAisle() {
         let custom = ShoppingItem(name: "Kombucha", emoji: "🫖", category: .drinks, isOnList: false)
         let drinks = GroceryCatalog.aisle(.drinks, known: [custom])
