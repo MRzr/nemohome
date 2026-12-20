@@ -468,6 +468,50 @@ public enum Goals {
         ]
     }()
 
+    /// Word roots (no accents) → an Apple icon, checked in order. "Uběhnout půlmaraton" → figure.run.
+    static let symbolHints: [(roots: [String], symbol: String)] = [
+        (["behat", "behu", "beh ", "uběh", "ubehn", "maraton", "pulmaraton", "km"], "figure.run"),
+        (["kolo", "kole", "cyklo"], "bicycle"),
+        (["plav", "bazen"], "figure.pool.swim"),
+        (["joga", "jogu", "medit", "klid", "stres", "mindful"], "figure.mind.and.body"),
+        (["posilov", "cvic", "fitk", "fitness", "sval", "kliky", "drep", "trenink"], "dumbbell.fill"),
+        (["hory", "hor ", "turist", "vrchol", "vylez", "vyslap"], "mountain.2.fill"),
+        (["zhubn", "kil", "vaha", "vahu", "dieta", "jist", "jidl", "zdrav", "cukr", "sladk"], "fork.knife"),
+        (["vod", "pit", "napit"], "drop.fill"),
+        (["spat", "spanek", "spank", "vyspat", "postel", "vstav"], "bed.double.fill"),
+        (["alkohol", "piti", "pivo", "vino"], "wineglass"),
+        (["kour", "cigaret"], "nosign"),
+        (["telefon", "mobil", "socialni", "instagram", "obrazovk", "detox"], "iphone.slash"),
+        (["cist", "knih", "precist"], "book.fill"),
+        (["jazyk", "anglic", "nemc", "spanel", "franc", "italsk", "slovick"], "character.bubble.fill"),
+        (["skol", "studi", "zkousk", "kurz", "certifik", "naucit", "uceni"], "graduationcap.fill"),
+        (["hudb", "kytar", "klavir", "zpiv", "nastroj"], "music.note"),
+        (["kresl", "malov", "obraz", "tvor"], "paintbrush.fill"),
+        (["fot"], "camera.fill"),
+        (["usetr", "spor", "penez", "korun", "kc", "dluh", "investic", "rozpoc", "financ"], "banknote.fill"),
+        (["prac", "kariér", "karier", "povys", "firm", "podnik", "klient"], "briefcase.fill"),
+        (["cest", "dovolen", "vylet", "navstiv", "zem", "mest"], "airplane"),
+        (["dum", "domu", "byt", "uklid", "rekonstr", "zahrad", "vyklid", "declutter"], "house.fill"),
+        (["rodin", "dite", "deti", "partner", "manzel", "rodic", "babick", "kamarad", "pratel"], "heart.fill"),
+        (["pes", "psa", "koc", "zvire"], "pawprint.fill"),
+        (["darek", "dark", "pomoc", "charit", "dobrovol"], "gift.fill"),
+        (["kvetin", "rostlin", "priroda", "les"], "leaf.fill"),
+        (["varit", "vareni", "recept", "pect"], "frying.pan.fill"),
+    ]
+
+    /// An icon that fits the goal's words; nil when nothing fits (keep what is there).
+    public static func suggestedSymbol(for title: String) -> String? {
+        let key = " " + title.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "cs_CZ"))
+            .lowercased() + " "
+        for hint in symbolHints {
+            for root in hint.roots {
+                let folded = root.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+                if key.contains(" " + folded) { return hint.symbol }
+            }
+        }
+        return nil
+    }
+
     /// Pastel colours to pick from.
     public static let colors = ["#F28C38", "#FF8FA3", "#9B7BE0", "#4C9BF5", "#5AA6E0", "#22B5A5", "#2EA86B", "#E8A23A", "#E5484D"]
     public static let symbols = ["target", "flag.fill", "star.fill", "book.fill", "figure.run", "dumbbell.fill",

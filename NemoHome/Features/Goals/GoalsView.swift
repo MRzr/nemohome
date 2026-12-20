@@ -931,6 +931,8 @@ struct GoalEditor: View {
     @State private var nextPeriod = false
     @State private var newStep = ""
     @State private var pickingSymbol = false
+    /// Once an icon is picked by hand, the title no longer changes it.
+    @State private var chosenByHand = false
 
     private var isNew: Bool { !store.goals.contains { $0.id == goal.id } }
 
@@ -960,33 +962,32 @@ struct GoalEditor: View {
 
                 Section {
                     TextField("Co chceš dokázat?", text: $goal.title).font(.title3)
+                        .onChange(of: goal.title) { _, title in
+                            if !chosenByHand, let symbol = Goals.suggestedSymbol(for: title) { goal.symbol = symbol }
+                        }
                     TextField("Proč je to pro tebe důležité?", text: $goal.why, axis: .vertical)
                         .lineLimit(1...3)
                 }
 
                 Section("Vzhled") {
-                    HStack {
-                        Spacer()
-                        GoalIconBadge(symbol: goal.symbol, colorHex: goal.colorHex, size: 64)
-                        Spacer()
-                    }
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 12) {
-                        ForEach(Goals.symbols, id: \.self) { symbol in
-                            Button { goal.symbol = symbol } label: {
-                                GoalIconBadge(symbol: symbol, colorHex: goal.colorHex, size: 40)
-                                    .opacity(goal.symbol == symbol ? 1 : 0.55)
-                                    .overlay(RoundedRectangle(cornerRadius: 40 * 0.26 + 3, style: .continuous)
-                                        .stroke(Color.primary, lineWidth: goal.symbol == symbol ? 2.5 : 0)
-                                        .padding(-3))
+                    // No grid of icons (her wish): Nemo picks one from the goal's words.
+                    // Tap the icon to choose another by hand.
+                    Button { pickingSymbol = true } label: {
+                        HStack(spacing: 14) {
+                            GoalIconBadge(symbol: goal.symbol, colorHex: goal.colorHex, size: 56)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(chosenByHand ? "Vlastní ikonka" : "Ikonku vybírá Nemo podle názvu")
+                                    .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                                Text("Klepnutím ji změníš").font(.caption).foregroundStyle(.secondary)
                             }
-                            .buttonStyle(.plain)
+                            Spacer()
                         }
                     }
-                    Button { pickingSymbol = true } label: {
-                        Label("Další ikonky…", systemImage: "square.grid.3x3.fill")
-                    }
+                    .buttonStyle(.plain)
                     .sheet(isPresented: $pickingSymbol) {
-                        GoalSymbolPicker(symbol: $goal.symbol, colorHex: goal.colorHex)
+                        GoalSymbolPicker(symbol: Binding(get: { goal.symbol },
+                                                         set: { goal.symbol = $0; chosenByHand = true }),
+                                         colorHex: goal.colorHex)
                     }
                     HStack {
                         ForEach(Goals.colors, id: \.self) { hex in

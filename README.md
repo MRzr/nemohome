@@ -19,6 +19,10 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.22.11 – ikonku cíle vybírá Nemo
+
+- V editoru cíle už není mřížka ikonek. Nemo vybere Apple ikonku podle toho, co napíšeš („Uběhnout půlmaraton“ → běžec, „Ušetřit 50 000 Kč“ → bankovka, `Goals.suggestedSymbol`). Klepnutím na ikonku si můžeš vybrat jinou ručně.
+
 ### Verze 0.22.10 – víc Apple ikonek u cílů
 
 - V editoru cíle „Další ikonky…“: asi 140 Apple ikonek (SF Symbols) po tématech (Sport, Zdraví, Peníze, Učení, Domov, Cesty, Návyky) s hledáním.
