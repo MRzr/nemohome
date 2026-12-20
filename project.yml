@@ -38,16 +38,17 @@ targets:
       base:
         PRODUCT_NAME: NEMO home
         PRODUCT_BUNDLE_IDENTIFIER: cz.nemohome.app
-        MARKETING_VERSION: 0.18.2
+        MARKETING_VERSION: 0.19.0
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: NEMO home
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_UIRequiresFullScreen: NO
         INFOPLIST_KEY_CFBundleDevelopmentRegion: cs
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
@@ -88,10 +89,10 @@ targets:
       base:
         PRODUCT_NAME: NemoWidgets
         PRODUCT_BUNDLE_IDENTIFIER: cz.nemohome.app.widgets
-        MARKETING_VERSION: 0.18.2
+        MARKETING_VERSION: 0.19.0
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: ""
         SKIP_INSTALL: YES

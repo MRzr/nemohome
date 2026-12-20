@@ -19,6 +19,9 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.19.0 – verze pro iPad
+- Aplikace i widgety běží nativně na iPadu (všechny orientace, Split View). Na iPadu se záložky dají přepnout na postranní panel; obrazovky používají široké rozložení podle šířky okna.
+
 ### Verze 0.18.2 – vypínání funkcí, čistší karty
 - Nastavení › Funkce: každý si v telefonu může vypnout Nákupní seznam, Věrnostní karty, Narozeniny a výročí, Sezónní výzvy, Akvárko, Týden s Nemem a Nápady od Nema (data zůstávají). Bez nákupu mají karty vlastní záložku. Každá nová funkce dostane svůj přepínač.
 - Karty se z Nákupu otevírají rovnou přes celou obrazovku.
