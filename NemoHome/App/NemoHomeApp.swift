@@ -50,6 +50,8 @@ struct RootView: View {
             }
             Tab("Statistiky", systemImage: "chart.bar.fill", value: AppTab.statistics) { StatisticsView() }
         }
+        // iPad: tabs at the top that can turn into a sidebar; iPhone keeps the tab bar.
+        .tabViewStyle(.sidebarAdaptable)
         .onChange(of: shoppingOn || cardsOn) { _, any in if !any && tab == .shopping { tab = .today } }
         // Bubbles in the background pop when tapped (alongside whatever else the tap does).
         .simultaneousGesture(SpatialTapGesture(coordinateSpace: .global).onEnded { tap in
