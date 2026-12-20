@@ -390,6 +390,7 @@ extension RoomDetailView {
 
 struct MembersView: View {
     @Environment(AppStore.self) private var store
+    @AppStorage(AppFeature.occasions.key) private var occasionsOn = true
     /// Sections (member id, or nil for "Kdokoli") that also show the coming days.
     @State private var showingFuture: Set<UUID?> = []
 
@@ -433,8 +434,10 @@ struct MembersView: View {
                 }
             }
             Section {
-                NavigationLink { OccasionsView() } label: {
-                    Label("Narozeniny a výročí", systemImage: "gift")
+                if occasionsOn {
+                    NavigationLink { OccasionsView() } label: {
+                        Label("Narozeniny a výročí", systemImage: "gift")
+                    }
                 }
                 NavigationLink { HouseholdSettingsView() } label: {
                     Label("Pozvat do domácnosti", systemImage: "person.badge.plus")

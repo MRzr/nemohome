@@ -19,7 +19,7 @@ public enum NotificationPlanner {
 
     public static func plan(planner: Planner, settings: NotificationSettings, today: LocalDate, now: TimeOfDay,
                             memberID: UUID?, shopping: [ShoppingItem] = [], occasions: [Occasion] = [],
-                            days: Int = 7) -> [PlannedNotification] {
+                            weeklyReport: Bool = true, days: Int = 7) -> [PlannedNotification] {
         var result: [PlannedNotification] = []
         for offset in 0..<max(1, days) {
             let day = today.adding(days: offset)
@@ -61,7 +61,7 @@ public enum NotificationPlanner {
                 }
             }
 
-            if settings.morningSummaryEnabled && day.weekday == .sunday {
+            if weeklyReport && settings.morningSummaryEnabled && day.weekday == .sunday {
                 forDay.append(PlannedNotification(id: "nemo-plan-weekly-\(day)", title: "Týden s Nemem 🐠",
                                                   body: "Podívej se, jak se ti tento týden dařilo, a na jeden tip na příští.",
                                                   day: day, time: weeklyReportTime, thread: "summary"))

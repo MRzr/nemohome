@@ -84,6 +84,11 @@ struct TodayView: View {
     @AppStorage("todayShowDone") private var showDone = true
     /// Whose household tasks Today shows: "all", "me" (mine + anyone's) or a member's id.
     @AppStorage("todayPerson") private var person = "all"
+    @AppStorage(AppFeature.shopping.key) private var shoppingOn = true
+    @AppStorage(AppFeature.occasions.key) private var occasionsOn = true
+    @AppStorage(AppFeature.challenges.key) private var challengesOn = true
+    @AppStorage(AppFeature.tips.key) private var tipsOn = true
+    @AppStorage(AppFeature.weeklyReport.key) private var weeklyOn = true
     @State private var selected: LocalDate = .today()
     @State private var showSettings = false
     @State private var showSearch = false
@@ -105,7 +110,7 @@ struct TodayView: View {
                 .listRowBackground(Color.clear)
         }
         let toBuy = store.shopping.filter(\.isOnList).count
-        if toBuy > 0 {
+        if toBuy > 0 && shoppingOn {
             Section {
                 Button(action: openShopping) {
                     HStack(spacing: 10) {
@@ -123,16 +128,16 @@ struct TodayView: View {
             }
         }
         let soon = Occasions.upcoming(store.occasions, today: store.today)
-        if !soon.isEmpty {
+        if !soon.isEmpty && occasionsOn {
             Section { OccasionsSoonCard(soon: soon) }
         }
-        if store.showsWeeklyReport {
+        if weeklyOn && store.showsWeeklyReport {
             Section { WeeklyReportCard(report: store.weeklyReport) { store.closeWeeklyReport() } }
         }
-        if let challenge = store.seasonalChallenge {
+        if challengesOn, let challenge = store.seasonalChallenge {
             Section { SeasonalChallengeCard(challenge: challenge) }
         }
-        if let tip = store.frequencySuggestions.first {
+        if tipsOn, let tip = store.frequencySuggestions.first {
             Section { FrequencyTipCard(suggestion: tip) }
         }
         Section { CalendarPicker(selected: $selected) }

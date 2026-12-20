@@ -68,6 +68,12 @@ struct SettingsView: View {
                     }
                 }
 
+                Section("Funkce") {
+                    NavigationLink { FeaturesSettingsView() } label: {
+                        Label("Zapnout a vypnout funkce", systemImage: "switch.2")
+                    }
+                }
+
                 VacationSection()
 
                 Section("Data") {

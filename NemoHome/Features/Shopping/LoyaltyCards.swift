@@ -10,7 +10,7 @@ import NemoCore
 
 // MARK: - Tiles
 
-/// Opened from "Karty" at the top of the shopping tab.
+/// Opened full screen from "Karty" at the top of the shopping tab.
 struct LoyaltyCardsSheet: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -26,7 +26,19 @@ struct LoyaltyCardsSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Hotovo") { dismiss() } }
             }
         }
-        .presentationDetents([.medium, .large])
+    }
+}
+
+/// The cards as a tab of their own, for those who switched the shopping list off.
+struct LoyaltyCardsTab: View {
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LoyaltyCardsSection(inSheet: true).padding().padding(.bottom, 90)
+            }
+            .background(SeaBackground())
+            .navigationTitle("Věrnostní karty")
+        }
     }
 }
 
@@ -174,7 +186,7 @@ struct LoyaltyCardTile: View {
     }
 }
 
-/// The round badge: the card's photo when it has one, otherwise the first letter.
+/// The round badge like a shop logo: the shop's first letter in its colour on a white disc.
 struct CardBadge: View {
     let card: LoyaltyCard
     var size: CGFloat = 48
@@ -182,17 +194,11 @@ struct CardBadge: View {
     var body: some View {
         ZStack {
             Circle().fill(.white.opacity(0.3)).frame(width: size + 10, height: size + 10)
-            if let data = card.photo, let image = UIImage(data: data) {
-                Image(uiImage: image).resizable().scaledToFill()
-                    .frame(width: size, height: size)
-                    .clipShape(Circle())
-            } else {
-                Text(String(card.name.prefix(1)).uppercased())
-                    .font(.system(size: size * 0.5, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white)
-                    .frame(width: size, height: size)
-                    .background(Circle().fill(.white.opacity(0.25)))
-            }
+            Text(String(card.name.trimmingCharacters(in: .whitespaces).prefix(1)).uppercased())
+                .font(.system(size: size * 0.52, weight: .black, design: .rounded))
+                .foregroundStyle(Color(hex: card.colorHex).mix(with: .black, by: 0.08))
+                .frame(width: size, height: size)
+                .background(Circle().fill(.white))
         }
     }
 }
@@ -232,12 +238,6 @@ struct LoyaltyCardDetail: View {
                     .background(.white, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .padding(.horizontal)
 
-                    if card.canDrawCode, let data = card.photo, let image = UIImage(data: data) {
-                        Image(uiImage: image).resizable().scaledToFit()
-                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                            .padding(.horizontal, 32)
-                            .opacity(0.95)
-                    }
                 }
                 .padding(.vertical, 24)
             }
@@ -378,11 +378,12 @@ struct LoyaltyCardAdder: View {
         let result = await CardReader.read(image)
         reading = false
         let store = LoyaltyStores.guess(in: result.texts)
-        draft = LoyaltyCard(name: store?.name ?? "",
-                            colorHex: store?.colorHex ?? "#5B8DEF",
-                            code: result.code, symbology: result.symbology,
-                            photo: CardReader.thumbnail(image),
-                            category: store?.category)
+        var card = LoyaltyCard(name: store?.name ?? "",
+                               colorHex: store?.colorHex ?? "#5B8DEF",
+                               code: result.code, symbology: result.symbology,
+                               category: store?.category)
+        card.photo = CardReader.photoToKeep(for: card, result: result, original: image)
+        draft = card
     }
 }
 
@@ -392,11 +393,22 @@ enum CardReader {
         var code: String?
         var symbology: LoyaltyCard.Symbology?
         var texts: [String] = []
+        /// Just the barcode, cut out of the photo (JPEG), for codes the app can't redraw.
+        var codeImage: Data?
+    }
+
+    /// What photo a card keeps: none when the app redraws the code itself, the cut-out code
+    /// when it can't, and the whole (small) photo only when no code was found at all.
+    static func photoToKeep(for card: LoyaltyCard, result: Result, original: UIImage) -> Data? {
+        if card.canDrawCode { return nil }
+        if let crop = result.codeImage { return crop }
+        return card.code == nil ? thumbnail(original) : nil
     }
 
     static func read(_ image: UIImage) async -> Result {
-        guard let cg = image.cgImage else { return Result() }
-        let orientation = CGImagePropertyOrientation(image.imageOrientation)
+        // Upright and at most 2000 px, so Vision's boxes match the pixels we crop.
+        guard let cg = upright(image, maxSide: 2000).cgImage else { return Result() }
+        let orientation = CGImagePropertyOrientation.up
         return await Task.detached(priority: .userInitiated) {
             let barcodes = VNDetectBarcodesRequest()
             let text = VNRecognizeTextRequest()
@@ -413,6 +425,7 @@ enum CardReader {
             if let best, let payload = best.payloadStringValue {
                 result.code = payload
                 result.symbology = symbology(best.symbology)
+                result.codeImage = crop(cg, to: best.boundingBox)
             }
             return result
         }.value
@@ -427,6 +440,27 @@ enum CardReader {
         case .pdf417: return .pdf417
         case .aztec: return .aztec
         default: return .other
+        }
+    }
+
+    /// Cuts the code (Vision's normalised box, origin bottom-left) out of the photo with a margin.
+    nonisolated static func crop(_ cg: CGImage, to box: CGRect) -> Data? {
+        let w = CGFloat(cg.width), h = CGFloat(cg.height)
+        var rect = CGRect(x: box.minX * w, y: (1 - box.maxY) * h, width: box.width * w, height: box.height * h)
+        rect = rect.insetBy(dx: -rect.width * 0.08 - 12, dy: -rect.height * 0.15 - 12)
+            .intersection(CGRect(x: 0, y: 0, width: w, height: h))
+        guard !rect.isEmpty, let cut = cg.cropping(to: rect.integral) else { return nil }
+        return UIImage(cgImage: cut).jpegData(compressionQuality: 0.8)
+    }
+
+    /// The photo drawn upright (camera photos are often stored sideways) and scaled down.
+    static func upright(_ image: UIImage, maxSide: CGFloat) -> UIImage {
+        let scale = min(1, maxSide / max(image.size.width, image.size.height))
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: size))
         }
     }
 
@@ -532,17 +566,21 @@ struct LoyaltyCardEditor: View {
                 } footer: {
                     Text(card.code == nil ? "Kód se načte z fotky. Jde ho i opsat." : "Kód se ukáže velký a jasný pro čtečku u pokladny.")
                 }
-                Section("Fotka") {
-                    if let data = card.photo, let image = UIImage(data: data) {
+                Section {
+                    if card.canDrawCode {
+                        BarcodeView(card: card).frame(height: card.symbology == .qr || card.symbology == .aztec ? 140 : 80)
+                            .padding(.vertical, 6)
+                    } else if let data = card.photo, let image = UIImage(data: data) {
                         Image(uiImage: image).resizable().scaledToFit()
                             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
                     PhotosPicker(selection: $pickerItem, matching: .images) {
-                        Label(card.photo == nil ? "Přidat fotku z galerie" : "Vyměnit fotku", systemImage: "photo")
+                        Label("Načíst kód z fotky v galerii", systemImage: "barcode.viewfinder")
                     }
-                    if card.photo != nil {
-                        Button("Odebrat fotku", role: .destructive) { card.photo = nil }
-                    }
+                } header: {
+                    Text("Náhled kódu")
+                } footer: {
+                    Text("Kód se ukazuje překreslený digitálně, aby ho čtečka přečetla co nejlépe.")
                 }
                 Section {
                     ForEach(card.places ?? []) { place in
@@ -586,12 +624,12 @@ struct LoyaltyCardEditor: View {
                 guard let item else { return }
                 Task {
                     if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
-                        card.photo = CardReader.thumbnail(image)
-                        if card.code == nil {
-                            let result = await CardReader.read(image)
+                        let result = await CardReader.read(image)
+                        if result.code != nil {
                             card.code = result.code
                             card.symbology = result.symbology
                         }
+                        card.photo = CardReader.photoToKeep(for: card, result: result, original: image)
                     }
                     pickerItem = nil
                 }

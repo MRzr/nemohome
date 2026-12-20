@@ -8,6 +8,8 @@ struct StatisticsView: View {
     @Environment(AppStore.self) private var store
     @State private var isWide = false
     @State private var period = 30
+    @AppStorage(AppFeature.aquarium.key) private var aquariumOn = true
+    @AppStorage(AppFeature.weeklyReport.key) private var weeklyOn = true
 
     var body: some View {
         let today = store.today
@@ -69,7 +71,8 @@ extension StatisticsView {
             .pickerStyle(.segmented)
 
             SummaryCard(start: start, today: today, period: period)
-            AquariumCard()
+            if aquariumOn { AquariumCard() }
+            if weeklyOn {
             NavigationLink { WeeklyReportView() } label: {
                 HStack {
                     Text("🐠 Týden s Nemem").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
@@ -81,6 +84,7 @@ extension StatisticsView {
                 .softShadow()
             }
             .buttonStyle(.plain)
+            }
             ShellsCard()
         }
     }

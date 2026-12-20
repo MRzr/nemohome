@@ -33,16 +33,24 @@ struct RootView: View {
     @State private var tab: AppTab = .today
     @State private var quickAdd = false
     @AppStorage("shoppingBadge") private var shoppingBadge = true
+    @AppStorage(AppFeature.shopping.key) private var shoppingOn = true
+    @AppStorage(AppFeature.loyaltyCards.key) private var cardsOn = true
 
     var body: some View {
         TabView(selection: $tab) {
             Tab("Dnes", systemImage: "sun.max.fill", value: AppTab.today) { TodayView(openShopping: { tab = .shopping }) }
             Tab("Návyky", systemImage: "leaf.fill", value: AppTab.habits) { HabitsView() }
             Tab("Domov", systemImage: "house.fill", value: AppTab.home) { HomeView() }
-            Tab("Nákup", systemImage: "cart.fill", value: AppTab.shopping) { ShoppingView() }
-                .badge(shoppingBadge ? store.shopping.filter(\.isOnList).count : 0)
+            if shoppingOn {
+                Tab("Nákup", systemImage: "cart.fill", value: AppTab.shopping) { ShoppingView() }
+                    .badge(shoppingBadge ? store.shopping.filter(\.isOnList).count : 0)
+            } else if cardsOn {
+                // Cards without the shopping list get a tab of their own.
+                Tab("Karty", systemImage: "wallet.pass.fill", value: AppTab.shopping) { LoyaltyCardsTab() }
+            }
             Tab("Statistiky", systemImage: "chart.bar.fill", value: AppTab.statistics) { StatisticsView() }
         }
+        .onChange(of: shoppingOn || cardsOn) { _, any in if !any && tab == .shopping { tab = .today } }
         // Bubbles in the background pop when tapped (alongside whatever else the tap does).
         .simultaneousGesture(SpatialTapGesture(coordinateSpace: .global).onEnded { tap in
             BubbleField.shared.tap(at: tap.location, reduceMotion: reduceMotion)

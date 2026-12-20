@@ -11,6 +11,7 @@ struct ShoppingView: View {
     /// Only one aisle of the catalogue is open at a time.
     @State private var openAisle: GroceryCategory?
     @State private var showingCards = false
+    @AppStorage(AppFeature.loyaltyCards.key) private var cardsOn = true
     @State private var dictating = false
     @State private var creating: ShoppingItem?
     @State private var editingCatalog: ShoppingItem?
@@ -53,10 +54,12 @@ struct ShoppingView: View {
             .navigationTitle("Nákup")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { showingCards = true } label: {
-                        Label("Karty", systemImage: "wallet.pass.fill").labelStyle(.titleAndIcon)
+                    if cardsOn {
+                        Button { showingCards = true } label: {
+                            Label("Karty", systemImage: "wallet.pass.fill").labelStyle(.titleAndIcon)
+                        }
+                        .accessibilityLabel("Věrnostní karty")
                     }
-                    .accessibilityLabel("Věrnostní karty")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     ShareLink(item: ShoppingList.text(store.shopping)) {
@@ -65,7 +68,7 @@ struct ShoppingView: View {
                     .accessibilityLabel("Poslat nákupní seznam")
                 }
             }
-            .sheet(isPresented: $showingCards) { LoyaltyCardsSheet() }
+            .fullScreenCover(isPresented: $showingCards) { LoyaltyCardsSheet() }
             .sheet(item: $editing) { ShoppingItemEditor(item: $0) }
             .sheet(item: $creating) { ShoppingItemEditor(item: $0, isNew: true) }
             .sheet(item: $editingCatalog) { ShoppingItemEditor(item: $0, fromCatalog: true) }
