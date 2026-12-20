@@ -113,6 +113,11 @@ struct RootView: View {
             await NotificationScheduler.requestPermission()
             store.scheduleNotifications()
         }
+        .sheet(isPresented: Binding(get: { store.pendingShoppingImport != nil },
+                                    set: { if !$0 { store.pendingShoppingImport = nil } })) {
+            ShoppingImportSheet(initialText: store.pendingShoppingImport ?? "")
+        }
+        .onChange(of: store.pendingShoppingImport != nil) { _, shared in if shared && shoppingOn { tab = .shopping } }
         .sheet(item: Binding(get: { store.openGoalCheckIn }, set: { store.openGoalCheckIn = $0 })) { goal in
             GoalCheckInSheet(goal: goal)
         }

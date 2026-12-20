@@ -12,6 +12,8 @@ struct ShoppingView: View {
     @State private var openAisle: GroceryCategory?
     @State private var showingCards = false
     @AppStorage(AppFeature.loyaltyCards.key) private var cardsOn = true
+    @AppStorage(AppFeature.listImport.key) private var importOn = true
+    @State private var importing = false
     @State private var dictating = false
     @State private var creating: ShoppingItem?
     @State private var editingCatalog: ShoppingItem?
@@ -62,6 +64,12 @@ struct ShoppingView: View {
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
+                    if importOn {
+                        Button { importing = true } label: { Image(systemName: "square.and.arrow.down") }
+                            .accessibilityLabel("Vložit nákupní seznam z jiné aplikace")
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
                     ShareLink(item: ShoppingList.text(store.shopping)) {
                         Image(systemName: "square.and.arrow.up")
                     }
@@ -73,6 +81,7 @@ struct ShoppingView: View {
             .sheet(item: $creating) { ShoppingItemEditor(item: $0, isNew: true) }
             .sheet(item: $editingCatalog) { ShoppingItemEditor(item: $0, fromCatalog: true) }
             .sheet(isPresented: $dictating) { ShoppingDictationSheet() }
+            .sheet(isPresented: $importing) { ShoppingImportSheet(initialText: "") }
             .alert("Poznámka", isPresented: Binding(get: { noting != nil }, set: { if !$0 { noting = nil } })) {
                 TextField("např. 2 ks, bez laktózy", text: $noteText)
                 Button("Uložit") {

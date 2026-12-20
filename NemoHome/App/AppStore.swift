@@ -32,6 +32,8 @@ final class AppStore {
     var openCardID: UUID?
     /// Set by a tap on a goal's check-in notification: its check-in sheet opens.
     var openGoalCheckIn: Goal?
+    /// A shopping list shared to NEMO from another app (Cookidoo), to confirm in the import sheet.
+    var pendingShoppingImport: String?
     var today: LocalDate
     var toast: Toast?
     /// Bumped on every completion; drives the success haptic.
@@ -286,6 +288,9 @@ final class AppStore {
     /// Called when the app becomes active, so "today" rolls over at midnight.
     func refreshDay() {
         reloadFromDisk()
+        if AppFeature.listImport.isOn, AppFeature.shopping.isOn, let shared = NemoStorage.takeShoppingImport() {
+            pendingShoppingImport = shared
+        }
         let now = LocalDate.today()
         if now != today { today = now }
         migrateChallenges0160()
