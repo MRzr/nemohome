@@ -53,10 +53,11 @@ public enum ShoppingImport {
                 line.removeSubrange(open...close)
             }
             // "cibule, nakrájená" → note after the comma.
-            if let comma = line.firstIndex(of: ",") {
-                let rest = line[line.index(after: comma)...].trimmingCharacters(in: .whitespaces)
+            // (Not the decimal comma of "0,5 kg".)
+            if let comma = line.range(of: #",(?!\d)"#, options: .regularExpression) {
+                let rest = line[comma.upperBound...].trimmingCharacters(in: .whitespaces)
                 if !rest.isEmpty { notes.append(rest) }
-                line = String(line[..<comma])
+                line = String(line[..<comma.lowerBound])
             }
             line = line.trimmingCharacters(in: .whitespaces)
             var amount: String?
@@ -144,9 +145,7 @@ public enum ShoppingImport {
     }
 
     private static func join(_ a: String, _ b: String) -> String {
-        if a.isEmpty { return b }
-        if b.isEmpty { return a }
-        return a + " + " + b
+        ShoppingQuantity.sum(a, b)
     }
 }
 

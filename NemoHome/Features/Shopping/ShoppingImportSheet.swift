@@ -84,7 +84,7 @@ struct ShoppingImportSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Zrušit") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Přidat \(chosen.count)") {
-                        store.addToShopping(chosen.map { (name: $0.name, note: $0.note) })
+                        store.importToShopping(chosen)
                         store.toast = AppStore.Toast(message: "🛒 Přidáno do nákupu: \(chosen.count)", canUndo: false)
                         dismiss()
                     }

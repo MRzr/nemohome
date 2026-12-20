@@ -47,4 +47,69 @@ public enum ShoppingQuantity {
         if next < size { return parsed.rest }
         return format(amount: next, unit: parsed.unit, rest: parsed.rest)
     }
+
+    // MARK: - Adding amounts up
+
+    /// Units that can be added up, with their size in the base unit (g, ml, ks).
+    private static let measures: [String: (base: String, factor: Double)] = [
+        "g": ("g", 1), "dkg": ("g", 10), "kg": ("g", 1000), "mg": ("g", 0.001),
+        "ml": ("ml", 1), "cl": ("ml", 10), "dl": ("ml", 100), "l": ("ml", 1000),
+        "ks": ("ks", 1), "×": ("ks", 1), "kus": ("ks", 1), "kusy": ("ks", 1), "kusů": ("ks", 1),
+    ]
+
+    /// "300 g" + "200 g" → "500 g", "600 g" + "0,5 kg" → "1,1 kg", "2 ks" + "2 ks" → "4 ks". Other
+    /// words of the notes are kept ("300 g, na posypání"). Amounts that can't be added (other
+    /// units, "špetka") stay side by side: "2 lžíce + 100 g".
+    public static func sum(_ a: String, _ b: String) -> String {
+        let a = a.trimmingCharacters(in: .whitespaces), b = b.trimmingCharacters(in: .whitespaces)
+        if a.isEmpty { return b }
+        if b.isEmpty || a == b && measured(a) == nil { return a }
+        guard let left = measured(a), let right = measured(b) else {
+            // One side with only words ("na posypání"): keep the amount, add the words.
+            if let left = measured(a), !b.contains(where: \.isNumber) { return withRest(a, extra: b, left.rest) }
+            if let right = measured(b), !a.contains(where: \.isNumber) { return withRest(b, extra: a, right.rest) }
+            return a + " + " + b
+        }
+        guard let l = measures[left.unit], let r = measures[right.unit], l.base == r.base else {
+            return a + " + " + b
+        }
+        let total = left.value * l.factor + right.value * r.factor
+        var rests: [String] = []
+        for rest in [left.rest, right.rest] where !rest.isEmpty && !rests.contains(rest) { rests.append(rest) }
+        let quantity: String
+        if left.unit == right.unit {
+            quantity = number(total / l.factor) + " " + left.unit
+        } else if l.base == "g" {
+            quantity = total >= 1000 ? number(total / 1000) + " kg" : number(total) + " g"
+        } else if l.base == "ml" {
+            quantity = total >= 1000 ? number(total / 1000) + " l" : number(total) + " ml"
+        } else {
+            quantity = number(total) + " ks"
+        }
+        return ([quantity] + rests).joined(separator: ", ")
+    }
+
+    /// "300 g, na posypání" → (300, "g", "na posypání"); nil when the note doesn't start with an amount and unit.
+    static func measured(_ note: String) -> (value: Double, unit: String, rest: String)? {
+        guard let regex = try? NSRegularExpression(pattern: #"^(\d+(?:[.,]\d+)?)\s*(dkg|kg|mg|g|ml|cl|dl|l|ks|kusů|kusy|kus|×)(?=[\s,]|$)[,\s]*(.*)$"#),
+              let match = regex.firstMatch(in: note, range: NSRange(note.startIndex..., in: note)),
+              let valueRange = Range(match.range(at: 1), in: note),
+              let unitRange = Range(match.range(at: 2), in: note),
+              let value = Double(note[valueRange].replacingOccurrences(of: ",", with: ".")) else { return nil }
+        let rest = Range(match.range(at: 3), in: note).map { String(note[$0]) } ?? ""
+        return (value, String(note[unitRange]), rest.trimmingCharacters(in: .whitespaces))
+    }
+
+    private static func withRest(_ note: String, extra: String, _ rest: String) -> String {
+        rest.contains(extra) ? note : note + ", " + extra
+    }
+
+    /// 1.5 → "1,5", 2.0 → "2", at most two decimals.
+    private static func number(_ value: Double) -> String {
+        let rounded = (value * 100).rounded() / 100
+        if rounded == rounded.rounded() { return String(Int(rounded)) }
+        return String(format: "%.2f", rounded)
+            .replacingOccurrences(of: #"0+$"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: ".", with: ",")
+    }
 }

@@ -19,6 +19,12 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.22.1 – import sčítá množství
+
+- „300g malin“ → položka Maliny s poznámkou „300 g“.
+- Stejná surovina víckrát v importu se sečte (200 g + 300 g = 500 g, 600 g + 0,5 kg = 1,1 kg, 2 ks + 2 ks = 4 ks). Nesčitatelné jednotky zůstanou vedle sebe („2 lžíce + 100 g“).
+- Když už položka v nákupním seznamu je, množství z importu se k ní přičte.
+
 ### Verze 0.22.0 – nákupní seznam z Cookidoo
 
 - V Cookidoo (nebo Poznámkách, Zprávách…) Nákupní seznam › Sdílet › **NEMO home**. Po otevření NEMO se ukáže, co Nemo v seznamu našel; odškrtneš, co doma máš, a „Přidat“.
