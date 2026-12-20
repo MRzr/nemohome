@@ -10,7 +10,7 @@ struct ShoppingView: View {
     @State private var editing: ShoppingItem?
     /// Only one aisle of the catalogue is open at a time.
     @State private var openAisle: GroceryCategory?
-    @State private var confirmAll = false
+    @State private var showingCards = false
     @State private var dictating = false
     @State private var creating: ShoppingItem?
     @State private var editingCatalog: ShoppingItem?
@@ -30,7 +30,7 @@ struct ShoppingView: View {
                 if isWide {
                     // Landscape: the list on the left, recent and the catalogue on the right.
                     HStack(alignment: .top, spacing: 24) {
-                        ScrollView { VStack(spacing: 18) { addField; listSection(aisles); cartSection; LoyaltyCardsSection() }.padding().padding(.bottom, 80) }
+                        ScrollView { VStack(spacing: 18) { addField; listSection(aisles); cartSection }.padding().padding(.bottom, 80) }
                         ScrollView { VStack(spacing: 18) { recentSection(recent); catalogueSection }.padding().padding(.bottom, 80) }
                     }
                 } else {
@@ -39,7 +39,6 @@ struct ShoppingView: View {
                             addField
                             listSection(aisles)
                             cartSection
-                            LoyaltyCardsSection()
                             recentSection(recent)
                             catalogueSection
                         }
@@ -54,9 +53,10 @@ struct ShoppingView: View {
             .navigationTitle("Nákup")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    if !aisles.isEmpty {
-                        Button("Vše koupeno") { confirmAll = true }
+                    Button { showingCards = true } label: {
+                        Label("Karty", systemImage: "wallet.pass.fill").labelStyle(.titleAndIcon)
                     }
+                    .accessibilityLabel("Věrnostní karty")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     ShareLink(item: ShoppingList.text(store.shopping)) {
@@ -65,10 +65,7 @@ struct ShoppingView: View {
                     .accessibilityLabel("Poslat nákupní seznam")
                 }
             }
-            .confirmationDialog("Označit všechno na seznamu jako nakoupené?", isPresented: $confirmAll,
-                                titleVisibility: .visible) {
-                Button("Vše koupeno") { withAnimation { store.markAllBought() } }
-            }
+            .sheet(isPresented: $showingCards) { LoyaltyCardsSheet() }
             .sheet(item: $editing) { ShoppingItemEditor(item: $0) }
             .sheet(item: $creating) { ShoppingItemEditor(item: $0, isNew: true) }
             .sheet(item: $editingCatalog) { ShoppingItemEditor(item: $0, fromCatalog: true) }

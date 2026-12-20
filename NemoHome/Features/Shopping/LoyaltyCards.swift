@@ -10,10 +10,31 @@ import NemoCore
 
 // MARK: - Tiles
 
+/// Opened from "Karty" at the top of the shopping tab.
+struct LoyaltyCardsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LoyaltyCardsSection(inSheet: true).padding()
+            }
+            .background(SeaBackground())
+            .navigationTitle("Věrnostní karty")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Hotovo") { dismiss() } }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
 /// "Věrnostní karty" in the shopping tab: chips by kind of shop, pastel tiles, a + tile.
 /// Tap = the card full screen for the till; long press = edit or delete.
 struct LoyaltyCardsSection: View {
     @Environment(AppStore.self) private var store
+    var inSheet = false
     @AppStorage("loyaltyFilter") private var filter = "all"
     @AppStorage("loyaltyOpen") private var open = true
     @State private var showing: LoyaltyCard?
@@ -28,6 +49,7 @@ struct LoyaltyCardsSection: View {
         let kinds = LoyaltyCard.Category.allCases.filter { kind in cards.contains { $0.kind == kind } }
         let shown = cards.filter { filter == "all" || $0.kind.rawValue == filter }
         VStack(alignment: .leading, spacing: 10) {
+            if !inSheet {
             Button { withAnimation(.snappy) { open.toggle() } } label: {
                 HStack {
                     SectionHeader(title: "Věrnostní karty", symbol: "wallet.pass.fill", color: Theme.brand,
@@ -41,8 +63,9 @@ struct LoyaltyCardsSection: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(open ? "Skrýt věrnostní karty" : "Ukázat věrnostní karty")
+            }
 
-            if open {
+            if open || inSheet {
                 if kinds.count > 1 {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
