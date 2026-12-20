@@ -170,6 +170,70 @@ enum ClaudeShoppingClient {
         return payload.items
     }
 
+    // MARK: Whole shopping list from another app (Cookidoo)
+
+    struct ImportItem: Decodable, Equatable {
+        let name: String
+        let note: String
+        let aisle: String
+        let emoji: String
+    }
+
+    private static var importSchema: [String: Any] {
+        [
+            "type": "object",
+            "properties": [
+                "items": [
+                    "type": "array",
+                    "items": [
+                        "type": "object",
+                        "properties": [
+                            "name": ["type": "string"], "note": ["type": "string"],
+                            "aisle": ["type": "string", "enum": GroceryCategory.allCases.map(\.rawValue)],
+                            "emoji": ["type": "string"],
+                        ],
+                        "required": ["name", "note", "aisle", "emoji"],
+                        "additionalProperties": false,
+                    ],
+                ],
+            ],
+            "required": ["items"],
+            "additionalProperties": false,
+        ]
+    }
+
+    /// Reads a whole shopping list exported from a recipe app (Cookidoo/Thermomix, often with aisle
+    /// headings in capitals) into clean Czech shopping list items.
+    static func readList(_ text: String, own: [String], key: String) async throws -> [ImportItem] {
+        let aisles = GroceryCategory.allCases.map { "\($0.rawValue) = \($0.czech)" }.joined(separator: ", ")
+        let ownLine = own.isEmpty ? "" : "\nThe family's usual item names (use exactly these for the same thing): \(own.joined(separator: ", "))."
+        struct Payload: Decodable { let items: [ImportItem] }
+        let payload: Payload = try await ask(
+            system: """
+                You turn a shopping list exported from a recipe app (usually Cookidoo/Thermomix, Czech or English) \
+                into a clean Czech family shopping list.
+                Rules:
+                - Skip headings (aisle names, often in CAPITALS like "KONZERVOVANÉ VÝROBKY"), links and empty lines.
+                - name: the plain thing to buy as a Czech family writes it on a shopping list, nominative, capital \
+                first letter, as short as possible. Drop cooking details and adjectives that don't change what you \
+                buy: "staršího pečiva" → "Pečivo", "sekaných rajčat v plechovce" → "Loupaná rajčata", \
+                "mletého černého pepře" → "Pepř", "soli" → "Sůl", "hub" → "Houby", "vody" → skip water entirely.
+                - Keep different products apart: "smetana na vaření" (cooking cream) is not "šlehačka" / \
+                "smetana ke šlehání" (whipping cream, 30-33 %); "zakysaná smetana" is a third one.
+                - English names are translated to Czech.
+                - note: the amount in metric short units: "400 g", "1,5 kg", "200 ml", "1 l", "3 ks", "2 lžíce", \
+                "1 lžička", "1 balení". Convert American units (cup 240 ml, oz 28 g, lb 454 g, tbsp = lžíce, \
+                tsp = lžička). A plain number of things is "N ks". Leave empty when no amount is given. \
+                No other words in the note.
+                - The same product from several recipes is one item with the amounts added up; when units \
+                differ, estimate the total in the bigger unit and write "cca" before it.
+                - Basics everyone has at home in large amounts are still listed (salt, pepper, oil), except water.
+                - aisle: one of \(aisles). emoji: one single emoji that best shows the product.
+                """,
+            user: "Exported list:\n" + text + ownLine, schema: importSchema, key: key)
+        return payload.items
+    }
+
     /// The parts of a Messages API reply that are read here.
     private struct MessagesResponse: Decodable {
         struct Block: Decodable { let type: String; let text: String? }

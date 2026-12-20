@@ -13,6 +13,10 @@ struct ShoppingImportSheet: View {
     /// AI translations of names that look foreign (English from Cookidoo).
     @State private var translations: [String: String] = [:]
     @State private var translating = false
+    /// The whole list as read by Claude (nil = not asked or it failed; then the rules are used).
+    @State private var aiLines: [ShoppingImport.Line]?
+    @State private var aiSource = ""
+    @State private var problem: String?
 
     init(initialText: String) {
         _text = State(initialValue: initialText)
@@ -20,6 +24,7 @@ struct ShoppingImportSheet: View {
 
     private var parsed: [ShoppingImport.Line] { ShoppingImport.parse(text, known: store.shopping) }
     private var lines: [ShoppingImport.Line] {
+        if let aiLines, aiSource == text { return aiLines }
         var result: [ShoppingImport.Line] = []
         for line in parsed {
             let name = translations[line.name].map { GroceryCatalog.baseName($0, known: store.shopping) ?? $0 } ?? line.name
@@ -63,7 +68,8 @@ struct ShoppingImportSheet: View {
                 if !lines.isEmpty {
                     Section {
                         ForEach(lines, id: \.name) { line in
-                            let guess = GroceryCatalog.guess(line.name)
+                            let catalogue = GroceryCatalog.guess(line.name)
+                            let guess = (emoji: line.emoji ?? catalogue.emoji, category: line.category ?? catalogue.category)
                             let on = !skipped.contains(line.name)
                             Button {
                                 if on { skipped.insert(line.name) } else { skipped.remove(line.name) }
@@ -91,11 +97,18 @@ struct ShoppingImportSheet: View {
                             if translating {
                                 Spacer()
                                 ProgressView().controlSize(.mini)
-                                Text("překládám…")
+                                Text("Nemo čte seznam…")
                             }
                         }
                     } footer: {
-                        Text("Klepnutím odškrtni, co doma máš. Anglické názvy přeložím a americké jednotky přepočítám.")
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Klepnutím odškrtni, co doma máš.")
+                            if let problem {
+                                Text("Claude teď nepomohl (\(problem)), seznam je podle vlastních pravidel.")
+                            } else if !ShoppingAIParser.isAvailable {
+                                Text("Spolehlivěji čte seznam Claude: přidej klíč v Nastavení › Funkce.")
+                            }
+                        }
                     }
                     if !showsText {
                         Button("Zobrazit původní text") { showsText = true }
@@ -107,9 +120,43 @@ struct ShoppingImportSheet: View {
                     }
                 }
             }
+            .task(id: text) {
+                // Claude reads the whole list when a key is saved; the rules stay as the fallback.
+                let source = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !source.isEmpty, AppFeature.cloudDictation.isOn, let key = ClaudeKey.value else { return }
+                try? await Task.sleep(for: .milliseconds(600))   // typing: wait for a pause
+                guard !Task.isCancelled else { return }
+                translating = true
+                defer { translating = false }
+                let own = store.shopping.sorted { $0.timesBought > $1.timesBought }.prefix(60).map(\.name)
+                do {
+                    let items = try await ClaudeShoppingClient.readList(source, own: Array(own), key: key)
+                    guard !Task.isCancelled else { return }
+                    var result: [ShoppingImport.Line] = []
+                    for item in items {
+                        let name = item.name.trimmingCharacters(in: .whitespaces)
+                        guard !name.isEmpty else { continue }
+                        // Same thing under the household's own name.
+                        let ownName = store.shopping.first { $0.key == ShoppingItem.key(name) }?.name ?? name
+                        if let i = result.firstIndex(where: { ShoppingItem.key($0.name) == ShoppingItem.key(ownName) }) {
+                            result[i].note = ShoppingQuantity.sum(result[i].note, item.note)
+                        } else {
+                            result.append(ShoppingImport.Line(name: ownName, note: item.note,
+                                                              emoji: ShoppingAIParser.oneEmoji(item.emoji),
+                                                              category: GroceryCategory(rawValue: item.aisle)))
+                        }
+                    }
+                    aiLines = result
+                    aiSource = text
+                    problem = nil
+                } catch {
+                    problem = (error as? LocalizedError)?.errorDescription
+                }
+            }
             .task(id: foreignNames) {
+                // Without Claude: Apple Intelligence may still fix single unknown names.
                 let names = foreignNames.filter { translations[$0] == nil }
-                guard !names.isEmpty, ShoppingAIParser.isAvailable else { return }
+                guard !names.isEmpty, aiLines == nil, ShoppingAIParser.engine == .apple else { return }
                 translating = true
                 let found = await ShoppingAIParser.translate(names)
                 translating = false

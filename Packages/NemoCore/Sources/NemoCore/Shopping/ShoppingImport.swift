@@ -9,10 +9,15 @@ public enum ShoppingImport {
     public struct Line: Hashable, Sendable {
         public var name: String
         public var note: String
+        /// Icon and aisle when an AI read the list; nil = guessed from the catalogue.
+        public var emoji: String?
+        public var category: GroceryCategory?
 
-        public init(name: String, note: String) {
+        public init(name: String, note: String, emoji: String? = nil, category: GroceryCategory? = nil) {
             self.name = name
             self.note = note
+            self.emoji = emoji
+            self.category = category
         }
     }
 
@@ -98,10 +103,13 @@ public enum ShoppingImport {
     /// Common words that the stem rules get wrong or that are too short for them.
     static let irregular: [String: String] = [
         "soli": "Sůl", "sul": "Sůl", "vody": "Voda", "vajec": "Vejce", "vejci": "Vejce", "masla": "Máslo",
+        "peciva": "Pečivo", "starsiho peciva": "Pečivo", "hub": "Houby", "hrib": "Houby", "hribku": "Houby",
+        "smetany ke slehani": "Šlehačka", "smetana ke slehani": "Šlehačka", "slehacky": "Šlehačka",
+        "smetany na vareni": "Smetana na vaření", "zakysane smetany": "Zakysaná smetana",
         "mleka": "Mléko", "pepre": "Pepř", "cesneku": "Česnek", "cukru": "Cukr", "mouky": "Mouka", "medu": "Med",
         "mlete papriky": "Paprika mletá", "sladke papriky": "Paprika mletá", "uzene papriky": "Uzená paprika",
         "mleteho pepre": "Pepř", "mleteho cerneho pepre": "Pepř", "cerneho pepre": "Pepř",
-        "octa": "Ocet", "oleje": "Olej", "rybi": "Ryba", "masa": "Maso", "ryze": "Rýže", "smetany": "Smetana na vaření",
+        "octa": "Ocet", "oleje": "Olej", "rybi": "Ryba", "masa": "Maso", "ryze": "Rýže",
     ]
 
     /// The name as written on a shopping list: "mleté papriky" → "Paprika mletá", "soli" → "Sůl",
@@ -114,6 +122,10 @@ public enum ShoppingImport {
         if genitive {
             let words = key.split(separator: " ").map(String.init)
             if words.count > 1 {
+                // "smetany ke šlehání" before "smetany".
+                for start in words.indices {
+                    if let fixed = irregular[words[start...].joined(separator: " ")] { return fixed }
+                }
                 for word in words.reversed() {
                     if let fixed = irregular[word] { return fixed }
                 }
