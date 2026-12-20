@@ -8,11 +8,14 @@ import NemoCore
 /// month, and NEMO shows whether each goal keeps pace with the time that has passed.
 struct GoalsView: View {
     @Environment(AppStore.self) private var store
+    /// On iPhone with six features on, Statistics lives behind a button here (5 tabs fit).
+    var showsStatisticsButton = false
     @State private var editing: Goal? = nil
     @State private var checkingIn: Goal? = nil
     @State private var reviewing: Goal? = nil
     @State private var filter: Goal.Horizon? = nil
     @State private var showFinished = false
+    @State private var showStatistics = false
 
     var body: some View {
         let today = store.today
@@ -98,11 +101,17 @@ struct GoalsView: View {
             .navigationTitle("Cíle")
             .navigationDestination(for: UUID.self) { GoalDetailView(goalID: $0) }
             .toolbar {
+                if showsStatisticsButton {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button { showStatistics = true } label: { Label("Statistiky", systemImage: "chart.bar.fill") }
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { editing = Goal.new(horizon: filter ?? .year, today: today) } label: { Image(systemName: "plus") }
                         .accessibilityLabel("Nový cíl")
                 }
             }
+            .sheet(isPresented: $showStatistics) { StatisticsView() }
             .sheet(item: $editing) { GoalEditor(goal: $0) }
             .sheet(item: $checkingIn) { GoalCheckInSheet(goal: $0) }
             .sheet(item: $reviewing) { GoalReviewSheet(goal: $0) }

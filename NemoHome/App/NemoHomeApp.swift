@@ -38,6 +38,9 @@ struct RootView: View {
     @AppStorage(AppFeature.shopping.key) private var shoppingOn = true
     @AppStorage(AppFeature.loyaltyCards.key) private var cardsOn = true
     @AppStorage(AppFeature.goals.key) private var goalsOn = true
+    /// iPhone fits 5 tabs; a 6th would hide in "Více", where tabs don't open properly.
+    /// Then Statistics moves to a button in the Goals tab.
+    private var statisticsInGoals: Bool { sizeClass != .regular && (shoppingOn || cardsOn) && goalsOn }
 
     var body: some View {
         TabView(selection: $tab) {
@@ -52,15 +55,18 @@ struct RootView: View {
                 Tab("Karty", systemImage: "wallet.pass.fill", value: AppTab.shopping) { LoyaltyCardsTab() }
             }
             if goalsOn {
-                Tab("Cíle", systemImage: "target", value: AppTab.goals) { GoalsView() }
+                Tab("Cíle", systemImage: "target", value: AppTab.goals) { GoalsView(showsStatisticsButton: statisticsInGoals) }
                     .badge(Goals.due(store.visibleGoals, today: store.today).count)
             }
-            Tab("Statistiky", systemImage: "chart.bar.fill", value: AppTab.statistics) { StatisticsView() }
+            if !statisticsInGoals {
+                Tab("Statistiky", systemImage: "chart.bar.fill", value: AppTab.statistics) { StatisticsView() }
+            }
         }
         // iPad: tabs at the top that can turn into a sidebar; iPhone keeps the tab bar.
         .tabViewStyle(.sidebarAdaptable)
         .onChange(of: shoppingOn || cardsOn) { _, any in if !any && tab == .shopping { tab = .today } }
         .onChange(of: goalsOn) { _, on in if !on && tab == .goals { tab = .today } }
+        .onChange(of: statisticsInGoals) { _, moved in if moved && tab == .statistics { tab = .goals } }
         // Bubbles in the background pop when tapped (alongside whatever else the tap does).
         .simultaneousGesture(SpatialTapGesture(coordinateSpace: .global).onEnded { tap in
             BubbleField.shared.tap(at: tap.location, reduceMotion: reduceMotion)
