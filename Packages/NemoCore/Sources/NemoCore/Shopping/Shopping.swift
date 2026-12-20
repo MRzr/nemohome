@@ -124,7 +124,7 @@ public enum ShoppingList {
 
     /// "Naposledy nakupované": not on the list, bought before; often-bought and recent first.
     public static func recent(_ items: [ShoppingItem], now: Date = Date(), limit: Int = 24) -> [ShoppingItem] {
-        items.filter { !$0.isOnList && !$0.isInCart && !$0.isHidden && $0.lastBoughtAt != nil }
+        items.filter { !$0.isOnList && !$0.isHidden && $0.lastBoughtAt != nil }
             .sorted { score($0, now: now) > score($1, now: now) }
             .prefix(limit)
             .map { $0 }
@@ -183,13 +183,14 @@ public enum ShoppingList {
         items.filter(\.isHidden).sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
     }
 
-    /// Tapped on the list: bought, off the list, remembered for next time.
+    /// Tapped on the list: bought, off the list and straight into "Naposledy nakupované"
+    /// (her wish; no "Koupeno" step any more).
     public static func markBought(_ id: UUID, in items: inout [ShoppingItem], now: Date = Date()) {
         guard let i = items.firstIndex(where: { $0.id == id }), items[i].isOnList else { return }
         items[i].isOnList = false
         items[i].lastBoughtAt = now
         items[i].timesBought += 1
-        items[i].inCart = true
+        items[i].inCart = nil
     }
 
     /// Bought on this trip, newest at the bottom ("Koupeno" under the list).

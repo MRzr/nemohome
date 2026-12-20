@@ -33,7 +33,7 @@ struct ShoppingView: View {
                 if isWide {
                     // Landscape: the list on the left, recent and the catalogue on the right.
                     HStack(alignment: .top, spacing: 24) {
-                        ScrollView { VStack(spacing: 18) { addField; listSection(aisles); cartSection }.padding().padding(.bottom, 80) }
+                        ScrollView { VStack(spacing: 18) { addField; listSection(aisles) }.padding().padding(.bottom, 80) }
                         ScrollView { VStack(spacing: 18) { recentSection(recent); catalogueSection }.padding().padding(.bottom, 80) }
                     }
                 } else {
@@ -41,7 +41,6 @@ struct ShoppingView: View {
                         VStack(spacing: 18) {
                             addField
                             listSection(aisles)
-                            cartSection
                             recentSection(recent)
                             catalogueSection
                         }
@@ -158,7 +157,7 @@ struct ShoppingView: View {
     // MARK: List
 
     @ViewBuilder private func listSection(_ aisles: [(category: GroceryCategory, items: [ShoppingItem])]) -> some View {
-        if aisles.isEmpty && !ShoppingList.cart(store.shopping).isEmpty {
+        if aisles.isEmpty && store.shopping.contains(where: { $0.lastBoughtAt.map(Calendar.current.isDateInToday) ?? false }) {
             Label("Všechno nakoupeno 🎉", systemImage: "checkmark.circle.fill")
                 .font(.headline)
                 .foregroundStyle(Theme.brand)
@@ -192,39 +191,6 @@ struct ShoppingView: View {
                     }
                 }
             }
-        }
-    }
-
-    // MARK: Cart
-
-    /// Bought on this trip: greyed at the bottom; tap = back on the list, "Vyčistit koupené" clears.
-    @ViewBuilder private var cartSection: some View {
-        let cart = ShoppingList.cart(store.shopping)
-        if !cart.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    SectionHeader(title: "Koupeno", symbol: "checkmark.circle", color: .secondary)
-                    Spacer()
-                    Button {
-                        withAnimation(.snappy) { store.clearCart() }
-                    } label: {
-                        Label("Vyčistit koupené", systemImage: "trash")
-                            .font(.footnote.weight(.semibold))
-                    }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .tint(Theme.brand)
-                }
-                LazyVGrid(columns: columns, spacing: 10) {
-                    ForEach(cart) { item in
-                        ShoppingTile(emoji: item.emoji, name: item.name, note: item.note,
-                                     color: Color(hex: item.category.colorHex), isOnList: false, isBought: true) {
-                            withAnimation(.spring(duration: 0.35)) { store.unmarkBought(item) }
-                        }
-                    }
-                }
-            }
-            .transition(.opacity)
         }
     }
 

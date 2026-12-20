@@ -2,24 +2,18 @@ import XCTest
 @testable import NemoCore
 
 final class ShoppingCartTests: XCTestCase {
-    func testBoughtGoesToCartThenClears() {
+    func testBoughtGoesStraightToRecent() {
         var items: [ShoppingItem] = []
         let me = UUID()
         let milk = ShoppingList.add("mléko", to: &items, by: me)!
         let bread = ShoppingList.add("chléb", to: &items, by: me)!
         ShoppingList.markBought(milk, in: &items)
         XCTAssertEqual(ShoppingList.aisles(items).flatMap { $0.items.map(\.id) }, [bread])
-        XCTAssertEqual(ShoppingList.cart(items).map(\.id), [milk])
-        XCTAssertTrue(ShoppingList.recent(items).isEmpty, "still in the cart, not yet in recent")
-
-        ShoppingList.unmarkBought(milk, in: &items)
-        XCTAssertTrue(ShoppingList.cart(items).isEmpty)
-        XCTAssertEqual(items.first { $0.id == milk }?.timesBought, 0)
-
-        ShoppingList.markBought(milk, in: &items)
-        ShoppingList.clearCart(&items)
         XCTAssertTrue(ShoppingList.cart(items).isEmpty)
         XCTAssertEqual(ShoppingList.recent(items).map(\.id), [milk])
+        // Tapped by mistake: back from recent.
+        ShoppingList.putBack(milk, in: &items, by: me)
+        XCTAssertTrue(ShoppingList.recent(items).isEmpty)
     }
 
     func testQuantityPresetsAndSteps() {
