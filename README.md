@@ -19,6 +19,10 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.22.7 – Nákup: Nákupní seznam | Věrnostní karty
+
+- Záložka Nákup má nahoře přepínač „Nákupní seznam | Věrnostní karty“ místo tlačítka Karty (pamatuje si poslední volbu).
+
 ### Verze 0.22.6 – Cíle: Předsevzetí | Statistika
 
 - Na iPhonu má záložka Cíle nahoře přepínač „Předsevzetí | Statistika“ (jako „Členové | Místnosti“ v Domově) místo tlačítka Statistiky.

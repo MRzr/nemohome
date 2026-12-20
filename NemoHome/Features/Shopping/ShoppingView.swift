@@ -10,7 +10,14 @@ struct ShoppingView: View {
     @State private var editing: ShoppingItem?
     /// Only one aisle of the catalogue is open at a time.
     @State private var openAisle: GroceryCategory?
-    @State private var showingCards = false
+    /// "Nákupní seznam | Věrnostní karty", like "Členové | Místnosti" in Domov.
+    @AppStorage("shoppingPage") private var page: Page = .list
+
+    enum Page: String, CaseIterable, Identifiable {
+        case list = "Nákupní seznam"
+        case cards = "Věrnostní karty"
+        var id: String { rawValue }
+    }
     @AppStorage(AppFeature.loyaltyCards.key) private var cardsOn = true
     @AppStorage(AppFeature.listImport.key) private var importOn = true
     @State private var importing = false
@@ -29,8 +36,21 @@ struct ShoppingView: View {
         let aisles = ShoppingList.aisles(store.shopping)
         let recent = ShoppingList.recent(store.shopping)
         NavigationStack {
+            VStack(spacing: 0) {
+            if cardsOn {
+                Picker("Zobrazení", selection: $page) {
+                    ForEach(Page.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+                .padding(.bottom, 8)
+            }
             Group {
-                if isWide {
+                if cardsOn && page == .cards {
+                    ScrollView {
+                        LoyaltyCardsSection(inSheet: true).padding().padding(.bottom, 90)
+                    }
+                } else if isWide {
                     // Landscape: the list on the left, recent and the catalogue on the right.
                     HStack(alignment: .top, spacing: 24) {
                         ScrollView { VStack(spacing: 18) { addField; listSection(aisles) }.padding().padding(.bottom, 80) }
@@ -49,33 +69,27 @@ struct ShoppingView: View {
                     }
                 }
             }
+            }
             .tracksWideLayout($isWide)
             .scrollDismissesKeyboard(.interactively)
             .background(SeaBackground())
             .navigationTitle("Nákup")
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    if cardsOn {
-                        Button { showingCards = true } label: {
-                            Label("Karty", systemImage: "wallet.pass.fill").labelStyle(.titleAndIcon)
-                        }
-                        .accessibilityLabel("Věrnostní karty")
-                    }
-                }
                 ToolbarItem(placement: .topBarTrailing) {
-                    if importOn {
+                    if importOn && !(cardsOn && page == .cards) {
                         Button { importing = true } label: { Image(systemName: "square.and.arrow.down") }
                             .accessibilityLabel("Vložit nákupní seznam z jiné aplikace")
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    ShareLink(item: ShoppingList.text(store.shopping)) {
-                        Image(systemName: "square.and.arrow.up")
+                    if !(cardsOn && page == .cards) {
+                        ShareLink(item: ShoppingList.text(store.shopping)) {
+                            Image(systemName: "square.and.arrow.up")
+                        }
+                        .accessibilityLabel("Poslat nákupní seznam")
                     }
-                    .accessibilityLabel("Poslat nákupní seznam")
                 }
             }
-            .fullScreenCover(isPresented: $showingCards) { LoyaltyCardsSheet() }
             .sheet(item: $editing) { ShoppingItemEditor(item: $0) }
             .sheet(item: $creating) { ShoppingItemEditor(item: $0, isNew: true) }
             .sheet(item: $editingCatalog) { ShoppingItemEditor(item: $0, fromCatalog: true) }
