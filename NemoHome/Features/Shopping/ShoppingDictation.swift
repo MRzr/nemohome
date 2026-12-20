@@ -103,9 +103,13 @@ struct ShoppingDictationSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var dictation = ShoppingDictation()
+    @State private var ai = ShoppingAIParser()
 
     var body: some View {
-        let things = ShoppingList.parseDictation(dictation.transcript, known: store.shopping)
+        let rules = ShoppingList.parseDictation(dictation.transcript, known: store.shopping)
+        // Apple Intelligence's reading once it has caught up with what was said, else the rules.
+        let aiReady = ai.items != nil && ai.source == dictation.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        let things = aiReady ? (ai.items ?? rules) : rules
         NavigationStack {
             VStack(spacing: 20) {
                 Button {
@@ -129,6 +133,20 @@ struct ShoppingDictationSheet: View {
 
                 if let problem = dictation.problem {
                     Text(problem).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
+                }
+
+                if ShoppingAIParser.isAvailable && !dictation.transcript.isEmpty {
+                    HStack(spacing: 6) {
+                        if ai.isWorking {
+                            ProgressView().controlSize(.mini)
+                            Text("Apple Intelligence upravuje seznam…")
+                        } else if aiReady {
+                            Image(systemName: "sparkles")
+                            Text("Upraveno pomocí Apple Intelligence")
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 }
 
                 if !things.isEmpty {
@@ -161,7 +179,7 @@ struct ShoppingDictationSheet: View {
                         withAnimation { store.addToShopping(things) }
                         dismiss()
                     }
-                    .disabled(things.isEmpty)
+                    .disabled(things.isEmpty || ai.isWorking)
                 }
             }
             .task {
@@ -170,6 +188,13 @@ struct ShoppingDictationSheet: View {
                 await dictation.start()
             }
             .onDisappear { dictation.stop() }
+            // After a short pause in speaking, let the on-device model tidy the list.
+            .task(id: dictation.transcript) {
+                guard !dictation.transcript.isEmpty else { return }
+                try? await Task.sleep(for: .milliseconds(dictation.isListening ? 900 : 100))
+                guard !Task.isCancelled else { return }
+                await ai.parse(dictation.transcript, known: store.shopping)
+            }
         }
         .presentationDetents([.medium, .large])
     }
