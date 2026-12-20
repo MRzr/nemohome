@@ -100,11 +100,46 @@ enum ClaudeShoppingClient {
 
     static func parse(_ text: String, own: [String], key: String) async throws -> [Item] {
         let ownLine = own.isEmpty ? "" : "\nThe family usually buys: \(own.joined(separator: ", "))."
+        struct Payload: Decodable { let items: [Item] }
+        let payload: Payload = try await ask(system: instructions, user: "Spoken request: \"\(text)\"\(ownLine)",
+                                             schema: schema, key: key)
+        return payload.items
+    }
+
+    /// Aisle and icon for a thing the app doesn't know ("Kapary" → Trvanlivé 🫙).
+    struct Guess: Decodable, Equatable {
+        let aisle: String
+        let emoji: String
+    }
+
+    private static let guessSchema: [String: Any] = [
+        "type": "object",
+        "properties": [
+            "aisle": ["type": "string", "enum": GroceryCategory.allCases.map(\.rawValue)],
+            "emoji": ["type": "string"],
+        ],
+        "required": ["aisle", "emoji"],
+        "additionalProperties": false,
+    ]
+
+    static func guess(_ name: String, key: String) async throws -> Guess {
+        let aisles = GroceryCategory.allCases.map { "\($0.rawValue) = \($0.czech)" }.joined(separator: ", ")
+        return try await ask(
+            system: """
+                You sort things on a Czech family shopping list into supermarket aisles. \
+                Aisles: \(aisles). Pick the aisle where a Czech supermarket sells it \
+                (pet food, flowers and gifts go to "other"). Pick one single emoji that best shows the thing.
+                """,
+            user: "Thing: \"\(name)\"", schema: guessSchema, key: key)
+    }
+
+    /// One structured request to the Messages API; the reply is decoded into `T`.
+    private static func ask<T: Decodable>(system: String, user: String, schema: [String: Any], key: String) async throws -> T {
         let body: [String: Any] = [
             "model": model,
             "max_tokens": 4096,
-            "system": instructions,
-            "messages": [["role": "user", "content": "Spoken request: \"\(text)\"\(ownLine)"]],
+            "system": system,
+            "messages": [["role": "user", "content": user]],
             // A short, simple job: low effort keeps it quick and cheap.
             "output_config": ["effort": "low", "format": ["type": "json_schema", "schema": schema]],
             // If this model declines, the API retries on a suitable fallback model by itself.
@@ -136,14 +171,13 @@ enum ClaudeShoppingClient {
             let content: [Block]
             let stop_reason: String?
         }
-        struct Payload: Decodable { let items: [Item] }
         let decoded = try JSONDecoder().decode(Response.self, from: data)
         guard decoded.stop_reason != "refusal" else { throw Failure.refused }
         guard let text = decoded.content.first(where: { $0.type == "text" })?.text,
-              let payload = try? JSONDecoder().decode(Payload.self, from: Data(text.utf8)) else {
+              let payload = try? JSONDecoder().decode(T.self, from: Data(text.utf8)) else {
             throw Failure.unreadable
         }
-        return payload.items
+        return payload
     }
 }
 

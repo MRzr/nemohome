@@ -19,6 +19,11 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.21.4 – odhad oddělení a ikonky u neznámých položek
+
+- Položka, kterou katalog nezná, dostane oddělení a ikonku podle slov v názvu: „Jahodový jogurt Activia“ → Mléčné 🥛, „Granule pro kočku“ → Ostatní, „Vepřový řízek“ → Maso, „Mražené maliny“ → Mražené.
+- Když ani to nepomůže a je k dispozici Apple Intelligence nebo Claude (Nastavení › Funkce), zeptá se ho Nemo na oddělení a ikonku. Posílá se jen název položky.
+
 ### Verze 0.21.3 – diktování nepřepisuje předchozí položky
 - Po pauze v mluvení nebo po novém klepnutí na mikrofon se nadiktované věci přidávají za předchozí místo přepsání.
 

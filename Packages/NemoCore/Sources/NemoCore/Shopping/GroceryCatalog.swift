@@ -14,7 +14,7 @@ public enum GroceryCatalog {
         let raw: [(GroceryCategory, [(String, String)])] = [
             (.produce, [("Jablka", "🍎"), ("Banány", "🍌"), ("Hrušky", "🍐"), ("Pomeranče", "🍊"), ("Mandarinky", "🍊"),
                         ("Citrony", "🍋"), ("Limetky", "🍋"), ("Grep", "🍊"), ("Hroznové víno", "🍇"), ("Jahody", "🍓"),
-                        ("Maliny", "🫐"), ("Borůvky", "🫐"), ("Třešně", "🍒"), ("Švestky", "🫐"), ("Meruňky", "🍑"),
+                        ("Maliny", "🫐"), ("Borůvky", "🫐"), ("Rybíz", "🍇"), ("Angrešt", "🍇"), ("Třešně", "🍒"), ("Švestky", "🫐"), ("Meruňky", "🍑"),
                         ("Broskve", "🍑"), ("Nektarinky", "🍑"), ("Meloun", "🍉"), ("Ananas", "🍍"), ("Mango", "🥭"),
                         ("Kiwi", "🥝"), ("Avokádo", "🥑"), ("Granátové jablko", "🍎"), ("Kokos", "🥥"), ("Datle", "🌴"),
                         ("Rajčata", "🍅"), ("Cherry rajčata", "🍅"), ("Okurka", "🥒"), ("Paprika", "🫑"),
@@ -100,10 +100,99 @@ public enum GroceryCatalog {
         return raw.flatMap { category, items in items.map { Entry(name: $0.0, emoji: $0.1, category: category) } }
     }()
 
-    /// Icon and aisle for a name: an exact catalogue match, then a stem match, else 🛒 Ostatní.
+    /// The icon for a thing nothing is known about.
+    public static let unknownEmoji = "🛒"
+
+    /// Icon and aisle for a name: an exact catalogue match, then a stem match, then a single word
+    /// of the name ("Jahodový jogurt Activia" → Jogurt), then a word root ("Bezlepkové těstoviny",
+    /// "Sušená rajčata", "Granule pro kočku"), else 🛒 Ostatní.
     public static func guess(_ name: String) -> (emoji: String, category: GroceryCategory) {
-        if let entry = match(name) { return (entry.emoji, entry.category) }
-        return ("🛒", .other)
+        let key = ShoppingItem.key(name)
+        let frozen = rootHint(name)?.category == .frozen
+        // "Mražené maliny" keep the raspberry icon but go to the freezer.
+        func found(_ entry: Entry) -> (emoji: String, category: GroceryCategory) {
+            (entry.emoji, frozen ? .frozen : entry.category)
+        }
+        if let exact = entries.first(where: { ShoppingItem.key($0.name) == key }) { return found(exact) }
+        if key.contains(" ") {
+            // A whole catalogue name at the start ("Toaletní papír Zewa"), then a single word.
+            if let start = entries.filter({ key.hasPrefix(ShoppingItem.key($0.name) + " ") })
+                .max(by: { $0.name.count < $1.name.count }) { return found(start) }
+            // Non-food words decide first ("Kapsle do pračky" is not coffee).
+            if let hint = rootHint(name), [.household, .drugstore, .other].contains(hint.category) { return hint }
+            if let entry = wordMatch(name, adjectives: false) { return found(entry) }
+            if let hint = rootHint(name) { return hint }
+            if let entry = wordMatch(name, adjectives: true) { return found(entry) }
+        }
+        if let entry = match(name) { return found(entry) }
+        if let hint = rootHint(name) { return hint }
+        return (unknownEmoji, .other)
+    }
+
+    /// True when `guess` had nothing to go on (an AI can then be asked).
+    public static func isUnknown(_ name: String) -> Bool {
+        let guess = guess(name)
+        return guess.category == .other && guess.emoji == unknownEmoji
+    }
+
+    /// One word of a longer name that is in the catalogue, the last word first ("Sýr Gouda plátky"
+    /// → Gouda). Nouns and adjectives ("Jahodový" → Jahody) are looked at in separate passes.
+    static func wordMatch(_ name: String, adjectives: Bool) -> Entry? {
+        let words = ShoppingItem.key(name).split(separator: " ").map(String.init)
+            .filter { $0.count >= 3 && !$0.allSatisfy(\.isNumber) }
+        let endings = ["ovy", "ova", "ove", "ovou", "ych", "sky", "ska", "ske", "i"]
+        for word in words.reversed() where endings.contains(where: { word.hasSuffix($0) }) == adjectives {
+            if let entry = match(word) { return entry }
+        }
+        return nil
+    }
+
+    /// Word roots (without accents) that tell the aisle and an icon even for things that are not
+    /// in the catalogue. Checked in order, so more specific roots come first.
+    static let roots: [(roots: [String], emoji: String, category: GroceryCategory)] = [
+        (["mrazen", "zmrzl", "nanuk"], "🧊", .frozen),
+        (["krmivo", "granule", "kapsick", "pamlsk", "steln", "kockolit", "pro psa", "pro kock"], "🐾", .other),
+        (["hrack", "plysak", "stavebnic", "puzzle"], "🧸", .other),
+        (["kvetin", "kytk", "orchid", "substrat", "hnojiv", "osiv", "semen"], "🪴", .other),
+        (["prani", "darek", "darkov", "balic"], "🎁", .other),
+        (["sampon", "kondicion", "sprchov", "mydl", "deodor", "antiperspir", "parfem", "krem", "pleťov", "pletov",
+          "mejkap", "makeup", "rtenk", "rasenk", "lak na", "odlicov", "holic", "ziletk", "zubni", "kartacek",
+          "vlozk", "tampon", "plenk", "kosmet", "pudr", "balzam", "toaletni"], "🧴", .drugstore),
+        (["lek", "tablet", "vitamin", "naplast", "obvaz", "sirup proti", "kapky", "mast ", "paralen", "ibalgin"], "💊", .drugstore),
+        (["prask", "praci", "prack", "na prani", "avivaz", "cistic", "cistici", "myck", "na nadobi", "saponat", "odmastov",
+          "dezinf", "odpad", "pytl", "sacky", "sacek", "uterk", "folie", "alobal", "papir na", "houbick", "hadr",
+          "zarovk", "bateri", "svick", "zapalk", "osvezov", "kapesnik"], "🧽", .household),
+        (["pivo", "piva", "vino", "vina", "dzus", "limonad", "minerál", "mineral", "voda", "napoj", "sirup",
+          "rum", "vodk", "whisk", "slivovic", "becherov", "likér", "liker", "kofol", "cola", "tonic", "smoothie"], "🥤", .drinks),
+        (["cokolad", "bonbon", "susenk", "oplatk", "tycink", "chips", "brambur", "krekr", "lizat", "gumov", "marcipan",
+          "pralink", "orisk", "oresk", "arasid", "slane", "sladkost", "dezert"], "🍫", .sweets),
+        (["sunk", "salam", "klobas", "parek", "parky", "uzen", "slanin", "pastik", "syr", "syrec", "olomouck",
+          "niva", "pomazank"], "🧀", .deli),
+        (["maso", "masa", "rizek", "steak", "kotlet", "plecko", "kyta", "krkovic", "mlete", "kure", "kurec",
+          "krut", "vepr", "hovez", "telec", "jehnec", "kachn", "husa", "ryba", "ryby", "rybi ", "losos", "tunak", "krevet", "filet"], "🥩", .meat),
+        (["mlek", "mleko", "jogurt", "smetan", "tvaroh", "kefir", "podmasl", "maslo", "vejce", "vajic", "puding",
+          "pudink", "skyr", "lipan", "tvarohov"], "🥛", .dairy),
+        (["chleb", "chlebic", "pecivo", "rohlik", "housk", "bagel", "bulk", "kolac", "buchet", "buchty", "vanock",
+          "baget", "toust", "croissant", "kobliha", "koblih", "zemlov", "kaisersk"], "🥖", .bakery),
+        (["testovin", "spaget", "ryze", "mouk", "cukr", "sul ", "koreni", "korenic", "omack", "konzerv", "plechovk",
+          "polevk", "bujon", "vlock", "musli", "kase", "kasi", "olej", "ocet", "kecup", "horcic", "majonez",
+          "dzem", "marmelad", "med ", "kava", "kavy", "caj", "kakao", "orech", "semink", "lusteni", "cocka",
+          "fazol", "cizrn", "kuskus", "pyre", "prasek do", "drozd", "zelatin", "kompot", "nakladan"], "🥫", .pantry),
+        (["jablk", "hrusk", "banan", "pomeranc", "mandarin", "citron", "jahod", "malin", "boruvk", "tresn", "visn",
+          "svestk", "merunk", "brosk", "melou", "ananas", "mango", "kiwi", "hrozn", "ovoce", "zelenin", "salat",
+          "rajc", "okurk", "paprik", "mrkev", "brambor", "cibul", "cesnek", "zeli", "kapust", "brokolic", "kvetak",
+          "dyne", "houb", "zampion", "hlivy", "bylink", "kopr", "petrzel", "redkv", "repa", "celer", "porek", "spenat"], "🥦", .produce),
+    ]
+
+    static func rootHint(_ name: String) -> (emoji: String, category: GroceryCategory)? {
+        let key = " " + ShoppingItem.key(name) + " "
+        for hint in roots where hint.roots.contains(where: { root in
+            // A root matches at the start of a word ("vepr" in "veprove", not "kvepr").
+            key.contains(" " + root.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil))
+        }) {
+            return (hint.emoji, hint.category)
+        }
+        return nil
     }
 
     public static func match(_ name: String) -> Entry? {
