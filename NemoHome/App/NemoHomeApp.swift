@@ -30,8 +30,10 @@ enum AppTab: Hashable {
 struct RootView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var tab: AppTab = .today
     @State private var quickAdd = false
+    private var showsAddButton: Bool { tab != .statistics && tab != .shopping }
     @AppStorage("shoppingBadge") private var shoppingBadge = true
     @AppStorage(AppFeature.shopping.key) private var shoppingOn = true
     @AppStorage(AppFeature.loyaltyCards.key) private var cardsOn = true
@@ -58,7 +60,7 @@ struct RootView: View {
             BubbleField.shared.tap(at: tap.location, reduceMotion: reduceMotion)
         })
         .overlay(alignment: .bottomTrailing) {
-            if tab != .statistics && tab != .shopping {
+            if showsAddButton {
                 Button { quickAdd = true } label: {
                     Image(systemName: "plus")
                         .font(.title2.weight(.semibold))
@@ -76,8 +78,10 @@ struct RootView: View {
         }
         .overlay(alignment: .bottom) {
             if let toast = store.toast {
+                // Right at the bottom, just above the tab bar (iPad: tabs are on top), clear of the + button.
                 ToastView(toast: toast) { store.undo() }
-                    .padding(.bottom, 132)
+                    .padding(.trailing, showsAddButton && sizeClass != .regular ? 78 : 0)
+                    .padding(.bottom, sizeClass == .regular ? 20 : 56)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .task(id: toast.id) {
                         try? await Task.sleep(for: .seconds(4))

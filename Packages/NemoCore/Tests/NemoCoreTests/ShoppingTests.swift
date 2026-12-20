@@ -79,6 +79,15 @@ final class ShoppingDictationTests: XCTestCase {
         XCTAssertEqual(items.first?.note, "2 ks")
     }
 
+    func testDictationSplitsRunOnAndFixesMishearing() {
+        let parsed = ShoppingList.parseDictation("potřebuju mléko chleba vejce a jogurd")
+        XCTAssertEqual(parsed.map(\.name), ["Mléko", "Chléb", "Vejce", "Jogurt"])
+        XCTAssertEqual(GroceryCatalog.editDistance("jogurd", "jogurt"), 1)
+        XCTAssertEqual(GroceryCatalog.editDistance("ab", "ba"), 1)
+        // Unknown words stay together as one thing.
+        XCTAssertEqual(ShoppingList.parseDictation("modrý papír na dárky").map(\.name), ["Modrý papír na dárky"])
+    }
+
     func testDictationLeadInAndWordForms() {
         let parsed = ShoppingList.parseDictation("Chci koupit tuňáka, rýži a 2 mléka")
         XCTAssertEqual(parsed.map(\.name), ["Tuňák", "Rýže", "Mléko"])

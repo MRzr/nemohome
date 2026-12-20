@@ -127,6 +127,73 @@ public enum GroceryCatalog {
         let names = known.map(\.name) + entries.map(\.name)
         if let exact = names.first(where: { ShoppingItem.key($0) == key }) { return exact }
         let spokenStems = stems(key)
+        if let byStem = names.first(where: { stems(ShoppingItem.key($0)) == spokenStems }) { return byStem }
+        // Misheard by a letter or two ("rohlýky", "jogurd", "banány" → "bonány"): the closest name
+        // with the same number of words, if it is close enough for the word's length.
+        let joined = spokenStems.joined(separator: " ")
+        let allowed = joined.count >= 8 ? 2 : joined.count >= 4 ? 1 : 0
+        guard allowed > 0 else { return nil }
+        var best: (name: String, distance: Int)?
+        for name in names {
+            let candidate = stems(ShoppingItem.key(name))
+            guard candidate.count == spokenStems.count else { continue }
+            let d = editDistance(joined, candidate.joined(separator: " "))
+            if d <= allowed, d < (best?.distance ?? .max) { best = (name, d) }
+        }
+        return best?.name
+    }
+
+    /// Levenshtein distance with adjacent swaps counted as one edit.
+    static func editDistance(_ a: String, _ b: String) -> Int {
+        let x = Array(a), y = Array(b)
+        if x.isEmpty { return y.count }
+        if y.isEmpty { return x.count }
+        var d = Array(repeating: Array(repeating: 0, count: y.count + 1), count: x.count + 1)
+        for i in 0...x.count { d[i][0] = i }
+        for j in 0...y.count { d[0][j] = j }
+        for i in 1...x.count {
+            for j in 1...y.count {
+                let cost = x[i - 1] == y[j - 1] ? 0 : 1
+                d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost)
+                if i > 1, j > 1, x[i - 1] == y[j - 2], x[i - 2] == y[j - 1] {
+                    d[i][j] = min(d[i][j], d[i - 2][j - 2] + 1)
+                }
+            }
+        }
+        return d[x.count][y.count]
+    }
+
+    /// Words said without "a" or a pause ("mléko chleba vajíčka"): split into known things when
+    /// every piece is one; nil when the words don't split cleanly (then they stay one item).
+    public static func split(_ spoken: String, known: [ShoppingItem] = []) -> [String]? {
+        let words = spoken.split(separator: " ").map(String.init)
+        guard words.count >= 2 else { return nil }
+        var result: [String] = []
+        var i = 0
+        while i < words.count {
+            var matched = false
+            // Longest piece first, so "hladká mouka" wins over "mouka".
+            for length in stride(from: min(3, words.count - i), through: 1, by: -1) {
+                let piece = words[i..<(i + length)].joined(separator: " ")
+                if let name = exactOrStem(piece, known: known) {
+                    result.append(name)
+                    i += length
+                    matched = true
+                    break
+                }
+            }
+            if !matched { return nil }
+        }
+        return result.count >= 2 ? result : nil
+    }
+
+    /// Like `baseName` without the fuzzy step (safer when splitting).
+    static func exactOrStem(_ spoken: String, known: [ShoppingItem]) -> String? {
+        let key = ShoppingItem.key(spoken)
+        guard !key.isEmpty else { return nil }
+        let names = known.map(\.name) + entries.map(\.name)
+        if let exact = names.first(where: { ShoppingItem.key($0) == key }) { return exact }
+        let spokenStems = stems(key)
         return names.first { stems(ShoppingItem.key($0)) == spokenStems }
     }
 

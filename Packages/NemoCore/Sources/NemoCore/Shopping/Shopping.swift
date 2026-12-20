@@ -265,7 +265,9 @@ extension ShoppingList {
         }
         for mark in [".", ";", "!", "?", ":"] { normalized = normalized.replacingOccurrences(of: mark, with: ",") }
         let numbers: [String: Int] = ["jeden": 1, "jedna": 1, "jedno": 1, "jednu": 1, "dva": 2, "dvě": 2, "tři": 3,
-                                      "čtyři": 4, "pět": 5, "šest": 6, "sedm": 7, "osm": 8, "devět": 9, "deset": 10]
+                                      "čtyři": 4, "pět": 5, "šest": 6, "sedm": 7, "osm": 8, "devět": 9, "deset": 10,
+                                      "jedenáct": 11, "dvanáct": 12, "patnáct": 15, "dvacet": 20, "dvoje": 2, "troje": 3,
+                                      "pár": 2]
         // Words that only lead in to the list ("chci koupit", "potřebuju ještě", "kup prosím").
         let fillers: Set<String> = ["a", "pak", "potom", "taky", "také", "ještě", "plus", "i", "chci", "chtěla", "chtěl",
                                     "bych", "bychom", "chceme", "koupit", "nakoupit", "kup", "kupte", "koupíme", "koupím",
@@ -293,6 +295,12 @@ extension ShoppingList {
             }
             let spoken = words.joined(separator: " ").trimmingCharacters(in: .whitespaces)
             guard !spoken.isEmpty else { continue }
+            if GroceryCatalog.exactOrStem(spoken, known: known) == nil,
+               let pieces = GroceryCatalog.split(spoken, known: known) {
+                // "mléko chleba vajíčka" said in one breath: separate things (the amount goes to the first).
+                for (index, piece) in pieces.enumerated() { result.append((piece, index == 0 ? note : "")) }
+                continue
+            }
             let name = GroceryCatalog.baseName(spoken, known: known)
                 ?? spoken.prefix(1).uppercased() + spoken.dropFirst()
             result.append((name, note))
