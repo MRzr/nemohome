@@ -19,6 +19,9 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.19.4 – Domov na šířku bez čáry
+- Domov na šířku: levý sloupec (Členové) už nekreslí vlastní pozadí, takže uprostřed nahoře nevzniká předěl.
+
 ### Verze 0.19.3 – potvrzení dole, přesnější diktování
 - Potvrzovací hláška (např. po splnění úkolu) se ukazuje úplně dole nad lištou záložek, vedle tlačítka +.
 - Diktování nákupu bez AI: opraví drobné přeslechy („jogurd“ → Jogurt) a rozdělí věci řečené jedním dechem („mléko chleba vejce“).

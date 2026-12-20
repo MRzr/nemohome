@@ -18,7 +18,8 @@ struct HomeView: View {
                 if isWide {
                     // Landscape: members on the left, rooms on the right.
                     HStack(alignment: .top, spacing: 24) {
-                        MembersView()
+                        // No own background in a column: it would end in the middle as a visible seam.
+                        MembersView(ownBackground: false)
                             .containerRelativeFrame(.horizontal) { width, _ in width * 0.45 }
                         RoomsGrid()
                     }
@@ -32,7 +33,7 @@ struct HomeView: View {
                         .padding(.bottom, 8)
 
                         switch segment {
-                        case .members: MembersView()
+                        case .members: MembersView(ownBackground: false)
                         case .rooms: RoomsGrid()
                         }
                     }
@@ -391,6 +392,8 @@ extension RoomDetailView {
 struct MembersView: View {
     @Environment(AppStore.self) private var store
     @AppStorage(AppFeature.occasions.key) private var occasionsOn = true
+    /// False inside HomeView, which already draws the sea behind everything.
+    var ownBackground = true
     /// Sections (member id, or nil for "Kdokoli") that also show the coming days.
     @State private var showingFuture: Set<UUID?> = []
 
@@ -445,7 +448,7 @@ struct MembersView: View {
             }
         }
         .contentMargins(.bottom, 90, for: .scrollContent)
-            .nemoListStyle()
+        .nemoListStyle(background: ownBackground)
     }
 }
 
