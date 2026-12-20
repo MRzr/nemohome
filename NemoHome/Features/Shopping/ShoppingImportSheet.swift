@@ -10,12 +10,34 @@ struct ShoppingImportSheet: View {
     @State private var text: String
     @State private var skipped: Set<String> = []
     @State private var showsText = false
+    /// AI translations of names that look foreign (English from Cookidoo).
+    @State private var translations: [String: String] = [:]
+    @State private var translating = false
 
     init(initialText: String) {
         _text = State(initialValue: initialText)
     }
 
-    private var lines: [ShoppingImport.Line] { ShoppingImport.parse(text, known: store.shopping) }
+    private var parsed: [ShoppingImport.Line] { ShoppingImport.parse(text, known: store.shopping) }
+    private var lines: [ShoppingImport.Line] {
+        var result: [ShoppingImport.Line] = []
+        for line in parsed {
+            let name = translations[line.name].map { GroceryCatalog.baseName($0, known: store.shopping) ?? $0 } ?? line.name
+            if let i = result.firstIndex(where: { ShoppingItem.key($0.name) == ShoppingItem.key(name) }) {
+                result[i].note = ShoppingQuantity.sum(result[i].note, line.note)
+            } else {
+                result.append(ShoppingImport.Line(name: name, note: line.note))
+            }
+        }
+        return result
+    }
+    /// Names left in another language: plain ASCII and unknown to the catalogue.
+    private var foreignNames: [String] {
+        parsed.map(\.name).filter { name in
+            name.unicodeScalars.allSatisfy(\.isASCII) && GroceryCatalog.isUnknown(name)
+                && !store.shopping.contains { $0.key == ShoppingItem.key(name) }
+        }
+    }
     private var chosen: [ShoppingImport.Line] { lines.filter { !skipped.contains($0.name) } }
 
     var body: some View {
@@ -64,9 +86,16 @@ struct ShoppingImportSheet: View {
                             .buttonStyle(.plain)
                         }
                     } header: {
-                        Text("Co přidám (\(chosen.count))")
+                        HStack {
+                            Text("Co přidám (\(chosen.count))")
+                            if translating {
+                                Spacer()
+                                ProgressView().controlSize(.mini)
+                                Text("překládám…")
+                            }
+                        }
                     } footer: {
-                        Text("Klepnutím odškrtni, co doma máš.")
+                        Text("Klepnutím odškrtni, co doma máš. Anglické názvy přeložím a americké jednotky přepočítám.")
                     }
                     if !showsText {
                         Button("Zobrazit původní text") { showsText = true }
@@ -77,6 +106,14 @@ struct ShoppingImportSheet: View {
                         Text("V textu jsem nenašel žádné položky.").foregroundStyle(.secondary)
                     }
                 }
+            }
+            .task(id: foreignNames) {
+                let names = foreignNames.filter { translations[$0] == nil }
+                guard !names.isEmpty, ShoppingAIParser.isAvailable else { return }
+                translating = true
+                let found = await ShoppingAIParser.translate(names)
+                translating = false
+                translations.merge(found) { _, new in new }
             }
             .navigationTitle("Vložit seznam")
             .navigationBarTitleDisplayMode(.inline)

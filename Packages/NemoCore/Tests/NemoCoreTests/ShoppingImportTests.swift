@@ -43,7 +43,9 @@ final class ShoppingImportTests: XCTestCase {
         XCTAssertEqual(lines.first?.name, "Maliny")
         XCTAssertEqual(lines.first?.note, "500 g")
         XCTAssertEqual(lines.last?.note, "1,1 kg")
-        XCTAssertEqual(ShoppingQuantity.sum("2 lžíce", "100 g"), "2 lžíce + 100 g")
+        XCTAssertEqual(ShoppingQuantity.sum("2 lžíce", "100 g"), "cca 130 g")
+        XCTAssertEqual(ShoppingQuantity.sum("2 ks", "100 g"), "2 ks + 100 g")
+        XCTAssertEqual(ShoppingQuantity.sum("2 lžíce", "1 lžíce"), "3 lžíce")
         XCTAssertEqual(ShoppingQuantity.sum("300 g, na posypání", "200 g"), "500 g, na posypání")
         XCTAssertEqual(ShoppingQuantity.sum("", "1 l"), "1 l")
         XCTAssertEqual(ShoppingQuantity.sum("2×", "3 ks"), "5 ks")
@@ -60,5 +62,25 @@ final class ShoppingImportTests: XCTestCase {
         ShoppingList.addSumming("Maliny", note: "100 g", to: &items, by: nil)
         XCTAssertEqual(items[0].note, "100 g")
         XCTAssertTrue(items[0].isOnList)
+    }
+
+    func testEnglishListIsTranslatedAndConvertedToMetric() {
+        let lines = ShoppingImport.parse("""
+        2 cups all-purpose flour
+        8 oz cream cheese
+        1 lb ground beef
+        3 large ripe tomatoes
+        2 cloves garlic, minced
+        1 1/2 tbsp olive oil
+        Fresh raspberries
+        """)
+        let byName = Dictionary(uniqueKeysWithValues: lines.map { ($0.name, $0.note) })
+        XCTAssertEqual(byName["Hladká mouka"], "480 ml")
+        XCTAssertEqual(byName["Žervé"], "230 g")
+        XCTAssertEqual(byName["Mleté maso"], "450 g")
+        XCTAssertEqual(byName["Rajčata"], "3 ks")
+        XCTAssertEqual(byName["Česnek"], "2 stroužky, minced")
+        XCTAssertEqual(byName["Olivový olej"], "2 lžíce")
+        XCTAssertNotNil(byName["Maliny"])
     }
 }

@@ -19,6 +19,12 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.22.2 – anglické recepty a odhad množství
+
+- Anglické názvy při importu Nemo přeloží (vestavěný slovník ~200 surovin, zbytek Claude/Apple Intelligence): „all-purpose flour“ → Hladká mouka, „cream cheese“ → Žervé.
+- Americké jednotky přepočítá: 1 cup = 240 ml, 1 oz = 28 g, 1 lb = 454 g, stick másla = 113 g, tbsp/tsp → lžíce/lžička, zlomky „1 1/2“.
+- Různé jednotky Nemo odhadne a sečte: lžíce ≈ 15 g/ml, lžička ≈ 5, hrnek ≈ 240, stroužek ≈ 5 g, hrst ≈ 30 g… výsledek s „cca“ („100 g“ + „2 lžíce“ → „cca 130 g“). Kusy a gramy se nesčítají.
+
 ### Verze 0.22.1 – import sčítá množství
 
 - „300g malin“ → položka Maliny s poznámkou „300 g“.

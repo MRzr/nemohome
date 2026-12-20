@@ -9,10 +9,18 @@ public enum ShoppingImport {
     public struct Line: Hashable, Sendable {
         public var name: String
         public var note: String
+
+        public init(name: String, note: String) {
+            self.name = name
+            self.note = note
+        }
     }
 
     /// Units recipes use, longest first so "kg" wins over "g".
     static let units: [String] = [
+        "fl oz", "fl. oz", "tablespoons", "tablespoon", "teaspoons", "teaspoon", "ounces", "ounce", "pounds", "pound",
+        "gallons", "gallon", "quarts", "quart", "pints", "pint", "packages", "package", "pieces", "piece",
+        "cloves", "clove", "sticks", "stick", "cups", "cup", "cans", "can", "bunch", "pack", "pcs", "lbs", "lb", "oz",
         "polévkové lžíce", "polévková lžíce", "čajové lžičky", "čajová lžička",
         "lžičky", "lžička", "lžiček", "lžíce", "lžic", "hrnky", "hrnek", "hrnků", "špetky", "špetka",
         "stroužky", "stroužek", "stroužků", "svazky", "svazek", "svazku", "plechovky", "plechovka", "plechovek",
@@ -65,7 +73,8 @@ public enum ShoppingImport {
             else if let (found, rest) = trailingAmount(line) { amount = found; line = rest }
             line = line.trimmingCharacters(in: CharacterSet(charactersIn: " -–:;.").union(.whitespaces))
             guard line.count >= 2, line.contains(where: \.isLetter) else { continue }
-            let name = GroceryCatalog.baseName(line, known: known) ?? (line.prefix(1).uppercased() + line.dropFirst())
+            let czech = EnglishIngredients.translate(line).map { GroceryCatalog.baseName($0, known: known) ?? $0 }
+            let name = czech ?? GroceryCatalog.baseName(line, known: known) ?? (line.prefix(1).uppercased() + line.dropFirst())
             let note = ([amount].compactMap { $0 } + notes).joined(separator: ", ")
             if let i = lines.firstIndex(where: { ShoppingItem.key($0.name) == ShoppingItem.key(name) }) {
                 lines[i].note = join(lines[i].note, note)
@@ -97,7 +106,7 @@ public enum ShoppingImport {
         return line
     }
 
-    private static let number = #"(?:\d+\s*[½¼¾⅓⅔]|\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?|[½¼¾⅓⅔])"#
+    private static let number = #"(?:\d+\s+\d+/\d+|\d+/\d+|\d+\s*[½¼¾⅓⅔]|\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?|[½¼¾⅓⅔])"#
 
     private static var unitPattern: String {
         units.map { NSRegularExpression.escapedPattern(for: $0) }.joined(separator: "|")
@@ -132,8 +141,36 @@ public enum ShoppingImport {
     }
 
     private static func format(_ amount: String, _ unit: String) -> String {
+        // American units become metric ("1 cup" → "240 ml", "8 oz" → "225 g").
+        if let value = value(amount), let (converted, newUnit) = EnglishIngredients.metric(value, unit) {
+            if newUnit == "g" || newUnit == "ml" { return ShoppingQuantity.metric(converted, newUnit) }
+            return ShoppingQuantity.metric(converted, "ks").replacingOccurrences(of: " ks", with: " " + newUnit)
+        }
         let clean = amount.replacingOccurrences(of: " ", with: "")
-        return "\(clean) \(unit == "kus" || unit == "kusy" || unit == "kusů" ? "ks" : unit)"
+        let lower = unit.lowercased()
+        return "\(clean) \(lower == "kus" || lower == "kusy" || lower == "kusů" ? "ks" : unit)"
+    }
+
+    /// "1 1/2" → 1.5, "½" → 0.5, "0,5" → 0.5, "1-2" → 2 (the larger, to have enough).
+    static func value(_ amount: String) -> Double? {
+        let fractions: [Character: Double] = ["½": 0.5, "¼": 0.25, "¾": 0.75, "⅓": 1.0 / 3, "⅔": 2.0 / 3]
+        var text = amount.replacingOccurrences(of: ",", with: ".")
+        if let dash = text.firstIndex(where: { $0 == "-" || $0 == "–" }) { text = String(text[text.index(after: dash)...]) }
+        var total = 0.0
+        for part in text.split(separator: " ") {
+            if part.contains("/") {
+                let pieces = part.split(separator: "/").compactMap { Double($0) }
+                guard pieces.count == 2, pieces[1] != 0 else { return nil }
+                total += pieces[0] / pieces[1]
+            } else if let last = part.last, let fraction = fractions[last] {
+                total += (Double(part.dropLast()) ?? 0) + fraction
+            } else if let number = Double(part) {
+                total += number
+            } else {
+                return nil
+            }
+        }
+        return total > 0 ? total : nil
     }
 
     private static func groups(_ pattern: String, in text: String) -> [String]? {

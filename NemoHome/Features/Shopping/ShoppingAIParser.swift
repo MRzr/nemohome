@@ -83,6 +83,36 @@ final class ShoppingAIParser {
         }
     }
 
+    /// Names that are probably not Czech (English from Cookidoo or an American recipe) in Czech,
+    /// from Apple Intelligence or Claude. Empty when no AI is available.
+    static func translate(_ names: [String]) async -> [String: String] {
+        guard !names.isEmpty else { return [:] }
+        var result: [String: String] = [:]
+        switch engine {
+        case .apple?:
+            #if canImport(FoundationModels)
+            if #available(iOS 26.0, *) {
+                let session = LanguageModelSession(instructions: """
+                    You translate grocery names from a shopping list into Czech, as a Czech family writes them: \
+                    basic form, capital first letter, no amounts. A name already in Czech stays as it is.
+                    """)
+                for name in names.prefix(30) {
+                    if let answer = try? await session.respond(to: "Name: \"\(name)\"", generating: GeneratedTranslation.self) {
+                        result[name] = answer.content.czech
+                    }
+                }
+            }
+            #endif
+        case .claude?:
+            guard let key = ClaudeKey.value,
+                  let answer = try? await ClaudeShoppingClient.translate(Array(names.prefix(60)), key: key) else { break }
+            for item in answer { result[item.original] = item.czech }
+        case nil:
+            break
+        }
+        return result.filter { !$0.value.trimmingCharacters(in: .whitespaces).isEmpty && $0.key != $0.value }
+    }
+
     /// The first emoji of an answer, or the cart when there is none.
     static func oneEmoji(_ text: String) -> String {
         text.first(where: { $0.unicodeScalars.contains { $0.properties.isEmojiPresentation || $0.properties.isEmoji && $0.value > 0x2000 } })
@@ -141,6 +171,13 @@ final class ShoppingAIParser {
 struct GeneratedShopping {
     @Guide(description: "Every separate thing to buy, in the order it was said")
     var items: [GeneratedShoppingItem]
+}
+
+@available(iOS 26.0, *)
+@Generable
+struct GeneratedTranslation {
+    @Guide(description: "The grocery name in Czech, basic form, capital first letter")
+    var czech: String
 }
 
 @available(iOS 26.0, *)
