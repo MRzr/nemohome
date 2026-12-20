@@ -19,6 +19,15 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.20.0 – Cíle a předsevzetí
+- Nová záložka **Cíle**: roční, čtvrtletní a měsíční cíle. Nic se neodškrtává denně, jen check-in jednou týdně nebo měsíčně.
+- Tři druhy měření: číslo (12 knih, 50 000 Kč), kroky (seznam dílčích kroků) a pocit (1–5).
+- Barevné dlaždice s kroužkem pokroku a proužkem „pokrok vs. čas“ (značka ukazuje, kde bys měla být dnes). Stav: Napřed / Na dobré cestě / Trochu pozadu / Splněno.
+- Souhrn roku nahoře, filtr podle období, detail s grafem průběhu (proti rovnoměrnému plánu), kroky, historie check-inů a série check-inů v řadě.
+- Check-in: nálada 😣–🤩, aktuální číslo, odškrtnutí kroků, poznámka. Po skončení období vyhodnocení (Splněno / Napůl / Nevyšlo) a možnost pokračovat v dalším období.
+- Karta na Dnes, odznak na záložce a upozornění v 18:00 v den check-inu. Nápady na cíle pro rychlý start. Cíl může být soukromý nebo sdílený s domácností.
+- Vypínač v Nastavení › Funkce. Nový druh záznamu `goal` nepotřebuje změnu schématu CloudKit.
+
 ### Verze 0.19.4 – Domov na šířku bez čáry
 - Domov na šířku: levý sloupec (Členové) už nekreslí vlastní pozadí, takže uprostřed nahoře nevzniká předěl.
 

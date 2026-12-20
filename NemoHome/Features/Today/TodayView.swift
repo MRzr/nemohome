@@ -89,6 +89,7 @@ struct TodayView: View {
     @AppStorage(AppFeature.challenges.key) private var challengesOn = true
     @AppStorage(AppFeature.tips.key) private var tipsOn = true
     @AppStorage(AppFeature.weeklyReport.key) private var weeklyOn = true
+    @AppStorage(AppFeature.goals.key) private var goalsOn = true
     @State private var selected: LocalDate = .today()
     @State private var showSettings = false
     @State private var showSearch = false
@@ -130,6 +131,10 @@ struct TodayView: View {
         let soon = Occasions.upcoming(store.occasions, today: store.today)
         if !soon.isEmpty && occasionsOn {
             Section { OccasionsSoonCard(soon: soon) }
+        }
+        let dueGoals = goalsOn ? Goals.due(store.visibleGoals, today: store.today) : []
+        if !dueGoals.isEmpty {
+            Section { GoalsDueCard(goals: dueGoals) }
         }
         if weeklyOn && store.showsWeeklyReport {
             Section { WeeklyReportCard(report: store.weeklyReport) { store.closeWeeklyReport() } }

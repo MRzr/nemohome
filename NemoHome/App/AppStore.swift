@@ -26,6 +26,8 @@ final class AppStore {
     /// Birthdays, name days and anniversaries.
     var occasions: [Occasion] = []
     var loyaltyCards: [LoyaltyCard] = []
+    /// Resolutions and long-term goals.
+    var goals: [Goal] = []
     /// Set by a tap on a "you're at the shop" notification: that card is shown full screen.
     var openCardID: UUID?
     var today: LocalDate
@@ -106,6 +108,7 @@ final class AppStore {
         shopping = state.shopping
         occasions = state.occasions
         loyaltyCards = state.loyaltyCards
+        goals = state.goals
 
         // 0.10: telling you when someone else finishes a household chore is on by default.
         if !UserDefaults.standard.bool(forKey: "sharedChangesOn10") {
@@ -177,7 +180,7 @@ final class AppStore {
         NemoState(planner: planner, household: household, members: members, rooms: rooms,
                   categories: categories, notificationSettings: notificationSettings,
                   nudges: nudges.filter { $0.isFresh() }, shopping: shopping, occasions: occasions,
-                  loyaltyCards: loyaltyCards)
+                  loyaltyCards: loyaltyCards, goals: goals)
     }
 
     @discardableResult
@@ -221,7 +224,8 @@ final class AppStore {
         NotificationScheduler.reschedule(planner: planner, settings: notificationSettings, today: today, memberID: me.id,
                                          shopping: AppFeature.shopping.isOn ? shopping : [],
                                          occasions: AppFeature.occasions.isOn ? occasions : [],
-                                         weeklyReport: AppFeature.weeklyReport.isOn)
+                                         weeklyReport: AppFeature.weeklyReport.isOn,
+                                         goals: AppFeature.goals.isOn ? visibleGoals : [])
         LoyaltyReminders.shared.refresh(AppFeature.loyaltyCards.isOn ? visibleLoyaltyCards : [])
     }
 
@@ -268,6 +272,7 @@ final class AppStore {
         shopping = state.shopping
         occasions = state.occasions
         loyaltyCards = state.loyaltyCards
+        goals = state.goals
         // What someone else did in the shared household (arrives through iCloud).
         // (Not when a whole household just arrived after joining: that isn't news, it's everything.)
         if before.household.id == state.household.id {
@@ -307,6 +312,7 @@ final class AppStore {
         shopping = state.shopping
         occasions = state.occasions
         loyaltyCards = state.loyaltyCards
+        goals = state.goals
         if let meID = backup.meID, members.contains(where: { $0.id == meID }) { chooseMe(meID) }
         if save() {
             show("Záloha obnovena: \(Czech.count(planner.habits.count, "návyk", "návyky", "návyků")), "
@@ -1142,6 +1148,75 @@ final class AppStore {
 
     func deleteLoyaltyCard(_ card: LoyaltyCard) {
         loyaltyCards.removeAll { $0.id == card.id }
+        save()
+    }
+
+    // MARK: - Goals (resolutions)
+
+    /// Shared goals plus my own private ones.
+    var visibleGoals: [Goal] {
+        goals.filter { $0.shared || $0.ownerID == nil || $0.ownerID == me.id }
+    }
+
+    func saveGoal(_ goal: Goal) {
+        var g = goal
+        g.title = g.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        g.unit = g.unit.trimmingCharacters(in: .whitespacesAndNewlines)
+        g.milestones = g.milestones
+            .map { var m = $0; m.title = m.title.trimmingCharacters(in: .whitespacesAndNewlines); return m }
+            .filter { !$0.title.isEmpty }
+        guard !g.title.isEmpty else { return }
+        if let i = goals.firstIndex(where: { $0.id == g.id }) {
+            goals[i] = g
+        } else {
+            g.ownerID = g.ownerID ?? me.id
+            g.createdAt = Date()
+            goals.append(g)
+        }
+        save()
+        show("🎯 Uloženo: \(g.title)", undo: false)
+    }
+
+    func deleteGoal(_ goal: Goal) {
+        goals.removeAll { $0.id == goal.id }
+        save()
+    }
+
+    /// Saves a check-in together with the steps ticked off in it.
+    func checkIn(_ goal: Goal, mood: Int, value: Double?, note: String, milestones: [Goal.Milestone]) {
+        guard let i = goals.firstIndex(where: { $0.id == goal.id }) else { return }
+        let wasAchieved = goals[i].pace(on: today) == .achieved
+        goals[i].milestones = milestones
+        goals[i].checkIn(Goal.CheckIn(date: today, mood: mood, value: value,
+                                      note: note.trimmingCharacters(in: .whitespacesAndNewlines), memberID: me.id))
+        successTick += 1
+        save()
+        let g = goals[i]
+        if !wasAchieved && g.pace(on: today) == .achieved {
+            show("🏆 Cíl splněn: \(g.title)!", undo: false)
+        } else {
+            show("\(Whimsy.cheer()) Check-in uložen · \(g.pace(on: today).czech)", undo: false)
+        }
+    }
+
+    /// The final review: how it turned out, optionally carrying on in the next period.
+    func finishGoal(_ goal: Goal, outcome: Goal.Outcome, continueNext: Bool) {
+        guard let i = goals.firstIndex(where: { $0.id == goal.id }) else { return }
+        goals[i].outcome = outcome
+        if continueNext {
+            var next = goals[i].continued(today: today, keepValue: goals[i].unit.lowercased() == "kč")
+            next.createdAt = Date()
+            goals.append(next)
+        }
+        successTick += 1
+        save()
+        show("\(outcome.emoji) \(goal.title): \(outcome.czech.lowercased())" + (continueNext ? " · pokračuje dál" : ""), undo: false)
+    }
+
+    /// Back among the active goals (a review tapped by mistake).
+    func reopenGoal(_ goal: Goal) {
+        guard let i = goals.firstIndex(where: { $0.id == goal.id }) else { return }
+        goals[i].outcome = nil
         save()
     }
 

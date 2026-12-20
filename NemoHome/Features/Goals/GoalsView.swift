@@ -1,0 +1,1063 @@
+import SwiftUI
+import Charts
+import NemoCore
+
+// MARK: - Tab
+
+/// "Cíle": resolutions and long-term goals. No daily ticking: a short check-in once a week or
+/// month, and NEMO shows whether each goal keeps pace with the time that has passed.
+struct GoalsView: View {
+    @Environment(AppStore.self) private var store
+    @State private var editing: Goal? = nil
+    @State private var checkingIn: Goal? = nil
+    @State private var reviewing: Goal? = nil
+    @State private var filter: Goal.Horizon? = nil
+    @State private var showFinished = false
+
+    var body: some View {
+        let today = store.today
+        let goals = store.visibleGoals
+        let active = Goals.active(goals, today: today)
+        let shown = active.filter { filter == nil || $0.horizon == filter }
+        let horizons = Goal.Horizon.allCases.filter { h in active.contains { $0.horizon == h } }
+        let finished = Goals.finished(goals)
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    if goals.isEmpty {
+                        GoalsEmptyState { editing = $0 }
+                    } else {
+                        GoalsYearHero(goals: goals, today: today)
+
+                        let due = Goals.due(goals, today: today)
+                        if !due.isEmpty {
+                            VStack(alignment: .leading, spacing: 10) {
+                                SectionHeader(title: "Čeká na tebe", symbol: "bell.badge.fill", color: Theme.brand)
+                                ForEach(due) { goal in
+                                    GoalDueRow(goal: goal) {
+                                        if goal.needsReview(on: today) { reviewing = goal } else { checkingIn = goal }
+                                    }
+                                }
+                            }
+                        }
+
+                        if horizons.count > 1 {
+                            Picker("Období", selection: $filter) {
+                                Text("Vše").tag(Goal.Horizon?.none)
+                                ForEach(horizons, id: \.self) { Text($0.czech).tag(Goal.Horizon?.some($0)) }
+                            }
+                            .pickerStyle(.segmented)
+                        }
+
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 14)], spacing: 14) {
+                            ForEach(shown) { goal in
+                                NavigationLink(value: goal.id) { GoalCard(goal: goal, today: today) }
+                                    .buttonStyle(.plain)
+                                    .contextMenu {
+                                        Button { checkingIn = goal } label: { Label("Check-in", systemImage: "checkmark.message") }
+                                        Button { editing = goal } label: { Label("Upravit", systemImage: "pencil") }
+                                        Button { reviewing = goal } label: { Label("Vyhodnotit a ukončit", systemImage: "flag.checkered") }
+                                    }
+                            }
+                            Button { editing = Goal.new(horizon: filter ?? .year, today: today) } label: {
+                                VStack(spacing: 8) {
+                                    Image(systemName: "plus").font(.title2)
+                                    Text("Nový cíl").font(.subheadline)
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 120)
+                                .foregroundStyle(.secondary)
+                                .background(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous)
+                                    .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [6]))
+                                    .foregroundStyle(.secondary.opacity(0.5)))
+                            }
+                            .buttonStyle(.plain)
+                        }
+
+                        if !finished.isEmpty {
+                            DisclosureGroup(isExpanded: $showFinished) {
+                                VStack(spacing: 8) {
+                                    ForEach(finished) { goal in
+                                        NavigationLink(value: goal.id) { FinishedGoalRow(goal: goal) }
+                                            .buttonStyle(.plain)
+                                    }
+                                }
+                                .padding(.top, 8)
+                            } label: {
+                                Label("Hotové cíle (\(finished.count))", systemImage: "trophy.fill")
+                                    .font(.headline)
+                                    .foregroundStyle(.primary)
+                            }
+                            .tint(.secondary)
+                        }
+                    }
+                }
+                .padding()
+                .padding(.bottom, 80)
+            }
+            .background(SeaBackground())
+            .navigationTitle("Cíle")
+            .navigationDestination(for: UUID.self) { GoalDetailView(goalID: $0) }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { editing = Goal.new(horizon: filter ?? .year, today: today) } label: { Image(systemName: "plus") }
+                        .accessibilityLabel("Nový cíl")
+                }
+            }
+            .sheet(item: $editing) { GoalEditor(goal: $0) }
+            .sheet(item: $checkingIn) { GoalCheckInSheet(goal: $0) }
+            .sheet(item: $reviewing) { GoalReviewSheet(goal: $0) }
+        }
+    }
+}
+
+// MARK: - Pieces
+
+extension Goal {
+    var color: Color { Color(hex: colorHex) }
+    var gradient: LinearGradient {
+        LinearGradient(colors: [color, color.opacity(0.62)], startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+}
+
+/// The year at a glance: a big ring with the average progress and three small numbers.
+private struct GoalsYearHero: View {
+    let goals: [Goal]
+    let today: LocalDate
+
+    var body: some View {
+        let summary = Goals.summary(goals, year: today.year, today: today)
+        HStack(spacing: 18) {
+            ZStack {
+                ProgressRing(progress: summary.averageProgress, lineWidth: 12, color: .white)
+                VStack(spacing: 0) {
+                    Text("\(Int((summary.averageProgress * 100).rounded()))")
+                        .font(.system(.title, design: .rounded).weight(.bold))
+                    Text("%").font(.caption.weight(.semibold))
+                }
+                .foregroundStyle(.white)
+            }
+            .frame(width: 92, height: 92)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Rok \(String(today.year))")
+                    .font(.system(.title2, design: .rounded).weight(.bold))
+                Text(GoalsYearHero.line(for: today))
+                    .font(.subheadline)
+                    .opacity(0.9)
+                HStack(spacing: 6) {
+                    HeroChip(text: Czech.count(summary.total, "cíl", "cíle", "cílů"), symbol: "target")
+                    HeroChip(text: "\(summary.onTrack) v pohodě", symbol: "water.waves")
+                    if summary.achieved > 0 {
+                        HeroChip(text: "\(summary.achieved) 🏆", symbol: nil)
+                    }
+                }
+            }
+            .foregroundStyle(.white)
+            Spacer(minLength: 0)
+        }
+        .padding(18)
+        .background(LinearGradient(colors: [Theme.habit, Color(hex: "#FF8FA3"), Theme.brand],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+        .softShadow(Theme.habit)
+    }
+
+    /// How much of the year is behind us.
+    static func line(for today: LocalDate) -> String {
+        let year = Goal.Horizon.year.period(containing: today)
+        let total = year.lowerBound.days(until: year.upperBound) + 1
+        let done = year.lowerBound.days(until: today) + 1
+        let percent = Int((Double(done) / Double(total) * 100).rounded())
+        return "Za námi je \(percent) % roku. Plave se dál! 🐠"
+    }
+}
+
+private struct HeroChip: View {
+    let text: String
+    let symbol: String?
+
+    var body: some View {
+        HStack(spacing: 3) {
+            if let symbol { Image(systemName: symbol) }
+            Text(text)
+        }
+        .font(.caption.weight(.semibold))
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(.white.opacity(0.22), in: Capsule())
+    }
+}
+
+/// The goal's tile: colour gradient, icon, ring, pace and a bar of progress vs. time.
+struct GoalCard: View {
+    let goal: Goal
+    let today: LocalDate
+
+    var body: some View {
+        let pace = goal.pace(on: today)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: goal.symbol)
+                    .font(.title3)
+                    .foregroundStyle(goal.color)
+                    .frame(width: 44, height: 44)
+                    .background(.white, in: Circle())
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(goal.title)
+                        .font(.headline)
+                        .lineLimit(2)
+                    Text(goal.periodLabel + (goal.shared ? " · společný" : ""))
+                        .font(.caption)
+                        .opacity(0.85)
+                }
+                Spacer(minLength: 0)
+                ZStack {
+                    ProgressRing(progress: goal.progress, lineWidth: 6, color: .white)
+                    Text("\(Int((goal.progress * 100).rounded()))%")
+                        .font(.caption2.weight(.bold))
+                }
+                .frame(width: 48, height: 48)
+            }
+            ProgressVsTimeBar(progress: goal.progress, elapsed: goal.elapsed(on: today))
+            HStack {
+                Text("\(pace.emoji) \(pace.czech)")
+                    .font(.caption.weight(.semibold))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(.white.opacity(0.25), in: Capsule())
+                Spacer()
+                Text(goal.progressText)
+                    .font(.caption)
+                    .opacity(0.9)
+            }
+            Text(nextLine)
+                .font(.caption2)
+                .opacity(0.85)
+        }
+        .foregroundStyle(.white)
+        .padding(16)
+        .background(goal.gradient, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+        .softShadow(goal.color)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    private var nextLine: String {
+        if goal.needsReview(on: today) { return "🏁 Čas vyhodnotit" }
+        if goal.isCheckInDue(on: today) { return "💬 Čeká check-in" }
+        let next = goal.nextCheckIn
+        return "Další check-in: " + CzechFormat.relative(next, today: today).lowercasedFirst
+    }
+}
+
+extension String {
+    var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
+}
+
+/// A bar of progress with a small marker where it "should" be by now.
+struct ProgressVsTimeBar: View {
+    let progress: Double
+    let elapsed: Double
+
+    var body: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            ZStack(alignment: .leading) {
+                Capsule().fill(.white.opacity(0.25))
+                Capsule().fill(.white)
+                    .frame(width: max(8, width * min(1, progress)))
+                    .animation(.spring(duration: 0.5), value: progress)
+                // "Today": where an evenly paced goal would be.
+                RoundedRectangle(cornerRadius: 1)
+                    .fill(.white.opacity(0.95))
+                    .frame(width: 3, height: 16)
+                    .shadow(color: .black.opacity(0.25), radius: 1)
+                    .offset(x: min(width - 3, max(0, width * elapsed - 1.5)))
+            }
+        }
+        .frame(height: 10)
+        .accessibilityLabel("Hotovo \(Int(progress * 100)) %, uplynulo \(Int(elapsed * 100)) % času")
+    }
+}
+
+private struct GoalDueRow: View {
+    @Environment(AppStore.self) private var store
+    let goal: Goal
+    let action: () -> Void
+
+    var body: some View {
+        let review = goal.needsReview(on: store.today)
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: goal.symbol)
+                    .foregroundStyle(.white)
+                    .frame(width: 36, height: 36)
+                    .background(goal.gradient, in: Circle())
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(goal.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                    Text(review ? "Období skončilo, jak to dopadlo?" : "Jak to jde? Zabere to minutku.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Text(review ? "Vyhodnotit" : "Check-in")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(goal.color, in: Capsule())
+            }
+            .padding(12)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous))
+            .softShadow()
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct FinishedGoalRow: View {
+    let goal: Goal
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(goal.outcome?.emoji ?? "🏁").font(.title3)
+                .frame(width: 36, height: 36)
+                .background(goal.color.opacity(0.18), in: Circle())
+            VStack(alignment: .leading, spacing: 1) {
+                Text(goal.title).font(.subheadline.weight(.semibold))
+                Text("\(goal.periodLabel) · \(goal.outcome?.czech ?? "")").font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+        }
+        .padding(10)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous))
+    }
+}
+
+private struct GoalsEmptyState: View {
+    @Environment(AppStore.self) private var store
+    let start: (Goal) -> Void
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Text("🎯").font(.system(size: 60))
+            Text("Tvoje předsevzetí").font(.title2.weight(.bold))
+            Text("Roční i měsíční cíle, které se neodškrtávají každý den. Jednou týdně nebo měsíčně ti Nemo připomene krátký check-in a ukáže, jestli jsi na dobré cestě.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Pro inspiraci").font(.headline)
+                ForEach(Goals.templates.prefix(6), id: \.title) { template in
+                    Button { start(GoalTemplates.apply(template, today: store.today)) } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: template.symbol)
+                                .foregroundStyle(.white)
+                                .frame(width: 32, height: 32)
+                                .background(template.gradient, in: Circle())
+                            Text(template.title).foregroundStyle(.primary)
+                            Spacer()
+                            Text(template.horizon.czech).font(.caption).foregroundStyle(.secondary)
+                        }
+                        .padding(10)
+                        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            Button { start(Goal.new(horizon: .year, today: store.today)) } label: {
+                Label("Vlastní cíl", systemImage: "plus")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(Theme.brand)
+        }
+        .padding(.top, 20)
+    }
+}
+
+enum GoalTemplates {
+    /// A template made into a real goal for the current period.
+    static func apply(_ template: Goal, today: LocalDate) -> Goal {
+        var goal = Goal.new(title: template.title, horizon: template.horizon, today: today, cadence: template.cadence)
+        goal.symbol = template.symbol
+        goal.colorHex = template.colorHex
+        goal.measure = template.measure
+        goal.target = template.target
+        goal.unit = template.unit
+        goal.milestones = template.milestones.map { Goal.Milestone(title: $0.title) }
+        return goal
+    }
+}
+
+// MARK: - Detail
+
+struct GoalDetailView: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let goalID: UUID
+    @State private var editing: Goal? = nil
+    @State private var checkingIn: Goal? = nil
+    @State private var reviewing: Goal? = nil
+    @State private var confirmDelete = false
+
+    var body: some View {
+        if let goal = store.goals.first(where: { $0.id == goalID }) {
+            content(goal)
+        } else {
+            ContentUnavailableView("Cíl už neexistuje", systemImage: "target")
+        }
+    }
+
+    private func content(_ goal: Goal) -> some View {
+        let today = store.today
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                GoalCard(goal: goal, today: today)
+
+                if !goal.why.isEmpty {
+                    Card {
+                        HStack(alignment: .top, spacing: 10) {
+                            Image(systemName: "quote.opening").foregroundStyle(goal.color)
+                            Text(goal.why).font(.body.italic())
+                        }
+                    }
+                }
+
+                if let outcome = goal.outcome {
+                    Card {
+                        HStack {
+                            Text("\(outcome.emoji) \(outcome.czech)").font(.headline)
+                            Spacer()
+                            Button("Vrátit mezi aktivní") { store.reopenGoal(goal) }.font(.subheadline)
+                        }
+                    }
+                } else {
+                    HStack(spacing: 10) {
+                        Button { checkingIn = goal } label: {
+                            Label("Check-in", systemImage: "checkmark.message.fill").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(goal.color)
+                        Button { reviewing = goal } label: {
+                            Label("Vyhodnotit", systemImage: "flag.checkered").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(goal.color)
+                    }
+                    .controlSize(.large)
+                }
+
+                if let perWeek = goal.neededPerWeek(on: today) {
+                    Card {
+                        Label("Aby to vyšlo, stačí zhruba \(Goal.format(perWeek)) \(goal.unit) týdně.", systemImage: "lightbulb.fill")
+                            .font(.subheadline)
+                            .foregroundStyle(.primary)
+                    }
+                }
+
+                if goal.checkIns.count >= 1 {
+                    Card {
+                        VStack(alignment: .leading, spacing: 10) {
+                            SectionHeader(title: goal.measure == .target ? "Průběh" : "Jak se dařilo",
+                                          symbol: "chart.xyaxis.line", color: goal.color)
+                            GoalChart(goal: goal)
+                                .frame(height: 170)
+                        }
+                    }
+                }
+
+                if goal.measure == .milestones || !goal.milestones.isEmpty {
+                    Card {
+                        VStack(alignment: .leading, spacing: 8) {
+                            SectionHeader(title: "Kroky", symbol: "list.bullet", color: goal.color,
+                                          trailing: "\(goal.milestones.filter(\.isDone).count)/\(goal.milestones.count)")
+                            ForEach(goal.milestones) { milestone in
+                                Button { toggle(milestone, in: goal) } label: {
+                                    HStack(spacing: 10) {
+                                        Image(systemName: milestone.isDone ? "checkmark.circle.fill" : "circle")
+                                            .font(.title3)
+                                            .foregroundStyle(milestone.isDone ? goal.color : .secondary)
+                                            .sparkleBurst(when: milestone.isDone, color: goal.color)
+                                        Text(milestone.title)
+                                            .strikethrough(milestone.isDone)
+                                            .foregroundStyle(milestone.isDone ? .secondary : .primary)
+                                        Spacer()
+                                        if let done = milestone.doneOn {
+                                            Text(CzechFormat.shortDate(done)).font(.caption).foregroundStyle(.secondary)
+                                        }
+                                    }
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(goal.isFinished)
+                            }
+                        }
+                    }
+                }
+
+                if !goal.checkIns.isEmpty {
+                    Card {
+                        VStack(alignment: .leading, spacing: 10) {
+                            SectionHeader(title: "Check-iny", symbol: "clock.arrow.circlepath", color: goal.color,
+                                          trailing: goal.checkInStreak > 1 ? "🔥 \(goal.checkInStreak) v řadě" : nil)
+                            ForEach(goal.checkIns.reversed()) { entry in
+                                HStack(alignment: .top, spacing: 10) {
+                                    Text(Goal.moods[entry.mood - 1]).font(.title2)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        HStack(spacing: 6) {
+                                            Text(CzechFormat.shortDate(entry.date)).font(.subheadline.weight(.semibold))
+                                            if let value = entry.value, goal.measure == .target {
+                                                Text("· \(Goal.format(value)) \(goal.unit)").font(.subheadline)
+                                            }
+                                            if let who = store.member(entry.memberID), store.members.count > 1 {
+                                                MemberAvatar(member: who, size: 18)
+                                            }
+                                        }
+                                        if !entry.note.isEmpty {
+                                            Text(entry.note).font(.caption).foregroundStyle(.secondary)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Button(role: .destructive) { confirmDelete = true } label: {
+                    Label("Smazat cíl", systemImage: "trash").frame(maxWidth: .infinity)
+                }
+                .padding(.top, 6)
+            }
+            .padding()
+            .padding(.bottom, 80)
+        }
+        .background(SeaBackground())
+        .navigationTitle(goal.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Upravit") { editing = goal }
+            }
+        }
+        .confirmationDialog("Smazat „\(goal.title)“ i se všemi check-iny?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Smazat", role: .destructive) {
+                store.deleteGoal(goal)
+                dismiss()
+            }
+        }
+        .sheet(item: $editing) { GoalEditor(goal: $0) }
+        .sheet(item: $checkingIn) { GoalCheckInSheet(goal: $0) }
+        .sheet(item: $reviewing) { GoalReviewSheet(goal: $0) }
+    }
+
+    private func toggle(_ milestone: Goal.Milestone, in goal: Goal) {
+        var g = goal
+        guard let i = g.milestones.firstIndex(where: { $0.id == milestone.id }) else { return }
+        g.milestones[i].doneOn = g.milestones[i].isDone ? nil : store.today
+        store.saveGoal(g)
+    }
+}
+
+/// Number goals: the real line against the even pace (dashed). Others: the mood of each check-in.
+private struct GoalChart: View {
+    let goal: Goal
+
+    var body: some View {
+        if goal.measure == .target, let target = goal.target {
+            let points = [(goal.startsOn, goal.startValue)]
+                + goal.checkIns.compactMap { entry in entry.value.map { (entry.date, $0) } }
+            Chart {
+                ForEach(Array(points.enumerated()), id: \.offset) { _, point in
+                    LineMark(x: .value("Den", point.0.startOfDay()), y: .value("Hodnota", point.1),
+                             series: .value("Řada", "Skutečnost"))
+                        .foregroundStyle(goal.color)
+                        .interpolationMethod(.monotone)
+                        .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
+                    PointMark(x: .value("Den", point.0.startOfDay()), y: .value("Hodnota", point.1))
+                        .foregroundStyle(goal.color)
+                }
+                LineMark(x: .value("Den", goal.startsOn.startOfDay()), y: .value("Hodnota", goal.startValue),
+                         series: .value("Řada", "Plán"))
+                    .foregroundStyle(.secondary)
+                    .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                LineMark(x: .value("Den", goal.endsOn.startOfDay()), y: .value("Hodnota", target),
+                         series: .value("Řada", "Plán"))
+                    .foregroundStyle(.secondary)
+                    .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+            }
+            .chartXScale(domain: goal.startsOn.startOfDay()...goal.endsOn.startOfDay())
+            .environment(\.locale, CzechFormat.locale)
+        } else {
+            Chart {
+                ForEach(goal.checkIns) { entry in
+                    BarMark(x: .value("Den", entry.date.startOfDay(), unit: .day), y: .value("Nálada", Double(entry.mood)))
+                        .foregroundStyle(goal.gradient)
+                        .cornerRadius(6)
+                        .annotation(position: .top) { Text(Goal.moods[entry.mood - 1]).font(.caption) }
+                }
+            }
+            .chartYScale(domain: 0...5.6)
+            .chartYAxis(.hidden)
+            .environment(\.locale, CzechFormat.locale)
+        }
+    }
+}
+
+// MARK: - Check-in
+
+struct GoalCheckInSheet: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let goal: Goal
+    @State private var mood = 4
+    @State private var value: Double = 0
+    @State private var note = ""
+    @State private var milestones: [Goal.Milestone] = []
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 20) {
+                    VStack(spacing: 8) {
+                        Image(systemName: goal.symbol)
+                            .font(.title)
+                            .foregroundStyle(.white)
+                            .frame(width: 64, height: 64)
+                            .background(goal.gradient, in: Circle())
+                        Text(goal.title).font(.title3.weight(.bold)).multilineTextAlignment(.center)
+                        if !goal.why.isEmpty {
+                            Text("„\(goal.why)“").font(.subheadline.italic()).foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                        }
+                    }
+
+                    Card {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Jak to jde?").font(.headline)
+                            HStack {
+                                ForEach(1...5, id: \.self) { level in
+                                    Button { withAnimation(.spring(duration: 0.3)) { mood = level } } label: {
+                                        Text(Goal.moods[level - 1])
+                                            .font(.system(size: mood == level ? 40 : 30))
+                                            .opacity(mood == level ? 1 : 0.45)
+                                            .frame(maxWidth: .infinity, minHeight: 50)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("Nálada \(level) z 5")
+                                }
+                            }
+                            .sensoryFeedback(.selection, trigger: mood)
+                        }
+                    }
+
+                    if goal.measure == .target {
+                        Card {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text("Kde jsi teď?").font(.headline)
+                                HStack(spacing: 12) {
+                                    Button { value = max(0, value - 1) } label: { Image(systemName: "minus.circle.fill") }
+                                    TextField("0", value: $value, format: .number.locale(CzechFormat.locale))
+                                        .keyboardType(.decimalPad)
+                                        .multilineTextAlignment(.center)
+                                        .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                                    Button { value += 1 } label: { Image(systemName: "plus.circle.fill") }
+                                }
+                                .font(.largeTitle)
+                                .foregroundStyle(goal.color)
+                                Text("z \(Goal.format(goal.target ?? 0)) \(goal.unit) · minule \(Goal.format(goal.currentValue))")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .frame(maxWidth: .infinity)
+                            }
+                        }
+                    }
+
+                    if !milestones.isEmpty {
+                        Card {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("Které kroky máš hotové?").font(.headline)
+                                ForEach($milestones) { $milestone in
+                                    Toggle(isOn: Binding(get: { milestone.isDone },
+                                                         set: { milestone.doneOn = $0 ? (milestone.doneOn ?? store.today) : nil })) {
+                                        Text(milestone.title)
+                                    }
+                                    .tint(goal.color)
+                                }
+                            }
+                        }
+                    }
+
+                    Card {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Poznámka").font(.headline)
+                            TextField("Co se povedlo, co drhne…", text: $note, axis: .vertical)
+                                .lineLimit(2...5)
+                        }
+                    }
+                }
+                .padding()
+            }
+            .background(SeaBackground())
+            .navigationTitle("Check-in")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Zrušit") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Uložit") {
+                        store.checkIn(goal, mood: mood, value: goal.measure == .target ? value : nil,
+                                      note: note, milestones: milestones)
+                        dismiss()
+                    }
+                    .bold()
+                }
+            }
+            .onAppear {
+                value = goal.currentValue
+                milestones = goal.milestones
+                mood = goal.lastCheckIn?.mood ?? 4
+            }
+        }
+    }
+}
+
+// MARK: - Review
+
+struct GoalReviewSheet: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let goal: Goal
+    @State private var outcome: Goal.Outcome = .achieved
+    @State private var continueNext = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 18) {
+                    VStack(spacing: 6) {
+                        Text("🏁").font(.system(size: 54))
+                        Text("Jak dopadl cíl „\(goal.title)“?").font(.title3.weight(.bold)).multilineTextAlignment(.center)
+                        Text("\(goal.periodLabel) · \(goal.progressText)").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    ForEach(Goal.Outcome.allCases, id: \.self) { option in
+                        Button { withAnimation { outcome = option } } label: {
+                            HStack(spacing: 12) {
+                                Text(option.emoji).font(.title)
+                                Text(option.czech).font(.headline)
+                                Spacer()
+                                if option == goal.suggestedOutcome {
+                                    Text("Nemo by řekl").font(.caption).foregroundStyle(.secondary)
+                                }
+                                Image(systemName: outcome == option ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(outcome == option ? goal.color : .secondary)
+                                    .font(.title3)
+                            }
+                            .padding(14)
+                            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous)
+                                .stroke(outcome == option ? goal.color : .clear, lineWidth: 2))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Card {
+                        Toggle(isOn: $continueNext) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Pokračovat i \(nextLabel)")
+                                Text("Založí stejný cíl na další období.").font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        .tint(goal.color)
+                    }
+                }
+                .padding()
+            }
+            .background(SeaBackground())
+            .navigationTitle("Vyhodnocení")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Zrušit") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Hotovo") {
+                        store.finishGoal(goal, outcome: outcome, continueNext: continueNext)
+                        dismiss()
+                    }
+                    .bold()
+                }
+            }
+            .onAppear {
+                outcome = goal.suggestedOutcome
+                continueNext = goal.horizon != .year && outcome != .achieved
+            }
+        }
+    }
+
+    private var nextLabel: String {
+        switch goal.horizon {
+        case .year: return "příští rok"
+        case .quarter: return "další čtvrtletí"
+        case .month: return "příští měsíc"
+        }
+    }
+}
+
+// MARK: - Editor
+
+struct GoalEditor: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State var goal: Goal
+    @State private var nextPeriod = false
+    @State private var newStep = ""
+
+    private var isNew: Bool { !store.goals.contains { $0.id == goal.id } }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if isNew {
+                    Section("Nápady") {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(Goals.templates, id: \.title) { template in
+                                    Button { apply(template) } label: {
+                                        Label(template.title, systemImage: template.symbol)
+                                            .font(.caption.weight(.semibold))
+                                            .foregroundStyle(.white)
+                                            .padding(.horizontal, 10)
+                                            .padding(.vertical, 6)
+                                            .background(template.gradient, in: Capsule())
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                        .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+                    }
+                }
+
+                Section {
+                    TextField("Co chceš dokázat?", text: $goal.title).font(.title3)
+                    TextField("Proč je to pro tebe důležité?", text: $goal.why, axis: .vertical)
+                        .lineLimit(1...3)
+                }
+
+                Section("Vzhled") {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 8), spacing: 10) {
+                        ForEach(Goals.symbols, id: \.self) { symbol in
+                            Button { goal.symbol = symbol } label: {
+                                Image(systemName: symbol)
+                                    .frame(width: 34, height: 34)
+                                    .foregroundStyle(goal.symbol == symbol ? .white : goal.color)
+                                    .background(goal.symbol == symbol ? goal.color : goal.color.opacity(0.12), in: Circle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    HStack {
+                        ForEach(Goals.colors, id: \.self) { hex in
+                            Button { goal.colorHex = hex } label: {
+                                Circle().fill(Color(hex: hex))
+                                    .frame(width: 28, height: 28)
+                                    .overlay(Circle().stroke(.primary, lineWidth: goal.colorHex == hex ? 2.5 : 0).padding(-3))
+                            }
+                            .buttonStyle(.plain)
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
+                }
+
+                Section {
+                    Picker("Období", selection: $goal.horizon) {
+                        ForEach(Goal.Horizon.allCases, id: \.self) { Text($0.czech).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    if isNew {
+                        Picker("Kdy", selection: $nextPeriod) {
+                            Text(thisLabel).tag(false)
+                            Text(nextLabel).tag(true)
+                        }
+                    }
+                    Picker("Check-in", selection: $goal.cadence) {
+                        ForEach(Goal.Cadence.allCases, id: \.self) { Text($0.czech).tag($0) }
+                    }
+                } header: {
+                    Text("Období")
+                } footer: {
+                    Text("\(goal.periodLabel). Nemo se zeptá, jak to jde, \(goal.cadence == .weekly ? "jednou týdně" : "jednou měsíčně"); žádné denní odškrtávání.")
+                }
+
+                Section {
+                    Picker("Jak měřit", selection: $goal.measure) {
+                        ForEach(Goal.Measure.allCases, id: \.self) { Text($0.czech).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    switch goal.measure {
+                    case .target:
+                        HStack {
+                            Text("Cíl")
+                            TextField("12", value: $goal.target, format: .number.locale(CzechFormat.locale))
+                                .keyboardType(.decimalPad)
+                                .multilineTextAlignment(.trailing)
+                            TextField("jednotka", text: $goal.unit)
+                                .frame(maxWidth: 110)
+                        }
+                        HStack {
+                            Text("Začínám na")
+                            TextField("0", value: $goal.startValue, format: .number.locale(CzechFormat.locale))
+                                .keyboardType(.decimalPad)
+                                .multilineTextAlignment(.trailing)
+                        }
+                    case .milestones, .feeling:
+                        EmptyView()
+                    }
+                    if goal.measure == .milestones {
+                        ForEach($goal.milestones) { $step in
+                            TextField("Krok", text: $step.title)
+                        }
+                        .onDelete { goal.milestones.remove(atOffsets: $0) }
+                        .onMove { goal.milestones.move(fromOffsets: $0, toOffset: $1) }
+                        HStack {
+                            TextField("Přidat krok", text: $newStep)
+                                .onSubmit(addStep)
+                            Button(action: addStep) { Image(systemName: "plus.circle.fill") }
+                                .disabled(newStep.trimmingCharacters(in: .whitespaces).isEmpty)
+                        }
+                    }
+                } header: {
+                    Text("Jak měřit")
+                } footer: {
+                    Text(goal.measure.detail)
+                }
+
+                if store.members.count > 1 {
+                    Section {
+                        Toggle("Sdílet s domácností", isOn: $goal.shared)
+                    } footer: {
+                        Text(goal.shared ? "Cíl uvidí a check-in můžou udělat všichni v domácnosti."
+                                         : "Cíl vidíš jen ty.")
+                    }
+                }
+            }
+            .navigationTitle(isNew ? "Nový cíl" : "Upravit cíl")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Zrušit") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Uložit") {
+                        if !newStep.trimmingCharacters(in: .whitespaces).isEmpty { addStep() }
+                        store.saveGoal(goal)
+                        dismiss()
+                    }
+                    .bold()
+                    .disabled(goal.title.trimmingCharacters(in: .whitespaces).isEmpty || !isValid)
+                }
+            }
+            .onChange(of: goal.horizon) { _, _ in if isNew { setPeriod() } }
+            .onChange(of: nextPeriod) { _, _ in setPeriod() }
+        }
+    }
+
+    private var isValid: Bool {
+        switch goal.measure {
+        case .target: return (goal.target ?? 0) != goal.startValue
+        case .milestones: return !goal.milestones.isEmpty || !newStep.trimmingCharacters(in: .whitespaces).isEmpty
+        case .feeling: return true
+        }
+    }
+
+    private var thisLabel: String {
+        switch goal.horizon {
+        case .year: return "Tento rok"
+        case .quarter: return "Toto čtvrtletí"
+        case .month: return "Tento měsíc"
+        }
+    }
+
+    private var nextLabel: String {
+        switch goal.horizon {
+        case .year: return "Příští rok"
+        case .quarter: return "Příští čtvrtletí"
+        case .month: return "Příští měsíc"
+        }
+    }
+
+    /// This period from today, or the whole next one.
+    private func setPeriod() {
+        let today = store.today
+        if nextPeriod {
+            let next = goal.horizon.nextPeriod(after: today)
+            goal.startsOn = next.lowerBound
+            goal.endsOn = next.upperBound
+        } else {
+            goal.startsOn = today
+            goal.endsOn = goal.horizon.period(containing: today).upperBound
+        }
+        if goal.horizon == .month { goal.cadence = .weekly }
+    }
+
+    private func apply(_ template: Goal) {
+        let applied = GoalTemplates.apply(template, today: store.today)
+        goal.title = applied.title
+        goal.symbol = applied.symbol
+        goal.colorHex = applied.colorHex
+        goal.horizon = applied.horizon
+        goal.cadence = applied.cadence
+        goal.measure = applied.measure
+        goal.target = applied.target
+        goal.unit = applied.unit
+        goal.milestones = applied.milestones
+        nextPeriod = false
+        setPeriod()
+        goal.cadence = applied.cadence
+    }
+
+    private func addStep() {
+        let title = newStep.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { return }
+        goal.milestones.append(Goal.Milestone(title: title))
+        newStep = ""
+    }
+}
+
+// MARK: - Today
+
+/// On Today when a goal waits for its check-in or final review.
+struct GoalsDueCard: View {
+    @Environment(AppStore.self) private var store
+    let goals: [Goal]
+    @State private var checkingIn: Goal? = nil
+    @State private var reviewing: Goal? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "target").foregroundStyle(Theme.habit)
+                Text("Čas na check-in cílů").font(.headline)
+            }
+            ForEach(goals.prefix(3)) { goal in
+                let review = goal.needsReview(on: store.today)
+                Button {
+                    if review { reviewing = goal } else { checkingIn = goal }
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: goal.symbol)
+                            .font(.caption)
+                            .foregroundStyle(.white)
+                            .frame(width: 28, height: 28)
+                            .background(goal.gradient, in: Circle())
+                        Text(goal.title).font(.subheadline).foregroundStyle(.primary)
+                        Spacer()
+                        Text(review ? "Vyhodnotit" : "Check-in")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(goal.color)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .sheet(item: $checkingIn) { GoalCheckInSheet(goal: $0) }
+        .sheet(item: $reviewing) { GoalReviewSheet(goal: $0) }
+    }
+}

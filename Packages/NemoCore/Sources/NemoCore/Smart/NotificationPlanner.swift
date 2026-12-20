@@ -16,10 +16,11 @@ public struct PlannedNotification: Hashable, Sendable, Identifiable {
 public enum NotificationPlanner {
     public static let eveningHabitTime = TimeOfDay(20, 0)
     public static let weeklyReportTime = TimeOfDay(19, 0)
+    public static let goalCheckInTime = TimeOfDay(18, 0)
 
     public static func plan(planner: Planner, settings: NotificationSettings, today: LocalDate, now: TimeOfDay,
                             memberID: UUID?, shopping: [ShoppingItem] = [], occasions: [Occasion] = [],
-                            weeklyReport: Bool = true, days: Int = 7) -> [PlannedNotification] {
+                            weeklyReport: Bool = true, goals: [Goal] = [], days: Int = 7) -> [PlannedNotification] {
         var result: [PlannedNotification] = []
         for offset in 0..<max(1, days) {
             let day = today.adding(days: offset)
@@ -59,6 +60,20 @@ public enum NotificationPlanner {
                                                       body: "Ještě tě čeká: \(names).", day: day,
                                                       time: eveningHabitTime, thread: "habits"))
                 }
+            }
+
+            // Goals: one gentle question on the day a check-in (or the final review) comes due.
+            let goalsToday = goals.filter { goal in
+                !goal.isFinished && day >= goal.startsOn
+                    && (goal.nextCheckIn == day || goal.endsOn.adding(days: 1) == day)
+                    && !(goal.lastCheckIn.map { $0.date >= day } ?? false)
+            }
+            if !goalsToday.isEmpty {
+                let reviews = goalsToday.filter { $0.endsOn < day }
+                let title = reviews.count == goalsToday.count ? "🏁 Čas vyhodnotit cíl" : "🎯 Čas na check-in"
+                forDay.append(PlannedNotification(id: "nemo-plan-goals-\(day)", title: title,
+                                                  body: "Jak jde " + Czech.list(goalsToday.map { "„\($0.title)“" }) + "? Zabere to minutku.",
+                                                  day: day, time: goalCheckInTime, thread: "goals"))
             }
 
             if weeklyReport && settings.morningSummaryEnabled && day.weekday == .sunday {

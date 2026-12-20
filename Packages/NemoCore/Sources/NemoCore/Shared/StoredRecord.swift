@@ -8,7 +8,7 @@ import Foundation
 /// stays in plain Swift and is fully unit-tested.
 public struct StoredRecord: Hashable, Sendable {
     public enum Kind: String, CaseIterable, Sendable {
-        case household, member, room, category, task, occurrence, event, habit, habitCompletion, settings, nudge, shopping, occasion, loyaltyCard
+        case household, member, room, category, task, occurrence, event, habit, habitCompletion, settings, nudge, shopping, occasion, loyaltyCard, goal
     }
 
     public var id: UUID
@@ -72,6 +72,7 @@ public enum RecordCodec {
         for item in state.shopping { try add(item, item.id, .shopping, true) }
         for o in state.occasions { try add(o, o.id, .occasion, true) }
         for card in state.loyaltyCards { try add(card, card.id, .loyaltyCard, card.isSharedWithHousehold) }
+        for goal in state.goals { try add(goal, goal.id, .goal, goal.shared) }
         return result
     }
 
@@ -110,7 +111,8 @@ public enum RecordCodec {
                               shopping: decode(ShoppingItem.self, .shopping).sorted { ($0.addedAt, $0.id.uuidString) < ($1.addedAt, $1.id.uuidString) },
                               occasions: decode(Occasion.self, .occasion).sorted { ($0.month, $0.day, $0.name) < ($1.month, $1.day, $1.name) },
                               loyaltyCards: decode(LoyaltyCard.self, .loyaltyCard)
-                                  .sorted { ($0.sortIndex, $0.addedAt, $0.id.uuidString) < ($1.sortIndex, $1.addedAt, $1.id.uuidString) })
+                                  .sorted { ($0.sortIndex, $0.addedAt, $0.id.uuidString) < ($1.sortIndex, $1.addedAt, $1.id.uuidString) },
+                              goals: decode(Goal.self, .goal).sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) })
         return (state, skipped)
     }
 

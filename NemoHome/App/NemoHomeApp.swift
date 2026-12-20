@@ -24,7 +24,7 @@ struct NemoHomeApp: App {
 }
 
 enum AppTab: Hashable {
-    case today, habits, home, shopping, statistics
+    case today, habits, home, shopping, goals, statistics
 }
 
 struct RootView: View {
@@ -33,10 +33,11 @@ struct RootView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var tab: AppTab = .today
     @State private var quickAdd = false
-    private var showsAddButton: Bool { tab != .statistics && tab != .shopping }
+    private var showsAddButton: Bool { tab != .statistics && tab != .shopping && tab != .goals }
     @AppStorage("shoppingBadge") private var shoppingBadge = true
     @AppStorage(AppFeature.shopping.key) private var shoppingOn = true
     @AppStorage(AppFeature.loyaltyCards.key) private var cardsOn = true
+    @AppStorage(AppFeature.goals.key) private var goalsOn = true
 
     var body: some View {
         TabView(selection: $tab) {
@@ -50,11 +51,16 @@ struct RootView: View {
                 // Cards without the shopping list get a tab of their own.
                 Tab("Karty", systemImage: "wallet.pass.fill", value: AppTab.shopping) { LoyaltyCardsTab() }
             }
+            if goalsOn {
+                Tab("Cíle", systemImage: "target", value: AppTab.goals) { GoalsView() }
+                    .badge(Goals.due(store.visibleGoals, today: store.today).count)
+            }
             Tab("Statistiky", systemImage: "chart.bar.fill", value: AppTab.statistics) { StatisticsView() }
         }
         // iPad: tabs at the top that can turn into a sidebar; iPhone keeps the tab bar.
         .tabViewStyle(.sidebarAdaptable)
         .onChange(of: shoppingOn || cardsOn) { _, any in if !any && tab == .shopping { tab = .today } }
+        .onChange(of: goalsOn) { _, on in if !on && tab == .goals { tab = .today } }
         // Bubbles in the background pop when tapped (alongside whatever else the tap does).
         .simultaneousGesture(SpatialTapGesture(coordinateSpace: .global).onEnded { tap in
             BubbleField.shared.tap(at: tap.location, reduceMotion: reduceMotion)
