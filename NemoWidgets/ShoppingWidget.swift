@@ -63,7 +63,7 @@ struct ShoppingWidget: Widget {
         }
         .configurationDisplayName("Nákupní seznam")
         .description("Odškrtávej nakoupené přímo z plochy, nebo sleduj, kolik čeho je potřeba.")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge, .accessoryRectangular])
     }
 }
 
@@ -94,7 +94,7 @@ struct ShoppingWidgetView: View {
         switch family {
         case .systemSmall: 4
         case .systemMedium: 4
-        case .systemLarge: 11
+        case .systemLarge, .systemExtraLarge: 11
         default: 3
         }
     }
@@ -102,8 +102,10 @@ struct ShoppingWidgetView: View {
     /// Tap a row to mark it bought (works without opening the app).
     @ViewBuilder private var list: some View {
         let flat = entry.aisles.flatMap(\.items)
-        let columns = family == .systemMedium ? 2 : 1
-        let shown = Array(flat.prefix(maxRows * columns))
+        let columns = family == .systemExtraLarge ? 3 : family == .systemMedium ? 2 : 1
+        // Leave a row for "a dalších…" when not everything fits.
+        let rows = flat.count > maxRows * columns ? maxRows - 1 : maxRows
+        let shown = Array(flat.prefix(rows * columns))
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6, alignment: .leading), count: columns),
                   alignment: .leading, spacing: 5) {
             ForEach(shown) { item in
@@ -124,8 +126,8 @@ struct ShoppingWidgetView: View {
     }
 
     @ViewBuilder private var counts: some View {
-        let columns = family == .systemSmall || family == .accessoryRectangular ? 1 : 2
-        let shown = Array(entry.aisles.prefix(family == .systemLarge ? 12 : (columns == 1 ? 4 : 8)))
+        let columns = family == .systemSmall || family == .accessoryRectangular ? 1 : family == .systemExtraLarge ? 3 : 2
+        let shown = Array(entry.aisles.prefix(family == .systemLarge || family == .systemExtraLarge ? 12 * columns / 2 : (columns == 1 ? 4 : 8)))
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6, alignment: .leading), count: columns),
                   alignment: .leading, spacing: 5) {
             ForEach(shown, id: \.category) { aisle in

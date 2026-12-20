@@ -178,8 +178,43 @@ struct AgendaWidgetView: View {
         }
     }
 
+    /// Rows that fit: each row counts 1, a gap between categories counts a third of a row.
+    private func fitting(_ items: [AgendaItem], rows: Double) -> [AgendaItem] {
+        var used = 0.0
+        var result: [AgendaItem] = []
+        for item in items {
+            let gap = (result.last.map { $0.kind != item.kind } ?? false) ? 0.34 : 0
+            guard used + 1 + gap <= rows + 0.01 else { break }
+            used += 1 + gap
+            result.append(item)
+        }
+        return result
+    }
+
+    private func column(_ items: [AgendaItem]) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                // A little gap where a new category starts (návyky, domov, připomínky).
+                itemRow(item)
+                    .padding(.top, index > 0 && items[index - 1].kind != item.kind ? 6 : 0)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
     private func listView(limit: Int) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let columns = family == .systemExtraLarge ? 2 : 1
+        // Rows that fit under the header in one column (leaving room for "a další…").
+        let rows: Double = family == .systemMedium ? 3.4 : family == .systemLarge ? 8.6 : 8.6
+        var columnItems: [[AgendaItem]] = []
+        var rest = entry.items[...]
+        for _ in 0..<columns {
+            let part = fitting(Array(rest), rows: rows)
+            columnItems.append(part)
+            rest = rest.dropFirst(part.count)
+        }
+        let shownCount = columnItems.reduce(0) { $0 + $1.count }
+        return VStack(alignment: .leading, spacing: 5) {
             HStack {
                 Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
                 Spacer()
@@ -192,14 +227,11 @@ struct AgendaWidgetView: View {
                     .font(.headline).frame(maxWidth: .infinity)
                 Spacer()
             } else {
-                let shown = Array(entry.items.prefix(limit))
-                ForEach(Array(shown.enumerated()), id: \.element.id) { index, item in
-                    // A little gap where a new category starts (návyky, domov, připomínky).
-                    itemRow(item)
-                        .padding(.top, index > 0 && shown[index - 1].kind != item.kind ? 7 : 0)
+                HStack(alignment: .top, spacing: 14) {
+                    ForEach(Array(columnItems.enumerated()), id: \.offset) { _, items in column(items) }
                 }
-                if entry.items.count > limit {
-                    Text("a další \(entry.items.count - limit)…").font(.caption).foregroundStyle(.secondary)
+                if entry.items.count > shownCount {
+                    Text("a další \(entry.items.count - shownCount)…").font(.caption2).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
             }
@@ -210,7 +242,7 @@ struct AgendaWidgetView: View {
         HStack(spacing: 8) {
             Button(intent: ToggleItemIntent(itemID: item.id)) {
                 Image(systemName: item.isDone ? "checkmark.circle.fill" : "circle")
-                    .font(.title3)
+                    .font(.body)
                     .foregroundStyle(item.isDone ? Theme.done : color(item.kind))
             }
             .buttonStyle(.plain)
@@ -224,6 +256,7 @@ struct AgendaWidgetView: View {
             }
             Text(item.title)
                 .font(.subheadline)
+                .minimumScaleFactor(0.85)
                 .strikethrough(item.isDone)
                 .foregroundStyle(item.isDone ? .secondary : item.isOverdue ? Theme.overdue : .primary)
                 .lineLimit(1)
