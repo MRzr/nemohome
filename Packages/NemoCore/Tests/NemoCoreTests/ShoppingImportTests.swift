@@ -83,4 +83,31 @@ final class ShoppingImportTests: XCTestCase {
         XCTAssertEqual(byName["Olivový olej"], "2 lžíce")
         XCTAssertNotNil(byName["Maliny"])
     }
+
+    func testRealCookidooExport() {
+        let text = """
+        KONZERVOVANÉ VÝROBKY
+        400 gramů sekaných rajčat v plechovce
+        KOŘENÍ & OCHUCOVADLA
+        1 čajová lžička mleté papriky
+        0.5 čajové lžičky mletého černého pepře
+        1 čajová lžička soli
+        1 zeleninový bujón (pro 0,5 l vody)
+        MLÉČNÉ VÝROBKY VČETNĚ MÁSLA
+        50 gramů parmazánu
+        NÁPOJE (TEKUTINY A ALKOHOLICKÉ NÁPOJE)
+        350 gramů vody
+        OBILOVINY A SUŠENÉ LUŠTĚNINY
+        """
+        let lines = ShoppingImport.parse(text)
+        let byName = Dictionary(uniqueKeysWithValues: lines.map { ($0.name, $0.note) })
+        XCTAssertFalse(lines.contains { $0.name.uppercased() == $0.name }, "\(lines)")
+        XCTAssertEqual(byName["Rajčata"], "400 g")
+        XCTAssertEqual(byName["Paprika mletá"], "1 lžička")
+        XCTAssertEqual(byName["Pepř"], "0,5 lžička")
+        XCTAssertEqual(byName["Sůl"], "1 lžička")
+        XCTAssertEqual(byName["Parmazán"], "50 g")
+        XCTAssertEqual(byName["Voda"], "350 g")
+        XCTAssertEqual(lines.count, 7, "\(lines)")
+    }
 }

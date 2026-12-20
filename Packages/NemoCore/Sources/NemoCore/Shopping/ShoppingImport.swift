@@ -18,6 +18,9 @@ public enum ShoppingImport {
 
     /// Units recipes use, longest first so "kg" wins over "g".
     static let units: [String] = [
+        "čajových lžiček", "čajové lžičky", "čajová lžička", "čajovou lžičku",
+        "polévkových lžic", "polévkovou lžíci", "kilogramů", "kilogramy", "kilogram", "gramů", "gramy", "gramu", "gram",
+        "mililitrů", "mililitry", "mililitr", "decilitrů", "decilitry", "decilitr", "litrů", "litry", "litru", "litr",
         "fl oz", "fl. oz", "tablespoons", "tablespoon", "teaspoons", "teaspoon", "ounces", "ounce", "pounds", "pound",
         "gallons", "gallon", "quarts", "quart", "pints", "pint", "packages", "package", "pieces", "piece",
         "cloves", "clove", "sticks", "stick", "cups", "cup", "cans", "can", "bunch", "pack", "pcs", "lbs", "lb", "oz",
@@ -69,12 +72,17 @@ public enum ShoppingImport {
             }
             line = line.trimmingCharacters(in: .whitespaces)
             var amount: String?
-            if let (found, rest) = leadingAmount(line) { amount = found; line = rest }
-            else if let (found, rest) = trailingAmount(line) { amount = found; line = rest }
+            // "400 gramů sekaných rajčat": after a unit the name is in the genitive.
+            var afterUnit = false
+            if let (found, rest) = leadingAmount(line) {
+                amount = found
+                afterUnit = !found.hasSuffix(" ks") || line.lowercased().contains("kus")
+                line = rest
+            } else if let (found, rest) = trailingAmount(line) { amount = found; line = rest }
             line = line.trimmingCharacters(in: CharacterSet(charactersIn: " -–:;.").union(.whitespaces))
             guard line.count >= 2, line.contains(where: \.isLetter) else { continue }
             let czech = EnglishIngredients.translate(line).map { GroceryCatalog.baseName($0, known: known) ?? $0 }
-            let name = czech ?? GroceryCatalog.baseName(line, known: known) ?? (line.prefix(1).uppercased() + line.dropFirst())
+            let name = czech ?? nominative(line, genitive: afterUnit, known: known)
             let note = ([amount].compactMap { $0 } + notes).joined(separator: ", ")
             if let i = lines.firstIndex(where: { ShoppingItem.key($0.name) == ShoppingItem.key(name) }) {
                 lines[i].note = join(lines[i].note, note)
@@ -85,6 +93,36 @@ public enum ShoppingImport {
             }
         }
         return lines
+    }
+
+    /// Common words that the stem rules get wrong or that are too short for them.
+    static let irregular: [String: String] = [
+        "soli": "Sůl", "sul": "Sůl", "vody": "Voda", "vajec": "Vejce", "vejci": "Vejce", "masla": "Máslo",
+        "mleka": "Mléko", "pepre": "Pepř", "cesneku": "Česnek", "cukru": "Cukr", "mouky": "Mouka", "medu": "Med",
+        "mlete papriky": "Paprika mletá", "sladke papriky": "Paprika mletá", "uzene papriky": "Uzená paprika",
+        "mleteho pepre": "Pepř", "mleteho cerneho pepre": "Pepř", "cerneho pepre": "Pepř",
+        "octa": "Ocet", "oleje": "Olej", "rybi": "Ryba", "masa": "Maso", "ryze": "Rýže", "smetany": "Smetana na vaření",
+    ]
+
+    /// The name as written on a shopping list: "mleté papriky" → "Paprika mletá", "soli" → "Sůl",
+    /// "sekaných rajčat v plechovce" → "Rajčata". The household's items and the catalogue are
+    /// tried first; after a unit (genitive), single words of the name too.
+    static func nominative(_ text: String, genitive: Bool, known: [ShoppingItem]) -> String {
+        let key = ShoppingItem.key(text)
+        if let fixed = irregular[key] { return fixed }
+        if let base = GroceryCatalog.baseName(text, known: known) { return base }
+        if genitive {
+            let words = key.split(separator: " ").map(String.init)
+            if words.count > 1 {
+                for word in words.reversed() {
+                    if let fixed = irregular[word] { return fixed }
+                }
+                for word in words.reversed() where word.count >= 4 {
+                    if let base = GroceryCatalog.baseName(word, known: known) { return base }
+                }
+            }
+        }
+        return text.prefix(1).uppercased() + text.dropFirst()
     }
 
     /// The line without bullets and check boxes; nil for lines to skip.
@@ -102,6 +140,9 @@ public enum ShoppingImport {
         if let match = line.range(of: #"^\d+\.\s+"#, options: .regularExpression) { line.removeSubrange(match) }
         line = line.trimmingCharacters(in: .whitespaces)
         if line.isEmpty || line.hasSuffix(":") { return nil }
+        // Cookidoo's aisle headings are in capitals ("KONZERVOVANÉ VÝROBKY", "NÁPOJE").
+        let letters = line.filter(\.isLetter)
+        if letters.count >= 3, letters.allSatisfy(\.isUppercase) { return nil }
         if headings.contains(ShoppingItem.key(line)) { return nil }
         return line
     }
@@ -146,9 +187,22 @@ public enum ShoppingImport {
             if newUnit == "g" || newUnit == "ml" { return ShoppingQuantity.metric(converted, newUnit) }
             return ShoppingQuantity.metric(converted, "ks").replacingOccurrences(of: " ks", with: " " + newUnit)
         }
-        let clean = amount.replacingOccurrences(of: " ", with: "")
+        let clean = amount.replacingOccurrences(of: " ", with: "").replacingOccurrences(of: ".", with: ",")
+        return "\(clean) \(shortUnit(unit))"
+    }
+
+    /// "gramů" → "g", "čajové lžičky" → "lžička", "kusy" → "ks".
+    static func shortUnit(_ unit: String) -> String {
         let lower = unit.lowercased()
-        return "\(clean) \(lower == "kus" || lower == "kusy" || lower == "kusů" ? "ks" : unit)"
+        if lower.hasPrefix("kilogram") { return "kg" }
+        if lower.hasPrefix("gram") { return "g" }
+        if lower.hasPrefix("mililitr") { return "ml" }
+        if lower.hasPrefix("decilitr") { return "dl" }
+        if lower.hasPrefix("litr") { return "l" }
+        if lower.hasPrefix("čajov") { return "lžička" }
+        if lower.hasPrefix("polévkov") { return "lžíce" }
+        if lower.hasPrefix("kus") { return "ks" }
+        return unit
     }
 
     /// "1 1/2" → 1.5, "½" → 0.5, "0,5" → 0.5, "1-2" → 2 (the larger, to have enough).
