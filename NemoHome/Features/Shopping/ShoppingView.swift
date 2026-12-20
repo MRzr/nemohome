@@ -95,6 +95,7 @@ struct ShoppingView: View {
                 Image(systemName: "cart.badge.plus").foregroundStyle(Theme.brand)
                 TextField("Potřebuji… (poznámka za čárkou)", text: $text)
                     .focused($typing)
+                    .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
                     .submitLabel(.done)
                     .onSubmit(add)
                 if !text.isEmpty {
@@ -112,8 +113,9 @@ struct ShoppingView: View {
             .padding(12)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
-            // A tap anywhere on the field (not only on the text) opens the keyboard.
-            .onTapGesture { typing = true }
+            // A tap anywhere on the field opens the keyboard. Simultaneous, so the text field still
+            // gets its own tap (an .onTapGesture here swallowed it and the keyboard never came).
+            .simultaneousGesture(TapGesture().onEnded { if !typing { typing = true } })
             .softShadow()
 
             let suggestions = GroceryCatalog.suggestions(for: text, known: store.shopping)

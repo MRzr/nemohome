@@ -19,6 +19,9 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.21.2 – klávesnice v Nákupu
+- Klepnutí do pole „Potřebuji…“ v Nákupu zase otevře klávesnici (klepnutí na pole už nepohltí gesto okolo).
+
 ### Verze 0.21.1 – víc možností v check-inu
 - Check-in má 30 klikacích odpovědí ve skupinách Co se daří / Co drhne / Co dál a pole pro vlastní odpověď (u cíle se pak nabízí znovu ve skupině Moje).
 
