@@ -87,6 +87,17 @@ final class CheckupTests: XCTestCase {
         Checkups.syncReminders(&checkups, planner: &planner, today: today, personName: names, assignee: assignee, actor: nil)
     }
 
+    func testMissingReminderComesBack() {
+        var checkups = [hygiene()]
+        var planner = emptyPlanner()
+        XCTAssertTrue(sync(&checkups, &planner, LocalDate(2026, 8, 15)))
+        // The check-up says "reminded", but this iPhone has no such task (lost in sync).
+        var empty = emptyPlanner()
+        XCTAssertTrue(sync(&checkups, &empty, LocalDate(2026, 8, 16)))
+        XCTAssertEqual(empty.undatedOccurrences.count, 1)
+        XCTAssertEqual(checkups[0].reminderTaskID, planner.tasks[0].id)
+    }
+
     func testNoReminderBeforeTheMonthAhead() {
         var checkups = [hygiene()]
         var planner = emptyPlanner()

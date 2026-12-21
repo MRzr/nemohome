@@ -304,6 +304,13 @@ public enum Checkups {
                 c.remindedFor = nil
             }
 
+            // Already reminded, but the reminder itself never arrived on this iPhone or was lost
+            // (another iPhone's copy of the check-up says "reminded" without the task): add it again.
+            if c.remindedFor == due, planner.task(c.reminderTaskID ?? reminderID(for: c)) == nil {
+                c.remindedFor = nil
+                c.reminderTaskID = nil
+            }
+
             if c.remindedFor == nil, !(today < c.reminderDate) {
                 let id = reminderID(for: c)
                 if planner.task(id) == nil {
@@ -312,9 +319,11 @@ public enum Checkups {
                                         assigneeIDs: assignee(c.personID).map { [$0] } ?? [], isShared: true,
                                         createdAt: now, createdBy: actor)
                     planner.addTask(task, date: nil, actor: actor, now: now, today: today)
+                    changed = true
                 } else if planner.task(id)?.isDeleted == true, planner.nextOpenOccurrence(of: id) != nil {
                     // The same next date again (an interval changed back): the reminder we took away returns.
                     try? planner.restoreTask(id)
+                    changed = true
                 }
                 c.reminderTaskID = id
                 c.remindedFor = due
