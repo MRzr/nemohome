@@ -30,4 +30,25 @@ final class LostChoresTests: XCTestCase {
         // Old deletions are left alone.
         XCTAssertTrue(planner.massDeletedHomeTasks(existingRooms: [kitchen], now: burst.addingTimeInterval(8 * 86_400)).isEmpty)
     }
+
+    func testOldDemoChoresAreRecognisedAndNeverRestored() throws {
+        let kitchen = UUID()
+        let today = LocalDate.today()
+        var planner = Planner()
+        var demo: [UUID] = []
+        for i in 0..<4 {
+            let task = TaskItem(id: UUID(), kind: .home, title: "Demo \(i)", roomID: kitchen,
+                                createdAt: TaskItem.appEpoch.addingTimeInterval(-90 * 86_400))
+            planner.addTask(task, date: today, actor: nil, today: today)
+            demo.append(task.id)
+        }
+        let mine = TaskItem(id: UUID(), kind: .home, title: "Vytřít", roomID: kitchen)
+        planner.addTask(mine, date: today, actor: nil, today: today)
+        XCTAssertEqual(Set(planner.demoHomeTasks), Set(demo))
+
+        let burst = Date()
+        for id in demo + [mine.id] { try planner.deleteTask(id, now: burst) }
+        // Only my own chore would come back, the demo ones stay in the trash.
+        XCTAssertTrue(planner.massDeletedHomeTasks(existingRooms: [kitchen], now: burst, minimum: 1) == [mine.id])
+    }
 }

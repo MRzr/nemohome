@@ -121,9 +121,6 @@ struct SettingsView: View {
                     Picker("Režim", selection: $appearance) {
                         ForEach(Appearance.allCases) { Text($0.rawValue).tag($0) }
                     }
-                    NavigationLink { TodayOrderView() } label: {
-                        Label("Pořadí kategorií na kartě Dnes", systemImage: "list.number")
-                    }
                     Toggle(isOn: $shoppingBadge) {
                         Label("Počet položek u karty Nákup", systemImage: "app.badge")
                     }

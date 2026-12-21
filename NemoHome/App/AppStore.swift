@@ -313,6 +313,7 @@ final class AppStore {
         applyPendingGoalAnswers()
         closeEndedChallenges()
         restoreLostChores0262()
+        trashDemoChores0264()
         if !holdSaves, updateCheckupReminders() { save() }
     }
 
@@ -327,6 +328,17 @@ final class AppStore {
         perform("Vráceno \(Czech.count(lost.count, "úkol", "úkoly", "úkolů")) z Koše") { p in
             for id in lost { try p.restoreTask(id) }
         }
+    }
+
+    /// 0.26.4: the restore in 0.26.2 also brought back the 0.2 demo chores (they were in the trash
+    /// together). She never wants demo chores: they go back to the trash, her own chores stay.
+    func trashDemoChores0264() {
+        let flag = "trashDemoChores0264"
+        guard !holdSaves, !UserDefaults.standard.bool(forKey: flag), !planner.tasks.isEmpty else { return }
+        UserDefaults.standard.set(true, forKey: flag)
+        let demo = planner.demoHomeTasks
+        guard !demo.isEmpty else { return }
+        perform(nil) { p in for id in demo { try p.deleteTask(id) } }
     }
 
     /// Koš › Obnovit vše.

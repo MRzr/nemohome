@@ -1,7 +1,7 @@
 import SwiftUI
 import NemoCore
 
-/// The three kinds of things on Today. Their order (for "Podle kategorií") is set in Settings.
+/// The three kinds of things on Today, always in this order (her rule).
 enum TodaySection: String, CaseIterable, Identifiable {
     case habits, home, personal
     var id: String { rawValue }
@@ -44,11 +44,10 @@ enum TodaySection: String, CaseIterable, Identifiable {
     }
 }
 
-/// How the day's list is sorted.
+/// How the day's list is sorted inside each section (Návyky, Domov, Připomínky always in this order).
 enum TodaySort: String, CaseIterable, Identifiable {
-    case together = "Vše dohromady"
+    case together = "Podle času"
     case alphabet = "Abecedně"
-    case category = "Podle kategorií"
     case person = "Podle osob"
     var id: String { rawValue }
 
@@ -56,7 +55,6 @@ enum TodaySort: String, CaseIterable, Identifiable {
         switch self {
         case .together: return "clock"
         case .alphabet: return "textformat"
-        case .category: return "square.stack.3d.up"
         case .person: return "person.2"
         }
     }
@@ -81,7 +79,6 @@ enum DayEntry: Identifiable {
 struct TodayView: View {
     @Environment(AppStore.self) private var store
     var openShopping: () -> Void = {}
-    @AppStorage("todayOrder", store: .shared) private var orderString = TodaySection.defaultOrder
     @AppStorage("todaySort") private var sort: TodaySort = .together
     @AppStorage("todayShowDone") private var showDone = true
     /// Whose household tasks Today shows: "all", "me" (mine + anyone's) or a member's id.
@@ -150,43 +147,26 @@ struct TodayView: View {
         Section { CalendarPicker(selected: $selected) }
     }
 
+    /// Her rule: Návyky, Domov and Připomínky, always in this order; sorting and the person filter on top.
     @ViewBuilder private func daySections(entries: [DayEntry], visible: [DayEntry]) -> some View {
-        switch sort {
-        case .together, .alphabet:
-            Section {
-                if visible.isEmpty { EmptyHint(text: emptyText(entries), symbol: "sun.max") }
-                ForEach(sorted(visible)) { row($0) }
-            } header: {
-                listHeader
-            }
-        case .category:
-            let groups = TodaySection.order(from: orderString)
-            if visible.isEmpty {
-                Section { EmptyHint(text: emptyText(entries), symbol: "sun.max") } header: { listHeader }
-            }
-            ForEach(groups) { group in
-                let items = sorted(visible.filter { section(of: $0) == group })
-                if !items.isEmpty {
-                    Section {
-                        ForEach(items) { row($0) }
-                    } header: {
-                        Label(group.title, systemImage: group.symbol)
-                            .foregroundStyle(group.color)
-                            .font(.subheadline.weight(.semibold))
-                            .textCase(nil)
-                    }
-                }
-            }
-        case .person:
-            if visible.isEmpty {
-                Section { EmptyHint(text: emptyText(entries), symbol: "sun.max") } header: { listHeader }
-            }
-            ForEach(personGroups(visible), id: \.key) { group in
+        Section {
+            controls
+                .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
+                .listRowBackground(Color.clear)
+        } header: {
+            listHeader
+        }
+        if visible.isEmpty {
+            Section { EmptyHint(text: emptyText(entries), symbol: "sun.max") }
+        }
+        ForEach(TodaySection.allCases) { group in
+            let items = sorted(visible.filter { section(of: $0) == group })
+            if !items.isEmpty {
                 Section {
-                    ForEach(sorted(group.items)) { row($0) }
+                    ForEach(items) { row($0) }
                 } header: {
-                    Text(group.title)
-                        .foregroundStyle(Theme.home)
+                    Label(group.title, systemImage: group.symbol)
+                        .foregroundStyle(group.color)
                         .font(.subheadline.weight(.semibold))
                         .textCase(nil)
                 }
@@ -194,29 +174,62 @@ struct TodayView: View {
         }
     }
 
-    /// "Podle osob": me first, then the others, then chores anyone can do. A chore shared by two
-    /// people shows under both; habits and my own reminders are mine, a reminder for someone else
-    /// (a check-up) is theirs.
-    private func personGroups(_ items: [DayEntry]) -> [(key: String, title: String, items: [DayEntry])] {
-        let myIDs = store.myMemberIDs
-        func owners(_ entry: DayEntry) -> [UUID]? {
-            guard let task = task(of: entry) else { return [store.me.id] }
-            if task.assigneeIDs.isEmpty { return task.kind == .home ? nil : [store.me.id] }
-            // My namesake profiles (from before joining the household) are me too.
-            return task.assigneeIDs.map { myIDs.contains($0) ? store.me.id : $0 }
+    /// Sorting (time / A–Z / by person) and whose tasks to show, right above the list.
+    private var controls: some View {
+        HStack(spacing: 8) {
+            Menu {
+                Picker("Řazení", selection: $sort) {
+                    ForEach(TodaySort.allCases) { Label($0.rawValue, systemImage: $0.symbol).tag($0) }
+                }
+                Toggle(isOn: $showDone) { Label("Zobrazit splněné", systemImage: "checkmark.circle") }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "arrow.up.arrow.down")
+                    Text(sort.rawValue)
+                    Image(systemName: "chevron.down").font(.caption2.weight(.bold))
+                }
+                .font(.caption.weight(.semibold))
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(Theme.personal.opacity(0.15), in: Capsule())
+                .foregroundStyle(Theme.personal)
+            }
+            .accessibilityLabel("Řazení")
+            if store.activeMembers.count > 1 {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        personChip("Všichni", tag: "all")
+                        personChip("\(store.me.avatarEmoji) Já", tag: "me")
+                        ForEach(store.activeMembers.filter { !store.myMemberIDs.contains($0.id) }) { member in
+                            personChip("\(member.avatarEmoji) \(member.displayName)", tag: member.id.uuidString)
+                        }
+                    }
+                }
+            }
+            Spacer(minLength: 0)
         }
-        let members = [store.me] + store.activeMembers.filter { !myIDs.contains($0.id) }
-        let known = Set(members.map(\.id))
-        var groups: [(key: String, title: String, items: [DayEntry])] = members.map { member in
-            let theirs = items.filter { owners($0)?.contains(member.id) == true }
-            let name = member.id == store.me.id ? "\(member.displayName) (já)" : member.displayName
-            return (member.id.uuidString, "\(member.avatarEmoji) \(name)", theirs)
+    }
+
+    private func personChip(_ title: String, tag: String) -> some View {
+        let on = person == tag
+        return Button { person = tag } label: {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .lineLimit(1)
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(on ? Theme.home : Theme.home.opacity(0.12), in: Capsule())
+                .foregroundStyle(on ? Color.white : Theme.home)
         }
-        groups.append(("anyone", "🙌 Kdokoli", items.filter { owners($0) == nil }))
-        // Nothing may vanish: a task for a profile not listed above still shows.
-        let rest = items.filter { entry in owners(entry).map { $0.allSatisfy { !known.contains($0) } } ?? false }
-        groups.append(("others", "👥 Ostatní", rest))
-        return groups.filter { !$0.items.isEmpty }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    /// "Podle osob": mine first, then the others in the household's order, chores for anyone last.
+    private func ownerRank(_ entry: DayEntry) -> Int {
+        guard let task = task(of: entry) else { return 0 }
+        if task.assigneeIDs.isEmpty { return task.kind == .home ? 1000 : 0 }
+        if !store.myMemberIDs.isDisjoint(with: task.assigneeIDs) { return 0 }
+        let order = store.activeMembers.map(\.id)
+        return 1 + (task.assigneeIDs.compactMap { order.firstIndex(of: $0) }.min() ?? 900)
     }
 
     private func task(of entry: DayEntry) -> TaskItem? {
@@ -261,15 +274,6 @@ struct TodayView: View {
                         .accessibilityLabel("Hledat")
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    Menu {
-                        Picker("Řazení", selection: $sort) {
-                            ForEach(TodaySort.allCases) { Label($0.rawValue, systemImage: $0.symbol).tag($0) }
-                        }
-                        Toggle(isOn: $showDone) { Label("Zobrazit splněné", systemImage: "checkmark.circle") }
-                    } label: {
-                        Image(systemName: "arrow.up.arrow.down.circle")
-                    }
-                    .accessibilityLabel("Řazení")
                     Button { showSettings = true } label: {
                         MemberAvatar(member: store.me, size: 30)
                     }
@@ -373,7 +377,6 @@ struct TodayView: View {
             Text(selected == store.today ? "Dnes" : CzechFormat.weekdayAndDate(selected))
                 .font(.subheadline.weight(.semibold))
             Spacer()
-            if store.members.count > 1 { personMenu }
         }
         .textCase(nil)
     }
@@ -435,38 +438,6 @@ struct TodayView: View {
     private func isMine(_ entry: DayEntry) -> Bool {
         guard let task = task(of: entry), !task.assigneeIDs.isEmpty else { return true }
         return !store.myMemberIDs.isDisjoint(with: task.assigneeIDs)
-    }
-
-    private var personTitle: String {
-        switch person {
-        case "all": return "Všech"
-        case "me": return "Moje"
-        default:
-            return UUID(uuidString: person).flatMap { store.member($0) }?.displayName ?? "Všech"
-        }
-    }
-
-    private var personMenu: some View {
-        Menu {
-            Picker("Čí úkoly", selection: $person) {
-                Label("Všech", systemImage: "person.3").tag("all")
-                Label("Moje (a kohokoli)", systemImage: "person").tag("me")
-                ForEach(store.activeMembers.filter { !store.myMemberIDs.contains($0.id) }) { member in
-                    Text("\(member.avatarEmoji) \(member.displayName)").tag(member.id.uuidString)
-                }
-            }
-        } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "person.2.fill")
-                Text("Úkoly: \(personTitle)")
-                Image(systemName: "chevron.down").font(.caption2.weight(.bold))
-            }
-            .font(.caption.weight(.semibold))
-            .padding(.horizontal, 10).padding(.vertical, 5)
-            .background(Theme.home.opacity(0.15), in: Capsule())
-            .foregroundStyle(Theme.home)
-        }
-        .accessibilityLabel("Čí úkoly zobrazit")
     }
 
     private func allEntries(for day: LocalDate) -> [DayEntry] {
@@ -556,7 +527,12 @@ struct TodayView: View {
             let ca = isClosed(a), cb = isClosed(b)
             if ca != cb { return !ca }
             // Household chores are grouped by room (in the room order from Domov).
-            if sort == .category, let ra = roomIndex(a), let rb = roomIndex(b), ra != rb { return ra < rb }
+            if sort == .person {
+                let pa = ownerRank(a), pb = ownerRank(b)
+                if pa != pb { return pa < pb }
+            }
+            // Household chores are grouped by room (in the room order from Domov).
+            if sort != .alphabet, let ra = roomIndex(a), let rb = roomIndex(b), ra != rb { return ra < rb }
             if sort != .alphabet {
                 let ka = timeKey(a), kb = timeKey(b)
                 if ka != kb { return ka < kb }
