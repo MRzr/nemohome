@@ -19,7 +19,7 @@ public struct CheckupPerson: Identifiable, Codable, Hashable, Sendable {
     /// The default extra person ("Viki"). Its id is the same on every iPhone of the household,
     /// so two phones adding it at once end up with one Viki, not two.
     public static func seededChild(household: UUID) -> CheckupPerson {
-        CheckupPerson(id: StableID.make(from: "checkup-person|viki|\(household.uuidString)"), name: "Viki")
+        CheckupPerson(id: StableID.make(from: "checkup-person|viki|\(household.uuidString)"), name: "Viki", emoji: "👧")
     }
 }
 
@@ -144,22 +144,26 @@ public struct Checkup: Identifiable, Codable, Hashable, Sendable {
         self.createdBy = createdBy
     }
 
-    /// The last date plus the interval. Calendar months, so 15 Mar + 6 = 15 Sep; a day the target
-    /// month doesn't have becomes its last day (31 Aug + 6 = 28/29 Feb, 29 Feb + 12 = 28 Feb).
-    public var nextDate: LocalDate { lastDate.adding(months: max(1, intervalMonths)) }
+    /// Check-ups are kept to the month ("12/2025"): the last visit's month plus the interval,
+    /// as the first day of that month (12/2025 + 6 = 6/2026). No month-end or leap-year surprises.
+    public var nextDate: LocalDate { lastDate.startOfMonth.adding(months: max(1, intervalMonths)) }
 
-    /// A month before the next date: the reminder to book it goes to Připomínky that day.
+    /// The month before the next one: the reminder to book it goes to Připomínky on its first day.
     public var reminderDate: LocalDate { nextDate.adding(months: -1) }
 
-    /// Green while the next date is more than a month away, orange within a month, red once it passed.
+    /// Green while the next month is further than next month, orange in this or next month,
+    /// red once the month it was due has passed.
     public func status(today: LocalDate) -> Status {
-        if nextDate < today { return .overdue }
-        if nextDate < today.adding(months: 1) || nextDate == today.adding(months: 1) { return .soon }
+        let thisMonth = today.startOfMonth
+        if nextDate < thisMonth { return .overdue }
+        if !(thisMonth.adding(months: 1) < nextDate) { return .soon }
         return .ok
     }
 
-    /// Recorded as done on `day`: the next date and its reminder move on from it.
+    /// Recorded as done in `day`'s month: the next date and its reminder move on from it.
     public mutating func markDone(on day: LocalDate) {
+        let day = day.startOfMonth
+        lastDate = lastDate.startOfMonth
         if day == lastDate { return }
         if lastDate < day {
             history.append(lastDate)
@@ -178,10 +182,22 @@ public struct Checkup: Identifiable, Codable, Hashable, Sendable {
 public enum Checkups {
     public static let presetIntervals = [6, 12, 24, 36]
 
-    public static let doctorSuggestions = ["Praktický lékař", "Pediatr", "Zubař", "Dentální hygiena", "Gynekolog",
-                                           "Oční", "Dermatolog", "Urolog", "Kardiolog", "Ortoped", "ORL"]
-    public static let titleSuggestions = ["Preventivní prohlídka", "Dentální hygiena", "Očkování", "Kontrola znamének",
-                                          "Krevní testy", "Kontrola zraku", "Mamografie", "Screening"]
+    /// One name for the doctor or the check-up ("Zubař", "Dentální hygiena", "Očkování").
+    public static let nameSuggestions = ["Praktický lékař", "Pediatr", "Zubař", "Dentální hygiena", "Gynekologie",
+                                         "Kožní", "Oční", "Očkování", "Botox", "Urolog", "Kardiolog", "ORL"]
+
+    /// The interval a new check-up of this name usually has (months).
+    public static func suggestedInterval(for name: String) -> Int? {
+        switch name.trimmingCharacters(in: .whitespaces).lowercased() {
+        case "praktický lékař", "oční", "urolog", "kožní": 24
+        case "pediatr", "gynekologie", "kardiolog", "orl": 12
+        case "zubař", "dentální hygiena", "botox": 6
+        default: nil
+        }
+    }
+
+    /// "12/2025"
+    public static func monthText(_ d: LocalDate) -> String { "\(d.month)/\(d.year)" }
 
     /// "každých 6 měsíců" style text, without "každých": "6 měsíců", "1 rok", "2 roky", "18 měsíců".
     public static func intervalText(_ months: Int) -> String {
@@ -189,9 +205,11 @@ public enum Checkups {
         return Czech.count(months, "měsíc", "měsíce", "měsíců")
     }
 
-    /// "Viki – objednat dentální hygienu", "Matěj – objednat preventivní prohlídku u zubaře".
+    /// "Viki – objednat dentální hygienu", "Matěj – objednat prohlídku u zubaře", "Bára – objednat prohlídku na oční".
     public static func reminderTitle(person: String, checkup: Checkup) -> String {
-        var text = "\(person) – objednat \(accusative(checkup.title))"
+        let name = checkup.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        var text = "\(person) – objednat "
+            + (knownDoctor(name).map { "prohlídku " + $0 } ?? accusative(name))
         let doctor = checkup.doctor.trimmingCharacters(in: .whitespacesAndNewlines)
         if !doctor.isEmpty, !checkup.title.localizedCaseInsensitiveContains(doctor),
            !doctor.localizedCaseInsensitiveContains(checkup.title.trimmingCharacters(in: .whitespaces)) {
@@ -233,16 +251,21 @@ public enum Checkups {
 
     /// "u zubaře", "u pediatra", "na oční", or "(MUDr. Nováková)" for a name.
     public static func atDoctor(_ doctor: String) -> String {
+        knownDoctor(doctor) ?? "(\(doctor))"
+    }
+
+    /// "u zubaře" for a doctor or department the app knows, else nil.
+    public static func knownDoctor(_ doctor: String) -> String? {
         let known: [String: String] = [
             "praktický lékař": "u praktického lékaře", "praktik": "u praktického lékaře",
             "pediatr": "u pediatra", "zubař": "u zubaře", "zubařka": "u zubařky", "stomatolog": "u stomatologa",
             "gynekolog": "u gynekologa", "gynekoložka": "u gynekoložky", "oční": "na oční", "oční lékař": "u očního lékaře",
             "dermatolog": "u dermatologa", "kožní": "na kožní", "urolog": "u urologa", "kardiolog": "u kardiologa",
             "ortoped": "u ortopeda", "orl": "na ORL", "alergolog": "u alergologa", "neurolog": "u neurologa",
-            "dentální hygiena": "na dentální hygieně", "zubní hygiena": "na zubní hygieně",
+            "gynekologie": "na gynekologii", "kožní lékař": "u kožního lékaře", "dermatologie": "na dermatologii",
+            "oční lékařka": "u oční lékařky", "praktická lékařka": "u praktické lékařky", "pediatrie": "na pediatrii",
         ]
-        let key = doctor.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return known[key] ?? "(\(doctor))"
+        return known[doctor.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()]
     }
 
     /// Sorted for the overview: overdue first, then the soonest next date.
@@ -285,7 +308,7 @@ public enum Checkups {
                 let id = reminderID(for: c)
                 if planner.task(id) == nil {
                     let task = TaskItem(id: id, kind: .reminder, title: title,
-                                        notes: "Preventivní prohlídka · termín \(due.day). \(due.month). \(due.year)",
+                                        notes: "Preventivní prohlídka · termín \(monthText(due))",
                                         assigneeIDs: assignee(c.personID).map { [$0] } ?? [], isShared: true,
                                         createdAt: now, createdBy: actor)
                     planner.addTask(task, date: nil, actor: actor, now: now, today: today)
@@ -329,7 +352,7 @@ public enum Checkups {
             guard today.days(until: day) <= days else { return nil }
             let due = c.nextDate
             return CheckupNotice(id: c.id, day: day,
-                                 text: reminderTitle(person: name, checkup: c) + ". Termín: \(due.day). \(due.month). \(due.year).")
+                                 text: reminderTitle(person: name, checkup: c) + ". Termín: \(monthText(due)).")
         }
         .sorted { $0.day < $1.day }
     }
@@ -345,5 +368,51 @@ public struct CheckupNotice: Hashable, Sendable {
         self.id = id
         self.day = day
         self.text = text
+    }
+}
+
+/// Barbora's own check-up table ("PREVENTIVKA"), entered once on first start of 0.25.3.
+/// Ids are stable, so two iPhones of the household filling it in end up with the same records.
+public enum CheckupFamilyTable {
+    /// (person key, name, months interval, last visit as month/year)
+    struct Row {
+        let person: String
+        let name: String
+        let months: Int
+        let month: Int
+        let year: Int
+    }
+
+    static let rows: [Row] = [
+        Row(person: "bara", name: "Praktický lékař", months: 24, month: 12, year: 2025),
+        Row(person: "matej", name: "Praktický lékař", months: 24, month: 10, year: 2026),
+        Row(person: "viki", name: "Praktický lékař", months: 36, month: 4, year: 2025),
+        Row(person: "oliver", name: "Praktický lékař", months: 18, month: 10, year: 2025),
+        Row(person: "bara", name: "Zubař", months: 6, month: 12, year: 2026),
+        Row(person: "matej", name: "Zubař", months: 6, month: 7, year: 2026),
+        Row(person: "viki", name: "Zubař", months: 6, month: 11, year: 2026),
+        Row(person: "oliver", name: "Zubař", months: 6, month: 8, year: 2026),
+        Row(person: "bara", name: "Dentální hygiena", months: 6, month: 12, year: 2026),
+        Row(person: "matej", name: "Dentální hygiena", months: 6, month: 10, year: 2026),
+        Row(person: "viki", name: "Dentální hygiena", months: 6, month: 11, year: 2026),
+        Row(person: "bara", name: "Gynekologie", months: 12, month: 5, year: 2025),
+        Row(person: "bara", name: "Oční", months: 24, month: 12, year: 2025),
+        Row(person: "oliver", name: "Oční", months: 12, month: 5, year: 2026),
+        Row(person: "bara", name: "Botox", months: 6, month: 9, year: 2026),
+    ]
+
+    public static func oliver(household: UUID) -> CheckupPerson {
+        CheckupPerson(id: StableID.make(from: "checkup-person|oliver|\(household.uuidString)"), name: "Oliver",
+                      emoji: "👶", colorHex: "#7FB7BE")
+    }
+
+    /// The check-ups from the table. `person` gives the id for "bara", "matej", "viki", "oliver".
+    public static func checkups(household: UUID, person: (String) -> UUID?) -> [Checkup] {
+        rows.compactMap { row in
+            guard let personID = person(row.person) else { return nil }
+            return Checkup(id: StableID.make(from: "checkup-table|\(household.uuidString)|\(row.person)|\(row.name)"),
+                           personID: personID, title: row.name, lastDate: LocalDate(row.year, row.month, 1),
+                           intervalMonths: row.months, createdAt: Date(timeIntervalSince1970: 1_798_000_000))
+        }
     }
 }

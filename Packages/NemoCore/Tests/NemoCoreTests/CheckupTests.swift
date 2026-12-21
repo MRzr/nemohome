@@ -18,42 +18,50 @@ final class CheckupTests: XCTestCase {
 
     func testNextDateAndReminderDate() {
         let c = hygiene()
-        XCTAssertEqual(c.nextDate, LocalDate(2026, 9, 15))
-        XCTAssertEqual(c.reminderDate, LocalDate(2026, 8, 15))
+        XCTAssertEqual(c.nextDate, LocalDate(2026, 9, 1))
+        XCTAssertEqual(c.reminderDate, LocalDate(2026, 8, 1))
     }
 
-    func testMonthEndsAndLeapYears() {
-        XCTAssertEqual(hygiene(last: LocalDate(2026, 8, 31), months: 6).nextDate, LocalDate(2027, 2, 28))
-        XCTAssertEqual(hygiene(last: LocalDate(2027, 8, 31), months: 6).nextDate, LocalDate(2028, 2, 29))
-        XCTAssertEqual(hygiene(last: LocalDate(2028, 2, 29), months: 12).nextDate, LocalDate(2029, 2, 28))
-        XCTAssertEqual(hygiene(last: LocalDate(2026, 3, 31), months: 12).reminderDate, LocalDate(2027, 2, 28))
-        XCTAssertEqual(hygiene(last: LocalDate(2026, 1, 10), months: 36).nextDate, LocalDate(2029, 1, 10))
+    func testMonthPrecision() {
+        XCTAssertEqual(hygiene(last: LocalDate(2026, 8, 31), months: 6).nextDate, LocalDate(2027, 2, 1))
+        XCTAssertEqual(hygiene(last: LocalDate(2028, 2, 29), months: 12).nextDate, LocalDate(2029, 2, 1))
+        XCTAssertEqual(hygiene(last: LocalDate(2025, 10, 1), months: 18).nextDate, LocalDate(2027, 4, 1))
+        XCTAssertEqual(hygiene(last: LocalDate(2026, 1, 1), months: 1).reminderDate, LocalDate(2026, 1, 1))
+        XCTAssertEqual(Checkups.monthText(LocalDate(2025, 12, 1)), "12/2025")
     }
 
     func testStatus() {
-        let c = hygiene() // next 15 Sep 2026
-        XCTAssertEqual(c.status(today: LocalDate(2026, 8, 1)), .ok)
-        XCTAssertEqual(c.status(today: LocalDate(2026, 8, 15)), .soon)
-        XCTAssertEqual(c.status(today: LocalDate(2026, 9, 15)), .soon)
-        XCTAssertEqual(c.status(today: LocalDate(2026, 9, 16)), .overdue)
+        let c = hygiene() // next 9/2026
+        XCTAssertEqual(c.status(today: LocalDate(2026, 7, 31)), .ok)
+        XCTAssertEqual(c.status(today: LocalDate(2026, 8, 1)), .soon)
+        XCTAssertEqual(c.status(today: LocalDate(2026, 9, 30)), .soon)
+        XCTAssertEqual(c.status(today: LocalDate(2026, 10, 1)), .overdue)
     }
 
     func testMarkDoneMovesNextDateAndKeepsHistory() {
         var c = hygiene()
         c.markDone(on: LocalDate(2026, 9, 20))
-        XCTAssertEqual(c.lastDate, LocalDate(2026, 9, 20))
-        XCTAssertEqual(c.nextDate, LocalDate(2027, 3, 20))
-        XCTAssertEqual(c.history, [LocalDate(2026, 3, 15)])
+        XCTAssertEqual(c.lastDate, LocalDate(2026, 9, 1))
+        XCTAssertEqual(c.nextDate, LocalDate(2027, 3, 1))
+        XCTAssertEqual(c.history, [LocalDate(2026, 3, 1)])
         // An older visit entered later only goes into the history.
-        c.markDone(on: LocalDate(2025, 9, 1))
-        XCTAssertEqual(c.lastDate, LocalDate(2026, 9, 20))
-        XCTAssertEqual(c.history, [LocalDate(2025, 9, 1), LocalDate(2026, 3, 15)])
+        c.markDone(on: LocalDate(2025, 9, 14))
+        XCTAssertEqual(c.lastDate, LocalDate(2026, 9, 1))
+        XCTAssertEqual(c.history, [LocalDate(2025, 9, 1), LocalDate(2026, 3, 1)])
     }
 
     // MARK: - Titles
 
     func testReminderTitles() {
         XCTAssertEqual(Checkups.reminderTitle(person: "Viki", checkup: hygiene()), "Viki – objednat dentální hygienu")
+        XCTAssertEqual(Checkups.reminderTitle(person: "Matěj", checkup: Checkup(personID: matej, title: "Zubař", lastDate: .today())),
+                       "Matěj – objednat prohlídku u zubaře")
+        XCTAssertEqual(Checkups.reminderTitle(person: "Bára", checkup: Checkup(personID: matej, title: "Gynekologie", lastDate: .today())),
+                       "Bára – objednat prohlídku na gynekologii")
+        XCTAssertEqual(Checkups.reminderTitle(person: "Bára", checkup: Checkup(personID: matej, title: "Oční", lastDate: .today())),
+                       "Bára – objednat prohlídku na oční")
+        XCTAssertEqual(Checkups.reminderTitle(person: "Bára", checkup: Checkup(personID: matej, title: "Botox", lastDate: .today())),
+                       "Bára – objednat botox")
         let dentist = Checkup(personID: matej, doctor: "Zubař", title: "Preventivní prohlídka", lastDate: .today())
         XCTAssertEqual(Checkups.reminderTitle(person: "Matěj", checkup: dentist), "Matěj – objednat preventivní prohlídku u zubaře")
         let gyn = Checkup(personID: matej, doctor: "", title: "Gynekologická prohlídka", lastDate: .today())
@@ -82,7 +90,7 @@ final class CheckupTests: XCTestCase {
     func testNoReminderBeforeTheMonthAhead() {
         var checkups = [hygiene()]
         var planner = emptyPlanner()
-        XCTAssertFalse(sync(&checkups, &planner, LocalDate(2026, 8, 14)))
+        XCTAssertFalse(sync(&checkups, &planner, LocalDate(2026, 7, 31)))
         XCTAssertTrue(planner.undatedOccurrences.isEmpty)
     }
 
@@ -139,8 +147,8 @@ final class CheckupTests: XCTestCase {
         XCTAssertTrue(planner.task(oldID)!.isDeleted)
         XCTAssertNil(checkups[0].reminderTaskID)
         XCTAssertTrue(planner.undatedOccurrences.isEmpty)
-        // A month before the next one (10 Mar 2027) a new reminder comes.
-        XCTAssertTrue(sync(&checkups, &planner, LocalDate(2027, 2, 10)))
+        // A month before the next one (3/2027) a new reminder comes.
+        XCTAssertTrue(sync(&checkups, &planner, LocalDate(2027, 2, 1)))
         XCTAssertEqual(planner.undatedOccurrences.count, 1)
         XCTAssertNotEqual(checkups[0].reminderTaskID, oldID)
     }
@@ -200,11 +208,11 @@ final class CheckupTests: XCTestCase {
     func testUpcomingNoticesAndPlanner() {
         let checkups = [hygiene()]
         let notices = Checkups.upcomingNotices(checkups, today: LocalDate(2026, 7, 20), personName: names)
-        XCTAssertEqual(notices.map(\.day), [LocalDate(2026, 8, 15)])
+        XCTAssertEqual(notices.map(\.day), [LocalDate(2026, 8, 1)])
         XCTAssertTrue(Checkups.upcomingNotices(checkups, today: LocalDate(2026, 5, 1), personName: names).isEmpty)
         let plan = NotificationPlanner.plan(planner: emptyPlanner(), settings: NotificationSettings(), today: LocalDate(2026, 7, 20),
                                             now: TimeOfDay(10, 0), memberID: nil, checkups: notices)
-        XCTAssertTrue(plan.contains { $0.thread == "checkups" && $0.day == LocalDate(2026, 8, 15) && $0.body.hasPrefix("Viki – objednat") })
+        XCTAssertTrue(plan.contains { $0.thread == "checkups" && $0.day == LocalDate(2026, 8, 1) && $0.body.hasPrefix("Viki – objednat") })
     }
 
     func testRecordsRoundTripAndHealthInfoStaysPrivate() throws {
@@ -224,6 +232,21 @@ final class CheckupTests: XCTestCase {
         XCTAssertEqual(back.checkupPersons, state.checkupPersons)
         XCTAssertEqual(back.healthInfos, state.healthInfos)
         XCTAssertEqual(back.healthInfos[0].filled.map(\.label), ["Krevní skupina", "Rodné číslo"])
+    }
+
+    func testFamilyTable() {
+        let h = UUID()
+        let bara = UUID()
+        let ids = ["bara": bara, "matej": matej, "viki": viki, "oliver": CheckupFamilyTable.oliver(household: h).id]
+        let table = CheckupFamilyTable.checkups(household: h) { ids[$0] }
+        XCTAssertEqual(table.count, 15)
+        XCTAssertEqual(table.map(\.id), CheckupFamilyTable.checkups(household: h) { ids[$0] }.map(\.id))
+        let vikiGP = table.first { $0.personID == viki && $0.title == "Praktický lékař" }!
+        XCTAssertEqual(vikiGP.nextDate, LocalDate(2028, 4, 1))
+        let gyn = table.first { $0.title == "Gynekologie" }!
+        XCTAssertEqual(gyn.status(today: LocalDate(2026, 12, 21)), .overdue)
+        // Without Matěj only his rows are left out.
+        XCTAssertEqual(CheckupFamilyTable.checkups(household: h) { $0 == "matej" ? nil : ids[$0] }.count, 12)
     }
 
     func testSeededChildIsTheSameOnEveryPhone() {

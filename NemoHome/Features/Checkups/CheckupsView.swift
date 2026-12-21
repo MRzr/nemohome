@@ -81,8 +81,8 @@ struct CheckupsView: View {
                 .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
             }
 
-            Section {
-                if shown.isEmpty {
+            if shown.isEmpty {
+                Section {
                     VStack(spacing: 6) {
                         Text("🩺").font(.system(size: 44))
                         Text(person == nil ? "Zatím žádné prohlídky" : "\(person!.displayName) zatím nemá prohlídky")
@@ -102,28 +102,24 @@ struct CheckupsView: View {
                     .padding(.vertical, 16)
                     .listRowBackground(Color.clear)
                 }
-                ForEach(shown) { checkup in
-                    Button { editing = checkup } label: {
-                        CheckupRow(checkup: checkup, person: store.checkupPerson(checkup.personID),
-                                   showsPerson: filter == nil)
+            }
+            // Like her table: one block per person (just one when filtered), soonest first.
+            ForEach(people.filter { p in shown.contains { $0.personID == p.id } }) { p in
+                Section {
+                    ForEach(shown.filter { $0.personID == p.id }) { checkup in
+                        row(checkup)
                     }
-                    .buttonStyle(.plain)
-                    .swipeActions(edge: .leading) {
-                        Button { markingDone = checkup } label: {
-                            Label("Absolvováno", systemImage: "checkmark")
-                        }
-                        .tint(Theme.done)
+                } header: {
+                    if filter == nil {
+                        Text("\(p.emoji) \(p.displayName)").font(.subheadline.weight(.bold)).textCase(nil)
                     }
-                    .swipeActions(edge: .trailing) {
-                        Button(role: .destructive) { deleting = checkup } label: {
-                            Label("Smazat", systemImage: "trash")
-                        }
-                    }
-                    .contextMenu {
-                        Button { markingDone = checkup } label: { Label("Absolvováno…", systemImage: "checkmark.circle") }
-                        Button { editing = checkup } label: { Label("Upravit", systemImage: "pencil") }
-                        Button(role: .destructive) { deleting = checkup } label: { Label("Smazat", systemImage: "trash") }
-                    }
+                }
+            }
+            // Check-ups of someone no longer in the list (a removed member).
+            let orphans = shown.filter { c in !people.contains { $0.id == c.personID } }
+            if !orphans.isEmpty {
+                Section("Ostatní") {
+                    ForEach(orphans) { row($0) }
                 }
             }
         }
@@ -155,7 +151,28 @@ struct CheckupsView: View {
     }
 
     private func newCheckup() -> Checkup {
-        Checkup(personID: filter ?? store.me.id, title: "", lastDate: store.today)
+        Checkup(personID: filter ?? store.me.id, title: "", lastDate: store.today.startOfMonth)
+    }
+
+    private func row(_ checkup: Checkup) -> some View {
+        Button { editing = checkup } label: { CheckupRow(checkup: checkup) }
+            .buttonStyle(.plain)
+            .swipeActions(edge: .leading) {
+                Button { markingDone = checkup } label: {
+                    Label("Absolvováno", systemImage: "checkmark")
+                }
+                .tint(Theme.done)
+            }
+            .swipeActions(edge: .trailing) {
+                Button(role: .destructive) { deleting = checkup } label: {
+                    Label("Smazat", systemImage: "trash")
+                }
+            }
+            .contextMenu {
+                Button { markingDone = checkup } label: { Label("Absolvováno…", systemImage: "checkmark.circle") }
+                Button { editing = checkup } label: { Label("Upravit", systemImage: "pencil") }
+                Button(role: .destructive) { deleting = checkup } label: { Label("Smazat", systemImage: "trash") }
+            }
     }
 }
 
@@ -226,64 +243,62 @@ private struct StatusSummary: View {
     }
 }
 
+/// One compact line per check-up: name, when it was and when it's next, coloured by state.
 struct CheckupRow: View {
     @Environment(AppStore.self) private var store
     let checkup: Checkup
-    let person: CheckupPersonRef?
-    var showsPerson = true
 
     var body: some View {
-        let today = store.today
-        let status = checkup.status(today: today)
-        HStack(alignment: .top, spacing: 12) {
-            Text(person?.emoji ?? "🩺").font(.title3)
-                .frame(width: 40, height: 40)
-                .background(Color(hex: person?.colorHex ?? "#F28C38").opacity(0.2), in: Circle())
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(checkup.title).font(.headline)
-                    Spacer(minLength: 6)
-                    Text("\(status.emoji) \(status.czech)")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(status.color)
-                        .padding(.horizontal, 7).padding(.vertical, 2)
-                        .background(status.color.opacity(0.14), in: Capsule())
-                        .fixedSize()
-                }
-                let who = [showsPerson ? person?.displayName : nil, checkup.doctor.isEmpty ? nil : checkup.doctor]
-                    .compactMap { $0 }.joined(separator: " · ")
-                if !who.isEmpty {
-                    Text(who).font(.subheadline).foregroundStyle(.secondary)
-                }
-                Text("Naposledy \(AppStore.czechDate(checkup.lastDate)) · každých \(checkup.intervalText)")
-                    .font(.caption).foregroundStyle(.secondary)
-                HStack(spacing: 4) {
-                    Image(systemName: "calendar")
-                    Text("Další \(AppStore.czechDate(checkup.nextDate))").fontWeight(.semibold)
-                    Text("· " + Self.relative(checkup.nextDate, today: today))
-                }
-                .font(.caption)
-                .foregroundStyle(status == .ok ? Color.primary : status.color)
-                if !checkup.note.isEmpty {
-                    Text(checkup.note).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                }
+        let status = checkup.status(today: store.today)
+        HStack(spacing: 10) {
+            Circle().fill(status.color).frame(width: 9, height: 9)
+                .accessibilityLabel(status.czech)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(checkup.title).font(.body.weight(.semibold)).lineLimit(1)
+                Text("naposledy \(Checkups.monthText(checkup.lastDate)) · interval \(checkup.intervalText)"
+                     + (checkup.note.isEmpty ? "" : " · \(checkup.note)"))
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 6)
+            VStack(alignment: .trailing, spacing: 1) {
+                Text(Checkups.monthText(checkup.nextDate))
+                    .font(.subheadline.weight(.bold).monospacedDigit())
+                    .foregroundStyle(status == .ok ? Color.primary : status.color)
+                Text(status == .ok ? "další" : status.czech.lowercased())
+                    .font(.caption2).foregroundStyle(status == .ok ? Color.secondary : status.color)
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 1)
         .contentShape(Rectangle())
     }
+}
 
-    /// "dnes", "za 12 dní", "za 5 měsíců", "14 dní po termínu"
-    static func relative(_ day: LocalDate, today: LocalDate) -> String {
-        let days = today.days(until: day)
-        if days == 0 { return "dnes" }
-        if days < 0 {
-            let late = -days
-            return late < 60 ? Czech.count(late, "den", "dny", "dní") + " po termínu"
-                             : Czech.count(late / 30, "měsíc", "měsíce", "měsíců") + " po termínu"
+/// Month and year, without a day: check-ups are kept to the month.
+struct MonthYearPicker: View {
+    let title: String
+    @Binding var date: LocalDate
+    var latestYear: Int = LocalDate.today().year + 1
+
+    private static let months = ["leden", "únor", "březen", "duben", "květen", "červen", "červenec", "srpen",
+                                 "září", "říjen", "listopad", "prosinec"]
+
+    var body: some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Picker("Měsíc", selection: Binding(get: { date.month }, set: { date = LocalDate(date.year, $0, 1) })) {
+                ForEach(1...12, id: \.self) { Text(Self.months[$0 - 1]).tag($0) }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .fixedSize()
+            Picker("Rok", selection: Binding(get: { date.year }, set: { date = LocalDate($0, date.month, 1) })) {
+                ForEach((latestYear - 15...latestYear).reversed(), id: \.self) { Text(String($0)).tag($0) }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .fixedSize()
         }
-        if days < 60 { return "za " + Czech.count(days, "den", "dny", "dní") }
-        return "za " + Czech.count(today.months(until: day), "měsíc", "měsíce", "měsíců")
     }
 }
 
@@ -293,7 +308,7 @@ struct CheckupForm: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State var checkup: Checkup
-    @State private var lastDate = Date()
+    @State private var lastDate = LocalDate.today().startOfMonth
     /// nil = own interval.
     @State private var preset: Int? = 12
     @State private var customValue = 18
@@ -310,7 +325,7 @@ struct CheckupForm: View {
 
     private var preview: Checkup {
         var c = checkup
-        c.lastDate = LocalDate(date: lastDate)
+        c.lastDate = lastDate
         c.intervalMonths = months
         return c
     }
@@ -338,20 +353,18 @@ struct CheckupForm: View {
                     }
                 }
 
-                Section {
-                    TextField("Název, např. Preventivní prohlídka", text: $checkup.title)
+                Section("Lékař / prohlídka") {
+                    TextField("např. Zubař, Dentální hygiena", text: $checkup.title)
                         .font(.title3)
-                    SuggestionChips(items: Checkups.titleSuggestions, selected: checkup.title) { checkup.title = $0 }
-                    TextField("Lékař / zařízení, např. Zubař", text: $checkup.doctor)
-                    SuggestionChips(items: Checkups.doctorSuggestions, selected: checkup.doctor) { checkup.doctor = $0 }
-                } header: {
-                    Text("Prohlídka")
+                    SuggestionChips(items: Checkups.nameSuggestions, selected: checkup.title) { name in
+                        checkup.title = name
+                        // A new one gets the usual interval for it.
+                        if isNew, let m = Checkups.suggestedInterval(for: name) { preset = m }
+                    }
                 }
 
-                Section("Poslední prohlídka") {
-                    DatePicker("Datum", selection: $lastDate, in: ...Date.now.addingTimeInterval(86_400 * 366),
-                               displayedComponents: .date)
-                        .environment(\.locale, CzechFormat.locale)
+                Section {
+                    MonthYearPicker(title: "Poslední prohlídka", date: $lastDate)
                 }
 
                 Section {
@@ -377,7 +390,7 @@ struct CheckupForm: View {
                 } header: {
                     Text("Opakovat každých")
                 } footer: {
-                    Text("\(Checkups.intervalText(months).capitalizedFirst) · další termín \(AppStore.czechDate(preview.nextDate)). "
+                    Text("Další termín \(Checkups.monthText(preview.nextDate)). "
                          + "Připomínka „objednat“ přijde \(AppStore.czechDate(preview.reminderDate)).")
                 }
 
@@ -397,7 +410,7 @@ struct CheckupForm: View {
                         }
                     } footer: {
                         if !checkup.history.isEmpty {
-                            Text("Dřívější prohlídky: " + checkup.history.reversed().prefix(6).map(AppStore.czechDate).joined(separator: ", "))
+                            Text("Dřívější prohlídky: " + checkup.history.reversed().prefix(6).map(Checkups.monthText).joined(separator: ", "))
                         }
                     }
                 }
@@ -426,7 +439,7 @@ struct CheckupForm: View {
                 Text("Smaže se i její automatická připomínka, pokud ještě není splněná.")
             }
             .onAppear {
-                lastDate = checkup.lastDate.at(hour: 12, minute: 0)
+                lastDate = checkup.lastDate.startOfMonth
                 if Checkups.presetIntervals.contains(checkup.intervalMonths) {
                     preset = checkup.intervalMonths
                 } else {
@@ -470,35 +483,31 @@ struct CheckupDoneSheet: View {
     @Environment(\.dismiss) private var dismiss
     let checkup: Checkup
     var onDone: () -> Void = {}
-    @State private var date = Date()
+    @State private var date = LocalDate.today().startOfMonth
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 8) {
-                DatePicker("Kdy proběhla", selection: $date, in: ...Date.now, displayedComponents: .date)
-                    .datePickerStyle(.graphical)
-                    .environment(\.locale, CzechFormat.locale)
-                let next = LocalDate(date: date).adding(months: checkup.intervalMonths)
-                Label("Další termín \(AppStore.czechDate(next))", systemImage: "calendar.badge.clock")
+            Form {
+                MonthYearPicker(title: "Kdy proběhla", date: $date, latestYear: LocalDate.today().year)
+                let next = date.adding(months: checkup.intervalMonths)
+                Label("Další termín \(Checkups.monthText(next))", systemImage: "calendar.badge.clock")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.done)
-                    .padding(.horizontal)
             }
-            .padding()
             .navigationTitle(checkup.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Zrušit") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Absolvováno") {
-                        store.markCheckupDone(checkup, on: LocalDate(date: date))
+                        store.markCheckupDone(checkup, on: date)
                         dismiss()
                         onDone()
                     }
                 }
             }
         }
-        .presentationDetents([.large])
+        .presentationDetents([.height(260), .medium])
     }
 }
 
