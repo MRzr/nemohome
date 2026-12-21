@@ -1,9 +1,11 @@
 import SwiftUI
+import CoreLocation
+import NemoCore
 
 /// Parts of the app each person can switch off in Settings › Funkce (on this iPhone only).
 /// Every new feature gets its own switch here.
 enum AppFeature: String, CaseIterable, Identifiable {
-    case shopping, listImport, cloudDictation, loyaltyCards, goals, occasions, challenges, aquarium, weeklyReport, tips
+    case shopping, shopWidget, listImport, cloudDictation, loyaltyCards, goals, occasions, challenges, aquarium, weeklyReport, tips
 
     var id: String { rawValue }
     /// The UserDefaults key, for @AppStorage.
@@ -12,6 +14,7 @@ enum AppFeature: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .shopping: return "Nákupní seznam"
+        case .shopWidget: return "Nákup na zamčené obrazovce"
         case .listImport: return "Import nákupu (Cookidoo)"
         case .cloudDictation: return "Diktování přes Claude"
         case .loyaltyCards: return "Věrnostní karty"
@@ -27,6 +30,7 @@ enum AppFeature: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .shopping: return "cart.fill"
+        case .shopWidget: return "lock.iphone"
         case .listImport: return "square.and.arrow.down"
         case .cloudDictation: return "waveform.badge.magnifyingglass"
         case .loyaltyCards: return "wallet.pass.fill"
@@ -42,6 +46,7 @@ enum AppFeature: String, CaseIterable, Identifiable {
     var detail: String {
         switch self {
         case .shopping: return "Záložka Nákup, řádek na Dnes a nákup v ranním souhrnu."
+        case .shopWidget: return "Widget na zamčené obrazovce ukáže nákupní seznam, jen když jsi v obchodě (pobočky vybrané u věrnostních karet). Potřebuje polohu Vždy."
         case .listImport: return "Nákupní seznam z Cookidoo nebo jiné aplikace: Sdílet › NEMO home, nebo vložit zkopírovaný text v Nákupu."
         case .cloudDictation: return "Nadiktovaný nákup upraví Claude v cloudu a u neznámých položek odhadne oddělení a ikonku (když iPhone nemá Apple Intelligence). Potřebuje API klíč níže."
         case .loyaltyCards: return "Karty a upozornění u obchodu. Bez nákupního seznamu mají vlastní záložku."
@@ -70,6 +75,7 @@ struct FeaturesSettingsView: View {
             } footer: {
                 Text("Vypnutá funkce zmizí jen v tomto iPhonu. Data zůstávají uložená, po zapnutí je najdeš zase na svém místě.")
             }
+            ShopWidgetLocationSection()
             Section {
                 NavigationLink {
                     ClaudeKeySettingsView()
@@ -111,4 +117,51 @@ private struct FeatureToggle: View {
         }
         .onChange(of: on) { _, _ in store.scheduleNotifications() }
     }
+}
+
+/// Settings › Funkce: what the lock screen shopping widget needs (location "Always" and shops to watch).
+private struct ShopWidgetLocationSection: View {
+    @Environment(AppStore.self) private var store
+    @AppStorage(AppFeature.shopWidget.key) private var on = true
+    @State private var status = LoyaltyReminders.shared.authorizationStatus
+
+    private var shopCount: Int {
+        Set(store.visibleLoyaltyCards.flatMap { card in (card.places ?? []).map(\.id) }).count
+    }
+
+    var body: some View {
+        if on {
+            Section {
+                LabeledContent("Poloha") {
+                    Text(status == .authorizedAlways ? "Vždy ✓" : status == .authorizedWhenInUse ? "Jen při používání" : "Nepovolena")
+                        .foregroundStyle(status == .authorizedAlways ? Theme.done : Theme.overdue)
+                }
+                LabeledContent("Hlídané obchody", value: "\(min(shopCount, 20))")
+                if status != .authorizedAlways {
+                    Button { LoyaltyReminders.shared.requestAlways() } label: {
+                        Label("Povolit polohu Vždy", systemImage: "location.fill")
+                    }
+                    if status == .authorizedWhenInUse || status == .denied {
+                        Link(destination: URL(string: UIApplication.openSettingsURLString)!) {
+                            Label("Otevřít Nastavení iPhonu", systemImage: "gear")
+                        }
+                    }
+                }
+            } header: {
+                Text("Nákup na zamčené obrazovce")
+            } footer: {
+                Text("Přidej widget NEMO „Nákup v obchodě“ na zamčenou obrazovku. Ukáže seznam, jen když jsi v obchodě, a po odchodu (nejpozději za 2 hodiny) zase zmizí. Obchody jsou pobočky vybrané u věrnostních karet. Když iPhone nenabídne Vždy, zvol v Nastavení › NEMO home › Poloha „Vždy“.")
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .nemoLocationAuthorizationChanged)) { _ in
+                status = LoyaltyReminders.shared.authorizationStatus
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+                status = LoyaltyReminders.shared.authorizationStatus
+            }
+        }
+    }
+}
+
+extension Notification.Name {
+    static let nemoLocationAuthorizationChanged = Notification.Name("nemoLocationAuthorizationChanged")
 }

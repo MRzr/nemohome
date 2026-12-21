@@ -97,6 +97,7 @@ struct NemoWidgetsBundle: WidgetBundle {
     var body: some Widget {
         AgendaWidget()
         ShoppingWidget()
+        ShopWidget()
     }
 }
 
