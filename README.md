@@ -19,6 +19,12 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.26.1 – Dnes podle správné osoby
+
+- Připomínka pro někoho jiného (např. „Bára – objednat gynekologie“ z prohlídek) se už neukazuje na Dnes ostatním, ani pod jejich jménem.
+- Úkoly přidělené mému jmenovci (starý duplicitní profil se stejným jménem) se počítají jako moje (`AppStore.myMemberIDs`), takže je Matěj vidí u sebe.
+- „Podle osob“: nic nezmizí – úkol pro profil, který není v seznamu, je ve skupině Ostatní.
+
 ### Verze 0.26.0 – bouře v akvárku
 
 - Zatřes telefonem: přes celou obrazovku se objeví akvárko, voda se přelévá ze strany na stranu, víří písek a bubliny, Nemo se kutálí a pak se zamotaně ozve („Hej! Kdo to tu třese? 😵‍💫“). Zvuk + silná vibrace, klepnutím nebo po 4 s zmizí (`ShakeAquariumOverlay`, `UIWindow.motionEnded`).

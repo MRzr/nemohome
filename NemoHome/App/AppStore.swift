@@ -406,6 +406,13 @@ final class AppStore {
     var needsIdentity: Bool { !members.contains { $0.id == deviceMemberID && $0.status != .removed } }
 
     func isMe(_ member: HouseholdMember) -> Bool { member.id == me.id }
+    /// Me and my namesake profiles (left over from before joining the household): a task assigned
+    /// to "Matěj" counts as Matěj's on his phone whichever of his profiles it went to.
+    var myMemberIDs: Set<UUID> {
+        let key = ShoppingItem.key(me.displayName)
+        return Set(members.filter { $0.status != .removed && ShoppingItem.key($0.displayName) == key }.map(\.id))
+            .union([me.id])
+    }
     /// Active members without the unused namesakes left over from before joining the household.
     var activeMembers: [HouseholdMember] { currentState.usedMembers(deviceMemberID: deviceMemberID) }
     /// Rooms in the user's order; an active seasonal challenge room always comes first and an

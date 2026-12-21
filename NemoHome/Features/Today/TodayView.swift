@@ -195,26 +195,36 @@ struct TodayView: View {
     }
 
     /// "Podle osob": me first, then the others, then chores anyone can do. A chore shared by two
-    /// people shows under both; habits and reminders are mine.
+    /// people shows under both; habits and my own reminders are mine, a reminder for someone else
+    /// (a check-up) is theirs.
     private func personGroups(_ items: [DayEntry]) -> [(key: String, title: String, items: [DayEntry])] {
+        let myIDs = store.myMemberIDs
         func owners(_ entry: DayEntry) -> [UUID]? {
-            let task: TaskItem?
-            switch entry {
-            case .habit: return [store.me.id]
-            case .task(let occ): task = store.task(for: occ)
-            case .projected(let t, _): task = t
-            }
-            guard let task, task.kind == .home else { return [store.me.id] }
-            return task.assigneeIDs.isEmpty ? nil : task.assigneeIDs
+            guard let task = task(of: entry) else { return [store.me.id] }
+            if task.assigneeIDs.isEmpty { return task.kind == .home ? nil : [store.me.id] }
+            // My namesake profiles (from before joining the household) are me too.
+            return task.assigneeIDs.map { myIDs.contains($0) ? store.me.id : $0 }
         }
-        let members = [store.me] + store.activeMembers.filter { $0.id != store.me.id }
+        let members = [store.me] + store.activeMembers.filter { !myIDs.contains($0.id) }
+        let known = Set(members.map(\.id))
         var groups: [(key: String, title: String, items: [DayEntry])] = members.map { member in
-            let mine = items.filter { owners($0)?.contains(member.id) == true }
+            let theirs = items.filter { owners($0)?.contains(member.id) == true }
             let name = member.id == store.me.id ? "\(member.displayName) (já)" : member.displayName
-            return (member.id.uuidString, "\(member.avatarEmoji) \(name)", mine)
+            return (member.id.uuidString, "\(member.avatarEmoji) \(name)", theirs)
         }
         groups.append(("anyone", "🙌 Kdokoli", items.filter { owners($0) == nil }))
+        // Nothing may vanish: a task for a profile not listed above still shows.
+        let rest = items.filter { entry in owners(entry).map { $0.allSatisfy { !known.contains($0) } } ?? false }
+        groups.append(("others", "👥 Ostatní", rest))
         return groups.filter { !$0.items.isEmpty }
+    }
+
+    private func task(of entry: DayEntry) -> TaskItem? {
+        switch entry {
+        case .habit: return nil
+        case .task(let occ): return store.task(for: occ)
+        case .projected(let t, _): return t
+        }
     }
 
     var body: some View {
@@ -403,33 +413,28 @@ struct TodayView: View {
         allEntries(for: day).filter(shownForPerson)
     }
 
-    /// Household chores are filtered by the chosen person; habits and reminders are always mine.
+    /// Household chores are filtered by the chosen person; habits and my reminders are mine.
+    /// A reminder for someone else (a check-up "Bára – objednat …") never shows on my Today.
     private func shownForPerson(_ entry: DayEntry) -> Bool {
-        guard person != "all" else { return true }
-        let task: TaskItem?
-        switch entry {
-        case .habit: return person == "me"
-        case .task(let occ): task = store.task(for: occ)
-        case .projected(let t, _): task = t
+        let myIDs = store.myMemberIDs
+        guard case .habit = entry else {
+            guard let task = task(of: entry) else { return true }
+            if task.kind != .home {
+                let mine = task.assigneeIDs.isEmpty || !myIDs.isDisjoint(with: task.assigneeIDs)
+                return mine && (person == "all" || person == "me")
+            }
+            if person == "all" || task.assigneeIDs.isEmpty { return true }
+            if person == "me" { return !myIDs.isDisjoint(with: task.assigneeIDs) }
+            guard let id = UUID(uuidString: person) else { return true }
+            return task.isAssigned(to: id)
         }
-        guard let task else { return true }
-        guard task.kind == .home else { return person == "me" }
-        if task.assigneeIDs.isEmpty { return true }
-        if person == "me" { return task.isAssigned(to: store.me.id) }
-        guard let id = UUID(uuidString: person) else { return true }
-        return task.isAssigned(to: id)
+        return person == "all" || person == "me"
     }
 
     /// Mine for the counts at the top: household chores of someone else don't count.
     private func isMine(_ entry: DayEntry) -> Bool {
-        switch entry {
-        case .habit: return true
-        case .task(let occ):
-            guard let task = store.task(for: occ), task.kind == .home, !task.assigneeIDs.isEmpty else { return true }
-            return task.isAssigned(to: store.me.id)
-        case .projected(let task, _):
-            return task.kind != .home || task.assigneeIDs.isEmpty || task.isAssigned(to: store.me.id)
-        }
+        guard let task = task(of: entry), !task.assigneeIDs.isEmpty else { return true }
+        return !store.myMemberIDs.isDisjoint(with: task.assigneeIDs)
     }
 
     private var personTitle: String {
@@ -446,7 +451,7 @@ struct TodayView: View {
             Picker("Čí úkoly", selection: $person) {
                 Label("Všech", systemImage: "person.3").tag("all")
                 Label("Moje (a kohokoli)", systemImage: "person").tag("me")
-                ForEach(store.activeMembers.filter { $0.id != store.me.id }) { member in
+                ForEach(store.activeMembers.filter { !store.myMemberIDs.contains($0.id) }) { member in
                     Text("\(member.avatarEmoji) \(member.displayName)").tag(member.id.uuidString)
                 }
             }
