@@ -19,11 +19,18 @@ public struct NemoState: Codable, Sendable {
     public var loyaltyCards: [LoyaltyCard]
     /// Resolutions and long-term goals (shared ones with the household, the rest private).
     public var goals: [Goal]
+    /// Preventive check-ups (shared with the household).
+    public var checkups: [Checkup]
+    /// People with check-ups who aren't household members, like a child (shared).
+    public var checkupPersons: [CheckupPerson]
+    /// Important health details per person (private: never shared with the household).
+    public var healthInfos: [HealthInfo]
 
     public init(planner: Planner, household: Household, members: [HouseholdMember], rooms: [Room],
                 categories: [Category], notificationSettings: NotificationSettings, nudges: [FishNudge] = [],
                 shopping: [ShoppingItem] = [], occasions: [Occasion] = [],
-                loyaltyCards: [LoyaltyCard] = [], goals: [Goal] = []) {
+                loyaltyCards: [LoyaltyCard] = [], goals: [Goal] = [], checkups: [Checkup] = [],
+                checkupPersons: [CheckupPerson] = [], healthInfos: [HealthInfo] = []) {
         self.planner = planner
         self.household = household
         self.members = members
@@ -35,10 +42,14 @@ public struct NemoState: Codable, Sendable {
         self.occasions = occasions
         self.loyaltyCards = loyaltyCards
         self.goals = goals
+        self.checkups = checkups
+        self.checkupPersons = checkupPersons
+        self.healthInfos = healthInfos
     }
 
     private enum CodingKeys: String, CodingKey {
         case planner, household, members, rooms, categories, notificationSettings, nudges, shopping, occasions, loyaltyCards, goals
+        case checkups, checkupPersons, healthInfos
     }
 
     // Files and backups from before 0.12.1 have no fish.
@@ -55,6 +66,9 @@ public struct NemoState: Codable, Sendable {
         occasions = try c.decodeIfPresent([Occasion].self, forKey: .occasions) ?? []
         loyaltyCards = try c.decodeIfPresent([LoyaltyCard].self, forKey: .loyaltyCards) ?? []
         goals = try c.decodeIfPresent([Goal].self, forKey: .goals) ?? []
+        checkups = try c.decodeIfPresent([Checkup].self, forKey: .checkups) ?? []
+        checkupPersons = try c.decodeIfPresent([CheckupPerson].self, forKey: .checkupPersons) ?? []
+        healthInfos = try c.decodeIfPresent([HealthInfo].self, forKey: .healthInfos) ?? []
     }
 
     /// The person using this device (chosen per device, see `NemoStorage.deviceMemberID`).

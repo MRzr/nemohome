@@ -8,7 +8,7 @@ import Foundation
 /// stays in plain Swift and is fully unit-tested.
 public struct StoredRecord: Hashable, Sendable {
     public enum Kind: String, CaseIterable, Sendable {
-        case household, member, room, category, task, occurrence, event, habit, habitCompletion, settings, nudge, shopping, occasion, loyaltyCard, goal
+        case household, member, room, category, task, occurrence, event, habit, habitCompletion, settings, nudge, shopping, occasion, loyaltyCard, goal, checkup, checkupPerson, healthInfo
     }
 
     public var id: UUID
@@ -73,6 +73,9 @@ public enum RecordCodec {
         for o in state.occasions { try add(o, o.id, .occasion, true) }
         for card in state.loyaltyCards { try add(card, card.id, .loyaltyCard, card.isSharedWithHousehold) }
         for goal in state.goals { try add(goal, goal.id, .goal, goal.shared) }
+        for c in state.checkups { try add(c, c.id, .checkup, true) }
+        for p in state.checkupPersons { try add(p, p.id, .checkupPerson, true) }
+        for h in state.healthInfos { try add(h, h.id, .healthInfo, false) }
         return result
     }
 
@@ -112,7 +115,10 @@ public enum RecordCodec {
                               occasions: decode(Occasion.self, .occasion).sorted { ($0.month, $0.day, $0.name) < ($1.month, $1.day, $1.name) },
                               loyaltyCards: decode(LoyaltyCard.self, .loyaltyCard)
                                   .sorted { ($0.sortIndex, $0.addedAt, $0.id.uuidString) < ($1.sortIndex, $1.addedAt, $1.id.uuidString) },
-                              goals: decode(Goal.self, .goal).sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) })
+                              goals: decode(Goal.self, .goal).sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) },
+                              checkups: decode(Checkup.self, .checkup).sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) },
+                              checkupPersons: decode(CheckupPerson.self, .checkupPerson).sorted { ($0.name, $0.id.uuidString) < ($1.name, $1.id.uuidString) },
+                              healthInfos: decode(HealthInfo.self, .healthInfo).sorted { $0.id.uuidString < $1.id.uuidString })
         return (state, skipped)
     }
 

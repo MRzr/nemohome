@@ -28,6 +28,10 @@ final class AppStore {
     var loyaltyCards: [LoyaltyCard] = []
     /// Resolutions and long-term goals.
     var goals: [Goal] = []
+    /// Preventive check-ups, the extra people they are for (a child) and private health details.
+    var checkups: [Checkup] = []
+    var checkupPersons: [CheckupPerson] = []
+    var healthInfos: [HealthInfo] = []
     /// Set by a tap on a "you're at the shop" notification: that card is shown full screen.
     var openCardID: UUID?
     /// Set by a tap on a goal's check-in notification: its check-in sheet opens.
@@ -113,6 +117,9 @@ final class AppStore {
         occasions = state.occasions
         loyaltyCards = state.loyaltyCards
         goals = state.goals
+        checkups = state.checkups
+        checkupPersons = state.checkupPersons
+        healthInfos = state.healthInfos
 
         // 0.10: telling you when someone else finishes a household chore is on by default.
         if !UserDefaults.standard.bool(forKey: "sharedChangesOn10") {
@@ -145,6 +152,9 @@ final class AppStore {
                 try? planner.removeDate(occ.id, today: today, by: nil)
             }
         }
+
+        // Reminders for check-ups whose day came while the app wasn't running.
+        if !holdSaves { _ = updateCheckupReminders() }
 
         // Writes only what differs from the database (everything on the first import).
         let saved = save()
@@ -184,7 +194,8 @@ final class AppStore {
         NemoState(planner: planner, household: household, members: members, rooms: rooms,
                   categories: categories, notificationSettings: notificationSettings,
                   nudges: nudges.filter { $0.isFresh() }, shopping: shopping, occasions: occasions,
-                  loyaltyCards: loyaltyCards, goals: goals)
+                  loyaltyCards: loyaltyCards, goals: goals, checkups: checkups, checkupPersons: checkupPersons,
+                  healthInfos: healthInfos)
     }
 
     @discardableResult
@@ -229,7 +240,9 @@ final class AppStore {
                                          shopping: AppFeature.shopping.isOn ? shopping : [],
                                          occasions: AppFeature.occasions.isOn ? occasions : [],
                                          weeklyReport: AppFeature.weeklyReport.isOn,
-                                         goals: AppFeature.goals.isOn ? visibleGoals : [])
+                                         goals: AppFeature.goals.isOn ? visibleGoals : [],
+                                         checkups: AppFeature.checkups.isOn
+                                             ? checkupNotices() : [])
         LoyaltyReminders.shared.refresh(AppFeature.loyaltyCards.isOn ? visibleLoyaltyCards : [])
     }
 
@@ -277,6 +290,9 @@ final class AppStore {
         occasions = state.occasions
         loyaltyCards = state.loyaltyCards
         goals = state.goals
+        checkups = state.checkups
+        checkupPersons = state.checkupPersons
+        healthInfos = state.healthInfos
         // What someone else did in the shared household (arrives through iCloud).
         // (Not when a whole household just arrived after joining: that isn't news, it's everything.)
         if before.household.id == state.household.id {
@@ -297,6 +313,7 @@ final class AppStore {
         resetChallengeAnswers0205()
         applyPendingGoalAnswers()
         closeEndedChallenges()
+        if !holdSaves, updateCheckupReminders() { save() }
     }
 
     // MARK: - Backup file
@@ -322,6 +339,9 @@ final class AppStore {
         occasions = state.occasions
         loyaltyCards = state.loyaltyCards
         goals = state.goals
+        checkups = state.checkups
+        checkupPersons = state.checkupPersons
+        healthInfos = state.healthInfos
         if let meID = backup.meID, members.contains(where: { $0.id == meID }) { chooseMe(meID) }
         if save() {
             show("Záloha obnovena: \(Czech.count(planner.habits.count, "návyk", "návyky", "návyků")), "
@@ -1296,6 +1316,134 @@ final class AppStore {
         goals[i].outcome = nil
         save()
     }
+
+    // MARK: - Preventive check-ups
+
+    /// Everyone check-ups can be kept for: the household's members, then the extra people (Viki).
+    var checkupPeople: [CheckupPersonRef] {
+        activeMembers.map { CheckupPersonRef(id: $0.id, name: $0.displayName, emoji: $0.avatarEmoji, colorHex: $0.colorHex,
+                                             isMember: true, isMe: $0.id == me.id) }
+            + checkupPersons.map { CheckupPersonRef(id: $0.id, name: $0.name, emoji: $0.emoji, colorHex: $0.colorHex,
+                                                    isMember: false, isMe: false) }
+    }
+
+    func checkupPerson(_ id: UUID) -> CheckupPersonRef? {
+        if let p = checkupPeople.first(where: { $0.id == id }) { return p }
+        // A member hidden as an unused duplicate still has a name.
+        return member(id).map { CheckupPersonRef(id: $0.id, name: $0.displayName, emoji: $0.avatarEmoji,
+                                                 colorHex: $0.colorHex, isMember: true, isMe: $0.id == me.id) }
+    }
+
+    /// The name in a reminder's title: the person's own name, the same on every iPhone of the household.
+    private var checkupReminderNames: [UUID: String] {
+        var names: [UUID: String] = [:]
+        for m in members { names[m.id] = m.displayName }
+        for p in checkupPersons { names[p.id] = p.name }
+        return names
+    }
+
+    /// Adds, removes and renames the automatic reminders in Připomínky (see `Checkups.syncReminders`).
+    /// The first time, Viki is offered as an extra person. Returns true when anything changed (not saved here).
+    @discardableResult
+    private func updateCheckupReminders() -> Bool {
+        guard AppFeature.checkups.isOn, !members.isEmpty else { return false }
+        var changed = false
+        if !UserDefaults.standard.bool(forKey: "checkupPersonSeed0250") {
+            UserDefaults.standard.set(true, forKey: "checkupPersonSeed0250")
+            let hasViki = members.contains { $0.displayName.lowercased().hasPrefix("vik") }
+                || checkupPersons.contains { $0.name.lowercased().hasPrefix("vik") }
+            if !hasViki && checkupPersons.isEmpty {
+                checkupPersons.append(CheckupPerson.seededChild(household: household.id))
+                changed = true
+            }
+        }
+        let members = members
+        let names = checkupReminderNames
+        let name: (UUID) -> String? = { names[$0] }
+        let synced = Checkups.syncReminders(&checkups, planner: &planner, today: today,
+                                            personName: name,
+                                            assignee: { id in members.contains { $0.id == id } ? id : nil },
+                                            actor: me.id)
+        return changed || synced
+    }
+
+    private func checkupNotices() -> [CheckupNotice] {
+        let names = checkupReminderNames
+        return Checkups.upcomingNotices(checkups, today: today, personName: { names[$0] })
+    }
+
+    func saveCheckup(_ checkup: Checkup) {
+        var c = checkup
+        c.title = c.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        c.doctor = c.doctor.trimmingCharacters(in: .whitespacesAndNewlines)
+        c.note = c.note.trimmingCharacters(in: .whitespacesAndNewlines)
+        c.intervalMonths = max(1, c.intervalMonths)
+        guard !c.title.isEmpty else { return }
+        if let i = checkups.firstIndex(where: { $0.id == c.id }) {
+            checkups[i] = c
+        } else {
+            c.createdBy = me.id
+            c.createdAt = Date()
+            checkups.append(c)
+        }
+        updateCheckupReminders()
+        save()
+        show("🩺 Uloženo · další termín \(Self.czechDate(c.nextDate))", undo: false)
+    }
+
+    /// Recorded as done: the next date moves on, the open "objednat" reminder goes away
+    /// and the next one is planned.
+    func markCheckupDone(_ checkup: Checkup, on day: LocalDate) {
+        guard let i = checkups.firstIndex(where: { $0.id == checkup.id }) else { return }
+        checkups[i].markDone(on: day)
+        updateCheckupReminders()
+        successTick += 1
+        save()
+        show("✅ Absolvováno · další termín \(Self.czechDate(checkups[i].nextDate))", undo: false)
+    }
+
+    func deleteCheckup(_ checkup: Checkup) {
+        Checkups.removeReminder(of: checkup, planner: &planner)
+        checkups.removeAll { $0.id == checkup.id }
+        save()
+    }
+
+    func saveCheckupPerson(_ person: CheckupPerson) {
+        var p = person
+        p.name = p.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !p.name.isEmpty else { return }
+        if let i = checkupPersons.firstIndex(where: { $0.id == p.id }) {
+            checkupPersons[i] = p
+        } else {
+            checkupPersons.append(p)
+        }
+        updateCheckupReminders()
+        save()
+    }
+
+    /// Removes an extra person with their check-ups (and open reminders) and health details.
+    func deleteCheckupPerson(_ person: CheckupPerson) {
+        for c in checkups where c.personID == person.id { Checkups.removeReminder(of: c, planner: &planner) }
+        checkups.removeAll { $0.personID == person.id }
+        checkupPersons.removeAll { $0.id == person.id }
+        healthInfos.removeAll { $0.id == person.id }
+        save()
+    }
+
+    func healthInfo(for personID: UUID) -> HealthInfo {
+        healthInfos.first { $0.id == personID } ?? HealthInfo(id: personID)
+    }
+
+    func saveHealthInfo(_ info: HealthInfo) {
+        var info = info
+        info.extra = info.extra.filter { !$0.label.trimmingCharacters(in: .whitespaces).isEmpty || !$0.value.trimmingCharacters(in: .whitespaces).isEmpty }
+        healthInfos.removeAll { $0.id == info.id }
+        if !info.isEmpty { healthInfos.append(info) }
+        save()
+    }
+
+    /// "15. 9. 2026"
+    nonisolated static func czechDate(_ d: LocalDate) -> String { "\(d.day). \(d.month). \(d.year)" }
 
     func deleteOccasion(_ occasion: Occasion) {
         occasions.removeAll { $0.id == occasion.id }

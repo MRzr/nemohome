@@ -25,7 +25,7 @@ enum NotificationScheduler {
     /// waits a moment and only the last call of a burst does the work.
     static func reschedule(planner: Planner, settings: NotificationSettings, today: LocalDate, memberID: UUID?,
                            shopping: [ShoppingItem] = [], occasions: [Occasion] = [], weeklyReport: Bool = true,
-                           goals: [Goal] = []) {
+                           goals: [Goal] = [], checkups: [CheckupNotice] = []) {
         pending?.cancel()
         pending = Task {
             try? await Task.sleep(for: .seconds(1))
@@ -34,7 +34,7 @@ enum NotificationScheduler {
             let plan = NotificationPlanner.plan(planner: planner, settings: settings, today: today,
                                                 now: TimeOfDay(now.hour ?? 0, now.minute ?? 0), memberID: memberID,
                                                 shopping: shopping, occasions: occasions, weeklyReport: weeklyReport,
-                                                goals: goals)
+                                                goals: goals, checkups: checkups)
             let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix("nemo-plan-") }
             center.removePendingNotificationRequests(withIdentifiers: old)
             for item in plan {
