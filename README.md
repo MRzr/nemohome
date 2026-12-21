@@ -19,6 +19,13 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.26.6 – Automatická záloha
+
+- Jednou denně (při otevření aplikace) se celá domácnost uloží do tohoto iPhonu, ne do iCloudu, takže ji chyba synchronizace nemůže smazat. Zálohy se drží 14 dní.
+- Nastavení › Data › Automatické zálohy: seznam dní, klepnutím a potvrzením se domácnost vrátí do stavu z toho dne (nahradí data u obou členů).
+- Domácnost, která se teprve stahuje z iCloudu (bez členů a úkolů), se nezálohuje.
+- Vypínač v Nastavení › Funkce › Automatická záloha.
+
 ### Verze 0.26.5 – Dnes v pevném pořadí
 
 - Dnes má vždy sekce Návyky, Domov a Připomínky v tomto pořadí (nastavení pořadí zmizelo). Nahoře nad seznamem je řazení (Podle času / Abecedně / Podle osob) a výběr osob (Všichni / Já / ostatní).

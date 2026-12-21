@@ -5,7 +5,7 @@ import NemoCore
 /// Parts of the app each person can switch off in Settings › Funkce (on this iPhone only).
 /// Every new feature gets its own switch here.
 enum AppFeature: String, CaseIterable, Identifiable {
-    case shopping, shopWidget, listImport, cloudDictation, loyaltyCards, goals, occasions, checkups, challenges, aquarium, shakeAquarium, weeklyReport, tips
+    case shopping, shopWidget, listImport, cloudDictation, loyaltyCards, goals, occasions, checkups, challenges, aquarium, shakeAquarium, weeklyReport, tips, autoBackup
 
     var id: String { rawValue }
     /// The UserDefaults key, for @AppStorage.
@@ -26,6 +26,7 @@ enum AppFeature: String, CaseIterable, Identifiable {
         case .weeklyReport: return "Týden s Nemem"
         case .shakeAquarium: return "Zatřes akvárkem"
         case .tips: return "Nápady od Nema"
+        case .autoBackup: return "Automatická záloha"
         }
     }
 
@@ -44,6 +45,7 @@ enum AppFeature: String, CaseIterable, Identifiable {
         case .weeklyReport: return "calendar.badge.clock"
         case .shakeAquarium: return "iphone.radiowaves.left.and.right"
         case .tips: return "lightbulb.fill"
+        case .autoBackup: return "clock.arrow.circlepath"
         }
     }
 
@@ -62,6 +64,7 @@ enum AppFeature: String, CaseIterable, Identifiable {
         case .weeklyReport: return "Nedělní shrnutí týdne a jeho upozornění."
         case .shakeAquarium: return "Když zatřeseš telefonem, v akvárku se rozbouří voda a Nemo se zamotá."
         case .tips: return "Tipy na jinou frekvenci úkolů na Dnes."
+        case .autoBackup: return "Jednou denně uloží celou domácnost do tohoto iPhonu (14 dní zpět). Obnovíš ji v Nastavení › Data › Automatické zálohy."
         }
     }
 

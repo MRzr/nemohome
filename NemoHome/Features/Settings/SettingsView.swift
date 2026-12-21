@@ -109,6 +109,11 @@ struct SettingsView: View {
                     Button { importingBackup = true } label: {
                         Label("Obnovit ze zálohy…", systemImage: "square.and.arrow.down")
                     }
+                    NavigationLink {
+                        DailyBackupsView()
+                    } label: {
+                        Label("Automatické zálohy", systemImage: "clock.arrow.circlepath")
+                    }
                     Button(role: .destructive) { confirmDeleteHome = true } label: {
                         Label("Smazat všechny úkoly domácnosti", systemImage: "house.slash")
                     }

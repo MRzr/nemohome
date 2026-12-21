@@ -315,6 +315,16 @@ final class AppStore {
         restoreLostChores0262()
         trashDemoChores0264()
         if !holdSaves, updateCheckupReminders() { save() }
+        saveDailyBackup()
+    }
+
+    /// Once a day: the whole household into this iPhone's own folder (not iCloud), kept 14 days,
+    /// so it can go back to any of those days (Nastavení › Data › Automatické zálohy).
+    func saveDailyBackup() {
+        guard !holdSaves, database != nil, AppFeature.autoBackup.isOn else { return }
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        _ = try? DailyBackups.standard.saveIfNeeded(
+            NemoBackup(state: currentState, meID: deviceMemberID, appVersion: version), today: today)
     }
 
     /// 0.26.2: brings back the household chores that the old demo-chores step trashed all at once on
