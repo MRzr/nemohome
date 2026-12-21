@@ -5,7 +5,7 @@ import NemoCore
 /// Parts of the app each person can switch off in Settings › Funkce (on this iPhone only).
 /// Every new feature gets its own switch here.
 enum AppFeature: String, CaseIterable, Identifiable {
-    case shopping, shopWidget, listImport, cloudDictation, loyaltyCards, goals, occasions, checkups, challenges, aquarium, weeklyReport, tips
+    case shopping, shopWidget, listImport, cloudDictation, loyaltyCards, goals, occasions, checkups, challenges, aquarium, shakeAquarium, weeklyReport, tips
 
     var id: String { rawValue }
     /// The UserDefaults key, for @AppStorage.
@@ -24,6 +24,7 @@ enum AppFeature: String, CaseIterable, Identifiable {
         case .challenges: return "Sezónní výzvy"
         case .aquarium: return "Nemovo akvárko"
         case .weeklyReport: return "Týden s Nemem"
+        case .shakeAquarium: return "Zatřes akvárkem"
         case .tips: return "Nápady od Nema"
         }
     }
@@ -41,6 +42,7 @@ enum AppFeature: String, CaseIterable, Identifiable {
         case .challenges: return "snowflake"
         case .aquarium: return "fish.fill"
         case .weeklyReport: return "calendar.badge.clock"
+        case .shakeAquarium: return "iphone.radiowaves.left.and.right"
         case .tips: return "lightbulb.fill"
         }
     }
@@ -58,6 +60,7 @@ enum AppFeature: String, CaseIterable, Identifiable {
         case .challenges: return "Nabídky Vánoc, Velikonoc a dalších výzev na Dnes."
         case .aquarium: return "Akvárko ve Statistikách."
         case .weeklyReport: return "Nedělní shrnutí týdne a jeho upozornění."
+        case .shakeAquarium: return "Když zatřeseš telefonem, v akvárku se rozbouří voda a Nemo se zamotá."
         case .tips: return "Tipy na jinou frekvenci úkolů na Dnes."
         }
     }
