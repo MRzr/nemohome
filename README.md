@@ -19,7 +19,7 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
-### Verze 0.24.1 – víc rybiček
+### Verze 0.25.1 – víc rybiček
 
 - Poslat rybičku (Domov › Členové): usměvavá 😊, zamilovaná 😍, povzbudivá 💪 a zamračená 😠. Neznámá nálada ze starší/novější verze dorazí jako usměvavá.
 - Záložka Cíle se otevírá na stránce Statistika (přepínač Statistika | Předsevzetí).

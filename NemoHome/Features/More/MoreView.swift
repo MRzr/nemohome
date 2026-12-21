@@ -9,6 +9,7 @@ struct MoreView: View {
     @AppStorage(AppFeature.loyaltyCards.key) private var cardsOn = true
     @AppStorage(AppFeature.goals.key) private var goalsOn = true
     @AppStorage(AppFeature.occasions.key) private var occasionsOn = true
+    @AppStorage(AppFeature.checkups.key) private var checkupsOn = true
 
     var body: some View {
         NavigationStack {
@@ -36,6 +37,12 @@ struct MoreView: View {
                                     detail: store.occasions.isEmpty ? nil : "\(store.occasions.count)")
                         }
                     }
+                    if checkupsOn {
+                        NavigationLink { CheckupsView() } label: {
+                            MoreRow(title: "Preventivní prohlídky", symbol: "stethoscope", color: .red,
+                                    detail: checkupsDetail)
+                        }
+                    }
                     // Without the shopping list the cards have a tab of their own.
                     if cardsOn && shoppingOn {
                         NavigationLink {
@@ -59,6 +66,16 @@ struct MoreView: View {
             .nemoListStyle()
             .navigationTitle("Další")
         }
+    }
+
+    /// "🔴 1" when something is overdue, "🟠 2" when coming within a month, else how many there are.
+    private var checkupsDetail: String? {
+        let statuses = store.checkups.map { $0.status(today: store.today) }
+        let overdue = statuses.filter { $0 == .overdue }.count
+        let soon = statuses.filter { $0 == .soon }.count
+        if overdue > 0 { return "🔴 \(overdue)" }
+        if soon > 0 { return "🟠 \(soon)" }
+        return statuses.isEmpty ? nil : "\(statuses.count)"
     }
 }
 
