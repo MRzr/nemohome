@@ -29,7 +29,6 @@ enum AppTab: Hashable {
 
 struct RootView: View {
     @Environment(AppStore.self) private var store
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var tab: AppTab = .today
     @State private var quickAdd = false
@@ -63,9 +62,9 @@ struct RootView: View {
         .onChange(of: shoppingOn || cardsOn) { _, any in if !any && tab == .shopping { tab = .today } }
         .onChange(of: goalsOn) { _, on in if !on && tab == .goals { tab = .today } }
         // Bubbles in the background pop when tapped (alongside whatever else the tap does).
-        .simultaneousGesture(SpatialTapGesture(coordinateSpace: .global).onEnded { tap in
-            BubbleField.shared.tap(at: tap.location, reduceMotion: reduceMotion)
-        })
+        // A UIKit recogniser on the window: a SwiftUI tap gesture here swallowed taps on list
+        // NavigationLinks (Další, Nastavení, …).
+        .background(BubbleTapCatcher())
         .overlay(alignment: .bottomTrailing) {
             if showsAddButton {
                 Button { quickAdd = true } label: {
@@ -146,5 +145,40 @@ struct RootView: View {
             if b.id == store.me.id { return false }
             return assigned.contains(a.id) && !assigned.contains(b.id)
         }
+    }
+}
+
+/// Watches every tap in the window without taking it away from buttons and links underneath,
+/// and lets the background bubbles pop.
+private struct BubbleTapCatcher: UIViewRepresentable {
+    func makeUIView(context: Context) -> CatcherView { CatcherView() }
+    func updateUIView(_ uiView: CatcherView, context: Context) {}
+
+    final class CatcherView: UIView, UIGestureRecognizerDelegate {
+        private weak var installedOn: UIWindow?
+        private lazy var recognizer: UITapGestureRecognizer = {
+            let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
+            tap.cancelsTouchesInView = false
+            tap.delaysTouchesBegan = false
+            tap.delaysTouchesEnded = false
+            tap.delegate = self
+            return tap
+        }()
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard let window, window !== installedOn else { return }
+            installedOn?.removeGestureRecognizer(recognizer)
+            window.addGestureRecognizer(recognizer)
+            installedOn = window
+        }
+
+        @objc private func tapped(_ tap: UITapGestureRecognizer) {
+            guard tap.state == .ended, let window = tap.view else { return }
+            BubbleField.shared.tap(at: tap.location(in: window), reduceMotion: UIAccessibility.isReduceMotionEnabled)
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
     }
 }

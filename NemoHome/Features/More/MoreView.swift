@@ -10,12 +10,19 @@ struct MoreView: View {
     @AppStorage(AppFeature.goals.key) private var goalsOn = true
     @AppStorage(AppFeature.occasions.key) private var occasionsOn = true
     @AppStorage(AppFeature.checkups.key) private var checkupsOn = true
+    @State private var open: MoreDestination?
+
+    /// Buttons + navigationDestination rather than NavigationLinks: those didn't react to taps here.
+    enum MoreDestination: Hashable, Identifiable {
+        case settings, habits, occasions, checkups, cards, statistics
+        var id: Self { self }
+    }
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    NavigationLink { SettingsView(embedded: true) } label: {
+                    Button { open = .settings } label: {
                         HStack(spacing: 12) {
                             MoreIcon(symbol: "gearshape.fill", color: .gray)
                             VStack(alignment: .leading, spacing: 2) {
@@ -23,48 +30,60 @@ struct MoreView: View {
                                 Text("Profil, domácnost, upozornění, funkce")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
+                            Spacer()
+                            Chevron()
                         }
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                 }
                 Section("Funkce") {
-                    NavigationLink { HabitsView(embedded: true) } label: {
+                    Button { open = .habits } label: {
                         MoreRow(title: "Návyky", symbol: "leaf.fill", color: Theme.habit,
                                 detail: store.activeHabits.isEmpty ? nil : "\(store.activeHabits.count)")
                     }
                     if occasionsOn {
-                        NavigationLink { OccasionsView() } label: {
+                        Button { open = .occasions } label: {
                             MoreRow(title: "Narozeniny a výročí", symbol: "gift.fill", color: .pink,
                                     detail: store.occasions.isEmpty ? nil : "\(store.occasions.count)")
                         }
                     }
                     if checkupsOn {
-                        NavigationLink { CheckupsView() } label: {
+                        Button { open = .checkups } label: {
                             MoreRow(title: "Preventivní prohlídky", symbol: "stethoscope", color: .red,
                                     detail: checkupsDetail)
                         }
                     }
                     // Without the shopping list the cards have a tab of their own.
                     if cardsOn && shoppingOn {
-                        NavigationLink {
-                            ScrollView { LoyaltyCardsSection(inSheet: true).padding().padding(.bottom, 90) }
-                                .background(SeaBackground())
-                                .navigationTitle("Věrnostní karty")
-                        } label: {
+                        Button { open = .cards } label: {
                             MoreRow(title: "Věrnostní karty", symbol: "wallet.pass.fill", color: Theme.personal, detail: nil)
                         }
                     }
                     // With goals on, statistics are a page in Cíle.
                     if !goalsOn {
-                        NavigationLink {
-                            StatisticsContent().navigationTitle("Statistiky")
-                        } label: {
+                        Button { open = .statistics } label: {
                             MoreRow(title: "Statistiky", symbol: "chart.bar.fill", color: Theme.home, detail: nil)
                         }
                     }
                 }
             }
             .nemoListStyle()
+            .buttonStyle(.plain)
             .navigationTitle("Další")
+            .navigationDestination(item: $open) { destination in
+                switch destination {
+                case .settings: SettingsView(embedded: true)
+                case .habits: HabitsView(embedded: true)
+                case .occasions: OccasionsView()
+                case .checkups: CheckupsView()
+                case .cards:
+                    ScrollView { LoyaltyCardsSection(inSheet: true).padding().padding(.bottom, 90) }
+                        .background(SeaBackground())
+                        .navigationTitle("Věrnostní karty")
+                case .statistics: StatisticsContent().navigationTitle("Statistiky")
+                }
+            }
         }
     }
 
@@ -91,7 +110,15 @@ private struct MoreRow: View {
             Text(title)
             Spacer()
             if let detail { Text(detail).foregroundStyle(.secondary) }
+            Chevron()
         }
+        .contentShape(Rectangle())
+    }
+}
+
+private struct Chevron: View {
+    var body: some View {
+        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
     }
 }
 
