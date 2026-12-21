@@ -22,7 +22,8 @@ public enum NotificationPlanner {
 
     public static func plan(planner: Planner, settings: NotificationSettings, today: LocalDate, now: TimeOfDay,
                             memberID: UUID?, shopping: [ShoppingItem] = [], occasions: [Occasion] = [],
-                            weeklyReport: Bool = true, goals: [Goal] = [], days: Int = 7) -> [PlannedNotification] {
+                            weeklyReport: Bool = true, goals: [Goal] = [], checkups: [CheckupNotice] = [],
+                            days: Int = 7) -> [PlannedNotification] {
         var result: [PlannedNotification] = []
         for offset in 0..<max(1, days) {
             let day = today.adding(days: offset)
@@ -92,6 +93,14 @@ public enum NotificationPlanner {
                 .filter { offset > 0 || $0.time > now }
                 .sorted { $0.time < $1.time }
             result += forDay.prefix(max(0, settings.maxPerDay))
+        }
+        // Preventive check-ups: on the day the reminder to book one comes. Planned further ahead
+        // than a week, so it comes even when the app isn't opened for a while (outside the daily limit).
+        for notice in checkups where settings.vacation?.contains(notice.day) != true {
+            let time = isQuiet(settings.morningSummaryTime, settings: settings) ? TimeOfDay(9, 0) : settings.morningSummaryTime
+            guard notice.day > today || time > now else { continue }
+            result.append(PlannedNotification(id: "nemo-plan-checkup-\(notice.id)-\(notice.day)", title: "🩺 Preventivní prohlídka",
+                                              body: notice.text, day: notice.day, time: time, thread: "checkups"))
         }
         return result
     }
