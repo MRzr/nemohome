@@ -27,12 +27,14 @@ struct StatisticsContent: View {
         let start = today.adding(days: -(period - 1))
             Group {
                 if isWide {
-                    // Landscape: overview on the left, habits and home on the right.
+                    // Landscape: overview on the left; the aquarium on top of the wider right column
+                    // (her wish), then habits and home.
                     HStack(alignment: .top, spacing: 24) {
-                        ScrollView { overview(start: start, today: today).padding().padding(.bottom, 80) }
-                            .containerRelativeFrame(.horizontal) { width, _ in width * 0.45 }
+                        ScrollView { overview(start: start, today: today, aquarium: false).padding().padding(.bottom, 80) }
+                            .containerRelativeFrame(.horizontal) { width, _ in width * 0.4 }
                         ScrollView {
                             VStack(spacing: 16) {
+                                if aquariumOn { AquariumCard() }
                                 HabitsCard(start: start, today: today)
                                 HomeCard(start: start, today: today)
                             }
@@ -43,7 +45,9 @@ struct StatisticsContent: View {
                 } else {
                     ScrollView {
                         VStack(spacing: 16) {
-                            overview(start: start, today: today)
+                            // Upright: the aquarium first (her wish).
+                            if aquariumOn { AquariumCard() }
+                            overview(start: start, today: today, aquarium: false)
                             HabitsCard(start: start, today: today)
                             HomeCard(start: start, today: today)
                         }
@@ -83,10 +87,10 @@ struct StatisticsContent: View {
 
 extension StatisticsContent {
     /// The summary, the weekly report and shells.
-    @ViewBuilder fileprivate func overview(start: LocalDate, today: LocalDate) -> some View {
+    @ViewBuilder fileprivate func overview(start: LocalDate, today: LocalDate, aquarium: Bool = true) -> some View {
         VStack(spacing: 16) {
             SummaryCard(start: start, today: today, period: period)
-            if aquariumOn { AquariumCard() }
+            if aquarium && aquariumOn { AquariumCard() }
             if weeklyOn {
             NavigationLink { WeeklyReportView() } label: {
                 HStack {

@@ -19,6 +19,12 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.25.3 – akvárko vpravo
+
+- Statistika na šířku: akvárko je nahoře v pravém, širším sloupci (pod ním návyky a domov); vlevo souhrn, Týden s Nemem a mušle.
+- Na výšku je akvárko první.
+- Dva sloupce (na všech záložkách) jen když je celé okno na šířku – velký iPhone na výšku už nemá dva sloupce.
+
 ### Verze 0.25.2 – Další jde klikat
 
 - Oprava: položky v záložce Další (a odkazy v Nastavení uvnitř ní) nereagovaly na klepnutí. Bubliny se teď praskají přes UIKit rozpoznávač na okně, který klepnutí nebere tlačítkům; Další používá tlačítka + `navigationDestination`.
