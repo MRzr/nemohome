@@ -101,6 +101,22 @@ final class AquariumTests: XCTestCase {
         XCTAssertEqual(try health(skip: true, challenge: false), full, accuracy: 0.001)
     }
 
+    func testChoreCloudsOnlyAfterLyingUndoneForDays() {
+        func health(overdue days: Int) -> Double {
+            var planner = Planner()
+            let start = today.adding(days: -10)
+            planner.addHabit(Habit(name: "Voda", emoji: "💧", colorHex: "#000000", recurrence: .everyDay(from: start)))
+            for day in start.through(today) {
+                planner.setHabit(planner.habits[0].id, on: day, status: .done, now: day.at(hour: 9, minute: 0))
+            }
+            planner.addTask(TaskItem(id: UUID(), kind: .home, title: "Vytřít"), date: today.adding(days: -days),
+                            actor: me, today: today.adding(days: -days))
+            return Aquarium.build(planner: planner, memberID: me, today: today).health
+        }
+        XCTAssertEqual(health(overdue: 1), health(overdue: 2), accuracy: 0.001)
+        XCTAssertEqual(health(overdue: 2) - health(overdue: 3), Aquarium.missedChorePenalty, accuracy: 0.001)
+    }
+
     func testCompletedChallengeGivesBonus() {
         let christmas = SeasonalChallenge.byID("christmas")!
         let state = Aquarium.build(planner: Planner(), memberID: me, today: today, completedChallenges: [christmas])
