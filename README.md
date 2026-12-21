@@ -19,6 +19,10 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.22.13 – akvárko čeká týden
+
+- Nesplněný úkol doma zakalí vodu až po týdnu ležení po svém datu (dřív 3 dny). Počítají se úkoly propadlé nejvýš 21 dní zpátky; odložené a dny dovolené ne. Návyky beze změny.
+
 ### Verze 0.22.12 – akvárko dává úkolům čas
 
 - Nesplněný úkol doma zakalí vodu až když leží nesplněný 3 dny po svém datu (odložené úkoly mají nové datum, takže se nepočítají). Počítají se úkoly propadlé nejvýš 14 dní zpátky; dny dovolené ne.
