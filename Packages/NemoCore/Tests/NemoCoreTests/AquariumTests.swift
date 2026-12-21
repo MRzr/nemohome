@@ -79,11 +79,11 @@ final class AquariumTests: XCTestCase {
             }
             for i in 0..<4 {
                 let id = UUID()
-                planner.addTask(TaskItem(id: id, kind: .home, title: "Úkol \(i)", roomID: room), date: today.adding(days: -3),
-                                actor: me, today: today.adding(days: -3))
+                planner.addTask(TaskItem(id: id, kind: .home, title: "Úkol \(i)", roomID: room), date: today.adding(days: -7),
+                                actor: me, today: today.adding(days: -7))
                 if skip {
                     let occ = planner.occurrences.first { $0.taskID == id }!
-                    _ = try planner.skip(occ.id, on: today.adding(days: -3), by: me, now: today.adding(days: -3).at(hour: 10, minute: 0))
+                    _ = try planner.skip(occ.id, on: today.adding(days: -7), by: me, now: today.adding(days: -3).at(hour: 10, minute: 0))
                 }
             }
             return Aquarium.build(planner: planner, memberID: me, today: today,
@@ -104,7 +104,7 @@ final class AquariumTests: XCTestCase {
     func testChoreCloudsOnlyAfterLyingUndoneForDays() {
         func health(overdue days: Int) -> Double {
             var planner = Planner()
-            let start = today.adding(days: -10)
+            let start = today.adding(days: -25)
             planner.addHabit(Habit(name: "Voda", emoji: "💧", colorHex: "#000000", recurrence: .everyDay(from: start)))
             for day in start.through(today) {
                 planner.setHabit(planner.habits[0].id, on: day, status: .done, now: day.at(hour: 9, minute: 0))
@@ -113,8 +113,8 @@ final class AquariumTests: XCTestCase {
                             actor: me, today: today.adding(days: -days))
             return Aquarium.build(planner: planner, memberID: me, today: today).health
         }
-        XCTAssertEqual(health(overdue: 1), health(overdue: 2), accuracy: 0.001)
-        XCTAssertEqual(health(overdue: 2) - health(overdue: 3), Aquarium.missedChorePenalty, accuracy: 0.001)
+        XCTAssertEqual(health(overdue: 1), health(overdue: 6), accuracy: 0.001)
+        XCTAssertEqual(health(overdue: 6) - health(overdue: 7), Aquarium.missedChorePenalty, accuracy: 0.001)
     }
 
     func testCompletedChallengeGivesBonus() {

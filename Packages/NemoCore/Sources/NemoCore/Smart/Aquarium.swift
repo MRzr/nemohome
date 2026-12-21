@@ -79,9 +79,9 @@ public enum Aquarium {
     public static let skipShare = 0.25
     /// A chore clouds the water only once it has been left undone this many days past its date
     /// (her rule; postponed chores have a new date, so they never count).
-    public static let choreGraceDays = 3
+    public static let choreGraceDays = 7
     /// …and stops counting after this many days, so one forgotten chore doesn't sink the tank for good.
-    public static let choreLookbackDays = 14
+    public static let choreLookbackDays = 21
     /// A goal check-in this week freshens the water by this much (each, up to `maxCheckInBoost`).
     public static let checkInBoost = 0.1
     public static let maxCheckInBoost = 0.3
