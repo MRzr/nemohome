@@ -5,12 +5,39 @@ import Foundation
 /// shows up on the other iPhone as a notification.
 public struct FishNudge: Identifiable, Codable, Hashable, Sendable {
     public enum Mood: String, Codable, CaseIterable, Sendable {
-        case happy, grumpy
+        case happy, loving, cheering, grumpy
 
-        public var emoji: String { self == .happy ? "😊" : "😠" }
-        /// "usměvavou rybičku" / "zamračenou rybičku"
-        public var czechAccusative: String { self == .happy ? "usměvavou rybičku" : "zamračenou rybičku" }
-        public var czechName: String { self == .happy ? "Usměvavá rybička" : "Zamračená rybička" }
+        public var emoji: String {
+            switch self {
+            case .happy: "😊"
+            case .loving: "😍"
+            case .cheering: "💪"
+            case .grumpy: "😠"
+            }
+        }
+        /// "usměvavou rybičku", "zamilovanou rybičku", …
+        public var czechAccusative: String {
+            switch self {
+            case .happy: "usměvavou rybičku"
+            case .loving: "zamilovanou rybičku"
+            case .cheering: "povzbudivou rybičku"
+            case .grumpy: "zamračenou rybičku"
+            }
+        }
+        public var czechName: String {
+            switch self {
+            case .happy: "Usměvavá rybička"
+            case .loving: "Zamilovaná rybička"
+            case .cheering: "Povzbudivá rybička"
+            case .grumpy: "Zamračená rybička"
+            }
+        }
+
+        /// A fish sent from a newer version (a mood this one doesn't know) arrives as a smiling one.
+        public init(from decoder: Decoder) throws {
+            let raw = try decoder.singleValueContainer().decode(String.self)
+            self = Mood(rawValue: raw) ?? .happy
+        }
     }
 
     public var id: UUID

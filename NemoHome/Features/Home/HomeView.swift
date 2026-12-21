@@ -605,7 +605,7 @@ struct ReceivedFishRow: View {
         HStack(spacing: 12) {
             ZStack(alignment: .bottomTrailing) {
                 Text("🐠").font(.system(size: 34))
-                    .rotationEffect(.degrees(nudge.mood == .happy ? -8 : 8))
+                    .rotationEffect(.degrees(nudge.mood == .grumpy ? 8 : -8))
                 Text(nudge.mood.emoji).font(.body).offset(x: 6, y: 4)
             }
             VStack(alignment: .leading, spacing: 2) {

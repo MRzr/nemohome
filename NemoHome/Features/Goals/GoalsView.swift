@@ -15,12 +15,12 @@ struct GoalsView: View {
     @State private var reviewing: Goal? = nil
     @State private var filter: Goal.Horizon? = nil
     @State private var showFinished = false
-    /// iPhone: "Předsevzetí | Statistika" like "Členové | Místnosti" in Domov.
-    @State private var page: Page = .goals
+    /// "Statistika | Předsevzetí" like "Členové | Místnosti" in Domov; opens on Statistika (her wish).
+    @State private var page: Page = .statistics
 
     enum Page: String, CaseIterable, Identifiable {
-        case goals = "Předsevzetí"
         case statistics = "Statistika"
+        case goals = "Předsevzetí"
         var id: String { rawValue }
     }
 

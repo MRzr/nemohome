@@ -116,4 +116,11 @@ final class FishNudgeTests: XCTestCase {
         XCTAssertTrue(decoded.nudges.isEmpty)
         XCTAssertFalse(FishNudge(from: UUID(), to: UUID(), mood: .grumpy, sentAt: Date(timeIntervalSinceNow: -15 * 86_400)).isFresh())
     }
+
+    func testFishMoodsAndUnknownMoodFromNewerVersion() throws {
+        XCTAssertEqual(FishNudge.Mood.allCases.count, 4)
+        XCTAssertEqual(FishNudge.Mood.loving.czechAccusative, "zamilovanou rybičku")
+        let data = Data(#"["cheering","dancing"]"#.utf8)
+        XCTAssertEqual(try JSONDecoder().decode([FishNudge.Mood].self, from: data), [.cheering, .happy])
+    }
 }
