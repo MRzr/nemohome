@@ -1357,6 +1357,10 @@ final class AppStore {
                 changed = true
             }
         }
+        if !UserDefaults.standard.bool(forKey: "checkupTable0253") {
+            UserDefaults.standard.set(true, forKey: "checkupTable0253")
+            if checkups.isEmpty { fillInFamilyTable(); changed = true }
+        }
         let members = members
         let names = checkupReminderNames
         let name: (UUID) -> String? = { names[$0] }
@@ -1365,6 +1369,29 @@ final class AppStore {
                                             assignee: { id in members.contains { $0.id == id } ? id : nil },
                                             actor: me.id)
         return changed || synced
+    }
+
+    /// Barbora's existing table, entered once when nobody has any check-ups yet
+    /// (stable ids: if Matěj's iPhone does it too, the records merge).
+    private func fillInFamilyTable() {
+        func starts(_ name: String, _ prefixes: [String]) -> Bool {
+            let n = name.lowercased()
+            return prefixes.contains { n.hasPrefix($0) }
+        }
+        func member(_ prefixes: [String]) -> UUID? { activeMembers.first { starts($0.displayName, prefixes) }?.id }
+        func extra(_ prefixes: [String], _ make: () -> CheckupPerson) -> UUID {
+            if let id = member(prefixes) { return id }
+            if let p = checkupPersons.first(where: { starts($0.name, prefixes) }) { return p.id }
+            let p = make()
+            checkupPersons.append(p)
+            return p.id
+        }
+        let matej = member(["mat"])
+        let bara = member(["bár", "bar"]) ?? (me.id == matej ? nil : me.id)
+        let viki = extra(["vik"]) { CheckupPerson.seededChild(household: household.id) }
+        let oliver = extra(["oliver"]) { CheckupFamilyTable.oliver(household: household.id) }
+        let ids: [String: UUID?] = ["bara": bara, "matej": matej, "viki": viki, "oliver": oliver]
+        checkups += CheckupFamilyTable.checkups(household: household.id) { ids[$0] ?? nil }
     }
 
     private func checkupNotices() -> [CheckupNotice] {
@@ -1388,7 +1415,7 @@ final class AppStore {
         }
         updateCheckupReminders()
         save()
-        show("🩺 Uloženo · další termín \(Self.czechDate(c.nextDate))", undo: false)
+        show("🩺 Uloženo · další termín \(Checkups.monthText(c.nextDate))", undo: false)
     }
 
     /// Recorded as done: the next date moves on, the open "objednat" reminder goes away
@@ -1399,7 +1426,7 @@ final class AppStore {
         updateCheckupReminders()
         successTick += 1
         save()
-        show("✅ Absolvováno · další termín \(Self.czechDate(checkups[i].nextDate))", undo: false)
+        show("✅ Absolvováno · další termín \(Checkups.monthText(checkups[i].nextDate))", undo: false)
     }
 
     func deleteCheckup(_ checkup: Checkup) {
