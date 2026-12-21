@@ -39,7 +39,7 @@ targets:
       base:
         PRODUCT_NAME: NEMO home
         PRODUCT_BUNDLE_IDENTIFIER: cz.nemohome.app
-        MARKETING_VERSION: 0.23.0
+        MARKETING_VERSION: 0.24.0
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -56,6 +56,7 @@ targets:
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "Mikrofon slouží k nadiktování nákupního seznamu."
         INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "Diktovaný nákupní seznam se převádí na text přímo v telefonu."
         INFOPLIST_KEY_NSCameraUsageDescription: "Vyfoť místnost nebo věrnostní kartu. Fotka se zpracuje přímo v telefonu."
+        INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription: "Když povolíš polohu Vždy, NEMO pozná, že jsi v obchodě, a na zamčené obrazovce ti ukáže nákupní seznam. Hlídá jen pobočky, které sis vybrala u věrnostních karet."
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Poloha slouží jen k tomu, aby ti NEMO u obchodu připomněl věrnostní kartu a našel pobočky v okolí."
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
@@ -90,7 +91,7 @@ targets:
       base:
         PRODUCT_NAME: NemoWidgets
         PRODUCT_BUNDLE_IDENTIFIER: cz.nemohome.app.widgets
-        MARKETING_VERSION: 0.23.0
+        MARKETING_VERSION: 0.24.0
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -128,7 +129,7 @@ targets:
       base:
         PRODUCT_NAME: NemoShare
         PRODUCT_BUNDLE_IDENTIFIER: cz.nemohome.app.share
-        MARKETING_VERSION: 0.23.0
+        MARKETING_VERSION: 0.24.0
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"

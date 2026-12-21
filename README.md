@@ -19,6 +19,12 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.24.0 – nákup na zamčené obrazovce v obchodě
+
+- Nový widget „Nákup v obchodě“ na zamčenou obrazovku (obdélník, řádek nad hodinami, kolečko). Ukazuje nákupní seznam jen ve chvíli, kdy jsi v obchodě; jinde je prázdný.
+- Obchody = pobočky vybrané u věrnostních karet (max. 20). S polohou „Vždy“ je NEMO hlídá samo (`LoyaltyReminders`, region monitoring): při příchodu zapíše `ShopPresence` do App Group, obnoví widget a pošle připomínku karty; po odchodu (nejpozději za 2 hodiny) seznam zmizí. Bez „Vždy“ zůstávají původní polohová upozornění na kartu.
+- Vypínač Nastavení › Funkce › Nákup na zamčené obrazovce, pod ním stav polohy a tlačítko Povolit polohu Vždy.
+
 ### Verze 0.23.0 – nová spodní lišta
 
 - Záložky zleva: Dnes · Domov · Nákup · Cíle · Další. Statistika je stránka v Cílech (bez Cílů v Dalším).

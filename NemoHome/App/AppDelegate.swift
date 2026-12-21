@@ -17,6 +17,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         application.registerForRemoteNotifications()
         UNUserNotificationCenter.current().delegate = self
         GoalNotification.register()
+        // Walking into a shop can relaunch the app in the background: the location delegate must be ready.
+        _ = LoyaltyReminders.shared
         return true
     }
 

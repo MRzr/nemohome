@@ -4,6 +4,7 @@ import Vision
 import MapKit
 import CoreLocation
 import UserNotifications
+import WidgetKit
 import CoreImage
 import CoreImage.CIFilterBuiltins
 import NemoCore
@@ -800,32 +801,116 @@ final class LoyaltyReminders: NSObject, CLLocationManagerDelegate {
         }
     }
 
+    /// The lock screen shopping widget needs to know when you walk in and out of a shop, which only
+    /// works with "Always" location. Then the app watches the branches itself (and sends the card
+    /// reminder too); otherwise iOS fires the plain location notifications.
+    var watchesShops: Bool {
+        AppFeature.shopWidget.isOn && manager.authorizationStatus == .authorizedAlways
+    }
+
+    var authorizationStatus: CLAuthorizationStatus { manager.authorizationStatus }
+
+    /// Asks for "Always" (iOS first asks "while using", then offers the upgrade).
+    func requestAlways() {
+        if manager.authorizationStatus == .notDetermined {
+            manager.requestWhenInUseAuthorization()
+        } else {
+            manager.requestAlwaysAuthorization()
+        }
+    }
+
+    /// Cards and branch names of the watched places, for region events while the app is in the background.
+    private static let watchedKey = "watchedShops"
+    private var watchedShops: [String: String] {
+        get { UserDefaults.standard.dictionary(forKey: Self.watchedKey) as? [String: String] ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: Self.watchedKey) }
+    }
+
     /// Re-plans the place notifications for these cards (only when something changed).
     func refresh(_ cards: [LoyaltyCard]) {
         let here = manager.location?.coordinate
         let watched = isAllowed ? LoyaltyCard.placesToWatch(cards, nearLatitude: here?.latitude, longitude: here?.longitude) : []
-        let signature = watched.map { "\($0.card.id)|\($0.card.name)|\($0.place.id)" }.joined(separator: ";")
+        let monitor = watchesShops
+        let signature = "\(monitor);" + watched.map { "\($0.card.id)|\($0.card.name)|\($0.place.id)" }.joined(separator: ";")
         guard signature != lastSignature else { return }
         lastSignature = signature
+        // Both ways share iOS's limit of 20 places, so only one of them is used at a time.
+        for region in manager.monitoredRegions where region.identifier.hasPrefix(Self.prefix) {
+            manager.stopMonitoring(for: region)
+        }
+        var names: [String: String] = [:]
+        if monitor {
+            for (card, place) in watched {
+                let id = Self.prefix + card.id.uuidString + "-" + place.id
+                let region = CLCircularRegion(center: CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude),
+                                              radius: 120, identifier: id)
+                region.notifyOnEntry = true
+                region.notifyOnExit = true
+                names[id] = card.name
+                manager.startMonitoring(for: region)
+            }
+        }
+        watchedShops = names
+        if !monitor, ShopPresence.current != nil {
+            ShopPresence.current = nil
+            WidgetCenter.shared.reloadAllTimelines()
+        }
         Task {
             let center = UNUserNotificationCenter.current()
             let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(Self.prefix) }
             center.removePendingNotificationRequests(withIdentifiers: old)
+            guard !monitor else { return }
             for (card, place) in watched {
-                let content = UNMutableNotificationContent()
-                content.title = "💳 Jsi u obchodu \(card.name)"
-                content.body = "Nechceš použít věrnostní kartu? Klepni a ukážu ji."
-                content.sound = .default
-                content.threadIdentifier = "cards"
-                content.userInfo = ["cardID": card.id.uuidString]
                 let region = CLCircularRegion(center: CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude),
                                               radius: 120, identifier: Self.prefix + place.id)
                 region.notifyOnEntry = true
                 region.notifyOnExit = false
                 let trigger = UNLocationNotificationTrigger(region: region, repeats: true)
                 let id = Self.prefix + card.id.uuidString + "-" + place.id
-                try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
+                try? await center.add(UNNotificationRequest(identifier: id, content: Self.cardReminder(card.name, cardID: card.id),
+                                                            trigger: trigger))
             }
+        }
+    }
+
+    private static func cardReminder(_ name: String, cardID: UUID) -> UNMutableNotificationContent {
+        let content = UNMutableNotificationContent()
+        content.title = "💳 Jsi u obchodu \(name)"
+        content.body = "Nechceš použít věrnostní kartu? Klepni a ukážu ji."
+        content.sound = .default
+        content.threadIdentifier = "cards"
+        content.userInfo = ["cardID": cardID.uuidString]
+        return content
+    }
+
+    /// Walked into a watched shop: the lock screen widget shows the list, and the card reminder comes.
+    private func entered(_ regionID: String) {
+        guard let name = watchedShops[regionID] else { return }
+        if let now = ShopPresence.current, now.regionID == regionID, now.isActive(at: Date()) { return }
+        ShopPresence.current = ShopPresence(shopName: name, regionID: regionID, enteredAt: Date())
+        WidgetCenter.shared.reloadAllTimelines()
+        // "<prefix><card uuid>-<place>"
+        let cardID = UUID(uuidString: String(regionID.dropFirst(Self.prefix.count).prefix(36)))
+        if let cardID {
+            let request = UNNotificationRequest(identifier: Self.prefix + "now-" + regionID,
+                                                content: Self.cardReminder(name, cardID: cardID), trigger: nil)
+            UNUserNotificationCenter.current().add(request)
+        }
+    }
+
+    private func left(_ regionID: String) {
+        let rest = ShopPresence.leaving(regionID, current: ShopPresence.current)
+        guard rest != ShopPresence.current else { return }
+        ShopPresence.current = rest
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// Called on every walk in or out of a watched shop (iOS may relaunch the app in the background for it).
+    nonisolated func locationManager(_ manager: CLLocationManager, didDetermineState state: CLRegionState, for region: CLRegion) {
+        let id = region.identifier
+        Task { @MainActor in
+            if state == .inside, ShopPresence.current?.regionID != id { entered(id) }
+            if state == .outside, ShopPresence.current?.regionID == id { left(id) }
         }
     }
 
@@ -836,7 +921,8 @@ final class LoyaltyReminders: NSObject, CLLocationManagerDelegate {
             authorizationWaiters = []
             waiters.forEach { $0.resume() }
             lastSignature = ""
-            if let store = AppStore.live { refresh(store.visibleLoyaltyCards) }
+            if let store = AppStore.live { refresh(AppFeature.loyaltyCards.isOn ? store.visibleLoyaltyCards : []) }
+            NotificationCenter.default.post(name: .nemoLocationAuthorizationChanged, object: nil)
         }
     }
 
