@@ -37,6 +37,8 @@ struct RootView: View {
     @AppStorage(AppFeature.shopping.key) private var shoppingOn = true
     @AppStorage(AppFeature.loyaltyCards.key) private var cardsOn = true
     @AppStorage(AppFeature.goals.key) private var goalsOn = true
+    @AppStorage(AppFeature.shakeAquarium.key) private var shakeOn = true
+    @State private var shaking = false
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     var body: some View {
@@ -98,6 +100,16 @@ struct RootView: View {
             }
         }
         .animation(.spring(duration: 0.3), value: store.toast)
+        // Shake the phone: a storm in Nemo's aquarium.
+        .overlay {
+            if shaking {
+                ShakeAquariumOverlay { withAnimation(.easeOut(duration: 0.25)) { shaking = false } }
+                    .transition(.opacity)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .nemoDeviceShaken)) { _ in
+            if shakeOn && !shaking { shaking = true }
+        }
         .sensoryFeedback(.success, trigger: store.successTick)
         .task {
             await NotificationScheduler.requestPermission()

@@ -19,6 +19,11 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.26.0 – bouře v akvárku
+
+- Zatřes telefonem: přes celou obrazovku se objeví akvárko, voda se přelévá ze strany na stranu, víří písek a bubliny, Nemo se kutálí a pak se zamotaně ozve („Hej! Kdo to tu třese? 😵‍💫“). Zvuk + silná vibrace, klepnutím nebo po 4 s zmizí (`ShakeAquariumOverlay`, `UIWindow.motionEnded`).
+- Vypínač Nastavení › Funkce › Zatřes akvárkem. S omezeným pohybem jen klidné akvárko s hláškou.
+
 ### Verze 0.25.3 – akvárko vpravo
 
 - Statistika na šířku: akvárko je nahoře v pravém, širším sloupci (pod ním návyky a domov); vlevo souhrn, Týden s Nemem a mušle.
