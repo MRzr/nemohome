@@ -136,14 +136,9 @@ final class AppStore {
         isInJoinedHousehold = database?.hasJoinedHousehold ?? false
 
         planner.purgeTrash(olderThan: 30)
-        // Version 0.3: the demo household chores from 0.2 are moved to the trash once
-        // (the household adds its own). They stay restorable from Koš for 30 days.
-        if !UserDefaults.standard.bool(forKey: "removedDemoChores03") {
-            UserDefaults.standard.set(true, forKey: "removedDemoChores03")
-            for task in planner.activeTasks where task.kind == .home {
-                try? planner.deleteTask(task.id)
-            }
-        }
+        // (Version 0.3 moved the demo chores of 0.2 to the trash here, once per install. It ran again on
+        // a freshly installed iPhone and emptied Domov for the whole household (0.26.1), so it's gone.)
+        UserDefaults.standard.set(true, forKey: "removedDemoChores03")
         // Version 0.6: reminders never have a date. Open dated ones become plain reminders once.
         if !UserDefaults.standard.bool(forKey: "undatedReminders06") {
             UserDefaults.standard.set(true, forKey: "undatedReminders06")
@@ -313,7 +308,28 @@ final class AppStore {
         resetChallengeAnswers0205()
         applyPendingGoalAnswers()
         closeEndedChallenges()
+        restoreLostChores0262()
         if !holdSaves, updateCheckupReminders() { save() }
+    }
+
+    /// 0.26.2: brings back the household chores that the old demo-chores step trashed all at once on
+    /// Matěj's freshly installed iPhone (21 Dec). Once per iPhone, after the household data is here.
+    func restoreLostChores0262() {
+        let flag = "restoreLostChores0262"
+        guard !holdSaves, !UserDefaults.standard.bool(forKey: flag), !planner.tasks.isEmpty, !rooms.isEmpty else { return }
+        UserDefaults.standard.set(true, forKey: flag)
+        let lost = planner.massDeletedHomeTasks(existingRooms: Set(rooms.map(\.id)))
+        guard !lost.isEmpty else { return }
+        perform("Vráceno \(Czech.count(lost.count, "úkol", "úkoly", "úkolů")) z Koše") { p in
+            for id in lost { try p.restoreTask(id) }
+        }
+    }
+
+    /// Koš › Obnovit vše.
+    func restoreAllFromTrash() {
+        let ids = planner.deletedTasks.map(\.id)
+        guard !ids.isEmpty else { return }
+        perform("Obnoveno \(Czech.count(ids.count, "úkol", "úkoly", "úkolů"))") { p in for id in ids { try p.restoreTask(id) } }
     }
 
     // MARK: - Backup file

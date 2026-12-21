@@ -19,6 +19,12 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.26.2 – úkoly doma zpátky
+
+- Oprava ztráty dat: stará jednorázová úprava z verze 0.3 („přesunout ukázkové úkoly do Koše“) se spouštěla na každém nově nainstalovaném iPhonu a přesunula do Koše všechny úkoly domácnosti – přes iCloud oběma. Je odstraněná.
+- Jednou na každém iPhonu se úkoly doma, které skončily v Koši najednou za posledních 7 dní (víc než 2 během pár sekund, místnost pořád existuje), vrátí zpátky (`Planner.massDeletedHomeTasks`, `restoreLostChores0262`).
+- Koš má tlačítko „Obnovit vše“.
+
 ### Verze 0.26.1 – Dnes podle správné osoby
 
 - Připomínka pro někoho jiného (např. „Bára – objednat gynekologie“ z prohlídek) se už neukazuje na Dnes ostatním, ani pod jejich jménem.

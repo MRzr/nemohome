@@ -195,6 +195,10 @@ struct TrashView: View {
                         .disabled(store.planner.deletedTasks.isEmpty)
                 }
                 ToolbarItem(placement: .confirmationAction) { Button("Hotovo") { dismiss() } }
+                ToolbarItem(placement: .bottomBar) {
+                    Button("Obnovit vše") { store.restoreAllFromTrash() }
+                        .disabled(store.planner.deletedTasks.isEmpty)
+                }
             }
             .confirmationDialog("Natrvalo smazat všechny úkoly v Koši včetně historie?", isPresented: $confirmEmpty,
                                 titleVisibility: .visible) {
