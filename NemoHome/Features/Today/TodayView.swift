@@ -49,6 +49,7 @@ enum TodaySort: String, CaseIterable, Identifiable {
     case together = "Vše dohromady"
     case alphabet = "Abecedně"
     case category = "Podle kategorií"
+    case person = "Podle osob"
     var id: String { rawValue }
 
     var symbol: String {
@@ -56,6 +57,7 @@ enum TodaySort: String, CaseIterable, Identifiable {
         case .together: return "clock"
         case .alphabet: return "textformat"
         case .category: return "square.stack.3d.up"
+        case .person: return "person.2"
         }
     }
 }
@@ -175,7 +177,44 @@ struct TodayView: View {
                     }
                 }
             }
+        case .person:
+            if visible.isEmpty {
+                Section { EmptyHint(text: emptyText(entries), symbol: "sun.max") } header: { listHeader }
+            }
+            ForEach(personGroups(visible), id: \.key) { group in
+                Section {
+                    ForEach(sorted(group.items)) { row($0) }
+                } header: {
+                    Text(group.title)
+                        .foregroundStyle(Theme.home)
+                        .font(.subheadline.weight(.semibold))
+                        .textCase(nil)
+                }
+            }
         }
+    }
+
+    /// "Podle osob": me first, then the others, then chores anyone can do. A chore shared by two
+    /// people shows under both; habits and reminders are mine.
+    private func personGroups(_ items: [DayEntry]) -> [(key: String, title: String, items: [DayEntry])] {
+        func owners(_ entry: DayEntry) -> [UUID]? {
+            let task: TaskItem?
+            switch entry {
+            case .habit: return [store.me.id]
+            case .task(let occ): task = store.task(for: occ)
+            case .projected(let t, _): task = t
+            }
+            guard let task, task.kind == .home else { return [store.me.id] }
+            return task.assigneeIDs.isEmpty ? nil : task.assigneeIDs
+        }
+        let members = [store.me] + store.activeMembers.filter { $0.id != store.me.id }
+        var groups: [(key: String, title: String, items: [DayEntry])] = members.map { member in
+            let mine = items.filter { owners($0)?.contains(member.id) == true }
+            let name = member.id == store.me.id ? "\(member.displayName) (já)" : member.displayName
+            return (member.id.uuidString, "\(member.avatarEmoji) \(name)", mine)
+        }
+        groups.append(("anyone", "🙌 Kdokoli", items.filter { owners($0) == nil }))
+        return groups.filter { !$0.items.isEmpty }
     }
 
     var body: some View {

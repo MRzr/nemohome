@@ -24,7 +24,7 @@ struct NemoHomeApp: App {
 }
 
 enum AppTab: Hashable {
-    case today, habits, home, shopping, goals, statistics
+    case today, home, shopping, goals, more
 }
 
 struct RootView: View {
@@ -33,23 +33,16 @@ struct RootView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var tab: AppTab = .today
     @State private var quickAdd = false
-    private var showsAddButton: Bool { tab != .statistics && tab != .shopping && tab != .goals }
+    private var showsAddButton: Bool { tab == .today || tab == .home }
     @AppStorage("shoppingBadge") private var shoppingBadge = true
     @AppStorage(AppFeature.shopping.key) private var shoppingOn = true
     @AppStorage(AppFeature.loyaltyCards.key) private var cardsOn = true
     @AppStorage(AppFeature.goals.key) private var goalsOn = true
-    /// iPhone fits 5 tabs; a 6th would hide in "Více", where tabs don't open properly.
-    /// Then Statistics moves to a button in the Goals tab.
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
-    private var statisticsInGoals: Bool {
-        // By device, not size class: a large iPhone on its side is "regular" but still has a tab bar.
-        UIDevice.current.userInterfaceIdiom == .phone && (shoppingOn || cardsOn) && goalsOn
-    }
 
     var body: some View {
         TabView(selection: $tab) {
             Tab("Dnes", systemImage: "sun.max.fill", value: AppTab.today) { TodayView(openShopping: { tab = .shopping }) }
-            Tab("Návyky", systemImage: "leaf.fill", value: AppTab.habits) { HabitsView() }
             Tab("Domov", systemImage: "house.fill", value: AppTab.home) { HomeView() }
             if shoppingOn {
                 Tab("Nákup", systemImage: "cart.fill", value: AppTab.shopping) { ShoppingView() }
@@ -59,18 +52,16 @@ struct RootView: View {
                 Tab("Karty", systemImage: "wallet.pass.fill", value: AppTab.shopping) { LoyaltyCardsTab() }
             }
             if goalsOn {
-                Tab("Cíle", systemImage: "target", value: AppTab.goals) { GoalsView(showsStatisticsButton: statisticsInGoals) }
+                Tab("Cíle", systemImage: "target", value: AppTab.goals) { GoalsView(showsStatisticsButton: true) }
                     .badge(Goals.due(store.visibleGoals, today: store.today).count)
             }
-            if !statisticsInGoals {
-                Tab("Statistiky", systemImage: "chart.bar.fill", value: AppTab.statistics) { StatisticsView() }
-            }
+            // Settings and everything without a tab of its own (habits, occasions, …); at most 5 tabs.
+            Tab("Další", systemImage: "ellipsis.circle.fill", value: AppTab.more) { MoreView() }
         }
         // iPad: tabs at the top that can turn into a sidebar; iPhone keeps the tab bar.
         .tabViewStyle(.sidebarAdaptable)
         .onChange(of: shoppingOn || cardsOn) { _, any in if !any && tab == .shopping { tab = .today } }
         .onChange(of: goalsOn) { _, on in if !on && tab == .goals { tab = .today } }
-        .onChange(of: statisticsInGoals) { _, moved in if moved && tab == .statistics { tab = .goals } }
         // Bubbles in the background pop when tapped (alongside whatever else the tap does).
         .simultaneousGesture(SpatialTapGesture(coordinateSpace: .global).onEnded { tap in
             BubbleField.shared.tap(at: tap.location, reduceMotion: reduceMotion)
@@ -143,7 +134,7 @@ struct RootView: View {
             Text(store.title(of: occ))
         }
         .sheet(isPresented: $quickAdd) {
-            NewItemView(initial: tab == .habits ? .habit : tab == .home ? .home : .reminder)
+            NewItemView(initial: tab == .home ? .home : .reminder)
         }
     }
 

@@ -19,6 +19,12 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.23.0 – nová spodní lišta
+
+- Záložky zleva: Dnes · Domov · Nákup · Cíle · Další. Statistika je stránka v Cílech (bez Cílů v Dalším).
+- Nová záložka Další (`MoreView`): nahoře Nastavení, pod tím funkce – Návyky, Narozeniny a výročí, Věrnostní karty; sem budou přibývat další. Nastavení zůstává i pod ⚙️ na Dnes.
+- Dnes: nové řazení „Podle osob“ – sekce já, ostatní členové a Kdokoli (společný úkol je u obou; návyky a připomínky jsou moje).
+
 ### Verze 0.22.13 – akvárko čeká týden
 
 - Nesplněný úkol doma zakalí vodu až po týdnu ležení po svém datu (dřív 3 dny). Počítají se úkoly propadlé nejvýš 21 dní zpátky; odložené a dny dovolené ne. Návyky beze změny.

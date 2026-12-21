@@ -9,10 +9,12 @@ struct HabitsView: View {
     @State private var adding = false
     @State private var deleting: Habit?
     @State private var isWide = false
+    /// Inside the "Další" tab, which already has its navigation.
+    var embedded = false
 
     var body: some View {
         let habits = store.activeHabits
-        NavigationStack {
+        Group {
             Group {
                 if isWide && !habits.isEmpty {
                     // Landscape: morning habits on the left, evening ones on the right.
@@ -66,6 +68,7 @@ struct HabitsView: View {
                 }
             }
         }
+        .inNavigationStack(!embedded)
     }
 }
 
