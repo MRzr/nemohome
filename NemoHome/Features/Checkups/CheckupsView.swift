@@ -55,6 +55,14 @@ struct CheckupsView: View {
 
             if let person {
                 Section {
+                    RecipientsPicker(personID: person.id)
+                } header: {
+                    Text("Připomínky posílat")
+                } footer: {
+                    Text("Komu z NEMO přijde „\(person.name) – objednat …“ do Připomínek a jako upozornění. Když nikdo není vybraný, dostanou je všichni.")
+                }
+
+                Section {
                     HealthInfoCard(info: store.healthInfo(for: person.id)) {
                         editingHealth = store.healthInfo(for: person.id)
                     }
@@ -111,7 +119,15 @@ struct CheckupsView: View {
                     }
                 } header: {
                     if filter == nil {
-                        Text("\(p.emoji) \(p.displayName)").font(.subheadline.weight(.bold)).textCase(nil)
+                        HStack(spacing: 6) {
+                            Text("\(p.emoji) \(p.displayName)").font(.subheadline.weight(.bold))
+                            Spacer()
+                            Label(recipientsText(p.id), systemImage: "bell.fill")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        .textCase(nil)
                     }
                 }
             }
@@ -150,6 +166,17 @@ struct CheckupsView: View {
         }
     }
 
+    /// "Já, Matěj" or "všichni".
+    private func recipientsText(_ personID: UUID) -> String {
+        let ids = store.checkupRecipientIDs(for: personID)
+        guard !ids.isEmpty else { return "všichni" }
+        let mine = store.myMemberIDs
+        let names = ids.compactMap { id -> String? in
+            mine.contains(id) ? "Já" : store.member(id)?.displayName
+        }
+        return Array(Set(names)).sorted { ($0 == "Já" ? 0 : 1, $0) < ($1 == "Já" ? 0 : 1, $1) }.joined(separator: ", ")
+    }
+
     private func newCheckup() -> Checkup {
         Checkup(personID: filter ?? store.me.id, title: "", lastDate: store.today.startOfMonth)
     }
@@ -173,6 +200,45 @@ struct CheckupsView: View {
                 Button { editing = checkup } label: { Label("Upravit", systemImage: "pencil") }
                 Button(role: .destructive) { deleting = checkup } label: { Label("Smazat", systemImage: "trash") }
             }
+    }
+}
+
+/// Chips of the household's NEMO users; tap to send this person's reminders to them or not.
+private struct RecipientsPicker: View {
+    @Environment(AppStore.self) private var store
+    let personID: UUID
+
+    var body: some View {
+        let chosen = Set(store.checkupRecipientIDs(for: personID))
+        let mine = store.myMemberIDs
+        // Me once (not my old namesake profiles), then the others.
+        let users = [store.me] + store.activeMembers.filter { !mine.contains($0.id) }
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(users) { member in
+                    let ids = member.id == store.me.id ? mine : [member.id]
+                    let on = !chosen.isDisjoint(with: ids)
+                    Button {
+                        var next = chosen
+                        if on { next.subtract(ids) } else { next.insert(member.id) }
+                        store.setCheckupRecipients(next.sorted { $0.uuidString < $1.uuidString }, for: personID)
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: on ? "bell.fill" : "bell.slash")
+                            Text(member.avatarEmoji)
+                            Text(member.id == store.me.id ? "Já" : member.displayName).font(.subheadline.weight(.semibold))
+                        }
+                        .padding(.horizontal, 11).padding(.vertical, 6)
+                        .foregroundStyle(on ? Color.white : Color.primary)
+                        .background(on ? AnyShapeStyle(Theme.brand.gradient) : AnyShapeStyle(Theme.subtle), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+                if chosen.isEmpty {
+                    Text("všichni").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
     }
 }
 

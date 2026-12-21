@@ -6,7 +6,8 @@ final class CheckupTests: XCTestCase {
     let matej = UUID()
 
     func names(_ id: UUID) -> String? { id == viki ? "Viki" : id == matej ? "Matěj" : nil }
-    func assignee(_ id: UUID) -> UUID? { id == matej ? matej : nil }
+    var recipients: [CheckupRecipients] = []
+    func assignees(_ id: UUID) -> [UUID] { CheckupRecipients.members(for: id, in: recipients, isMember: id == matej) }
 
     func hygiene(last: LocalDate = LocalDate(2026, 3, 15), months: Int = 6) -> Checkup {
         Checkup(personID: viki, doctor: "Dentální hygiena", title: "Dentální hygiena", lastDate: last, intervalMonths: months)
@@ -84,7 +85,7 @@ final class CheckupTests: XCTestCase {
     // MARK: - Reminders
 
     func sync(_ checkups: inout [Checkup], _ planner: inout Planner, _ today: LocalDate) -> Bool {
-        Checkups.syncReminders(&checkups, planner: &planner, today: today, personName: names, assignee: assignee, actor: nil)
+        Checkups.syncReminders(&checkups, planner: &planner, today: today, personName: names, assignees: assignees, actor: nil)
     }
 
     func testMissingReminderComesBack() {
@@ -258,6 +259,33 @@ final class CheckupTests: XCTestCase {
         XCTAssertEqual(gyn.status(today: LocalDate(2026, 12, 21)), .overdue)
         // Without Matěj only his rows are left out.
         XCTAssertEqual(CheckupFamilyTable.checkups(household: h) { $0 == "matej" ? nil : ids[$0] }.count, 12)
+    }
+
+    func testRecipientsChooseWhoGetsTheReminder() throws {
+        let bara = UUID()
+        var checkups = [hygiene()]
+        var planner = emptyPlanner()
+        // Viki isn't a member: by default everyone.
+        _ = sync(&checkups, &planner, LocalDate(2026, 8, 1))
+        let id = try XCTUnwrap(checkups[0].reminderTaskID)
+        XCTAssertEqual(planner.task(id)?.assigneeIDs, [])
+        // Only Bára from now on: the open reminder follows.
+        recipients = [CheckupRecipients(id: viki, memberIDs: [bara])]
+        XCTAssertTrue(sync(&checkups, &planner, LocalDate(2026, 8, 2)))
+        XCTAssertEqual(planner.task(id)?.assigneeIDs, [bara])
+        // Both parents.
+        recipients = [CheckupRecipients(id: viki, memberIDs: [bara, matej])]
+        XCTAssertTrue(sync(&checkups, &planner, LocalDate(2026, 8, 3)))
+        XCTAssertEqual(Set(planner.task(id)!.assigneeIDs), [bara, matej])
+        XCTAssertFalse(sync(&checkups, &planner, LocalDate(2026, 8, 4)))
+        XCTAssertEqual(planner.tasks.count, 1)
+    }
+
+    func testRecipientsDefaults() {
+        let m = UUID()
+        XCTAssertEqual(CheckupRecipients.members(for: m, in: [], isMember: true), [m])
+        XCTAssertEqual(CheckupRecipients.members(for: m, in: [], isMember: false), [])
+        XCTAssertEqual(CheckupRecipients.members(for: m, in: [CheckupRecipients(id: m, memberIDs: [])], isMember: true), [])
     }
 
     func testSeededChildIsTheSameOnEveryPhone() {

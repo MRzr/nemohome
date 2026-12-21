@@ -32,6 +32,8 @@ final class AppStore {
     var checkups: [Checkup] = []
     var checkupPersons: [CheckupPerson] = []
     var healthInfos: [HealthInfo] = []
+    /// Who gets each person's check-up reminders.
+    var checkupRecipients: [CheckupRecipients] = []
     /// Set by a tap on a "you're at the shop" notification: that card is shown full screen.
     var openCardID: UUID?
     /// Set by a tap on a goal's check-in notification: its check-in sheet opens.
@@ -120,6 +122,7 @@ final class AppStore {
         checkups = state.checkups
         checkupPersons = state.checkupPersons
         healthInfos = state.healthInfos
+        checkupRecipients = state.checkupRecipients
 
         // 0.10: telling you when someone else finishes a household chore is on by default.
         if !UserDefaults.standard.bool(forKey: "sharedChangesOn10") {
@@ -190,7 +193,7 @@ final class AppStore {
                   categories: categories, notificationSettings: notificationSettings,
                   nudges: nudges.filter { $0.isFresh() }, shopping: shopping, occasions: occasions,
                   loyaltyCards: loyaltyCards, goals: goals, checkups: checkups, checkupPersons: checkupPersons,
-                  healthInfos: healthInfos)
+                  healthInfos: healthInfos, checkupRecipients: checkupRecipients)
     }
 
     @discardableResult
@@ -288,6 +291,7 @@ final class AppStore {
         checkups = state.checkups
         checkupPersons = state.checkupPersons
         healthInfos = state.healthInfos
+        checkupRecipients = state.checkupRecipients
         // What someone else did in the shared household (arrives through iCloud).
         // (Not when a whole household just arrived after joining: that isn't news, it's everything.)
         if before.household.id == state.household.id {
@@ -358,6 +362,7 @@ final class AppStore {
         checkups = state.checkups
         checkupPersons = state.checkupPersons
         healthInfos = state.healthInfos
+        checkupRecipients = state.checkupRecipients
         if let meID = backup.meID, members.contains(where: { $0.id == meID }) { chooseMe(meID) }
         if save() {
             show("Záloha obnovena: \(Czech.count(planner.habits.count, "návyk", "návyky", "návyků")), "
@@ -1385,11 +1390,15 @@ final class AppStore {
             if checkups.isEmpty { fillInFamilyTable(); changed = true }
         }
         let members = members
+        let recipients = checkupRecipients
         let names = checkupReminderNames
         let name: (UUID) -> String? = { names[$0] }
         let synced = Checkups.syncReminders(&checkups, planner: &planner, today: today,
                                             personName: name,
-                                            assignee: { id in members.contains { $0.id == id } ? id : nil },
+                                            assignees: { id in
+                                                CheckupRecipients.members(for: id, in: recipients,
+                                                                          isMember: members.contains { $0.id == id })
+                                            },
                                             actor: me.id)
         return changed || synced
     }
@@ -1417,9 +1426,28 @@ final class AppStore {
         checkups += CheckupFamilyTable.checkups(household: household.id) { ids[$0] ?? nil }
     }
 
+    /// Notifications only on the iPhones of the people the reminders go to.
     private func checkupNotices() -> [CheckupNotice] {
         let names = checkupReminderNames
-        return Checkups.upcomingNotices(checkups, today: today, personName: { names[$0] })
+        let mine = myMemberIDs
+        let forMe = checkups.filter { c in
+            let to = checkupRecipientIDs(for: c.personID)
+            return to.isEmpty || !mine.isDisjoint(with: to)
+        }
+        return Checkups.upcomingNotices(forMe, today: today, personName: { names[$0] })
+    }
+
+    /// The NEMO users a person's check-up reminders go to (empty = everyone).
+    func checkupRecipientIDs(for personID: UUID) -> [UUID] {
+        CheckupRecipients.members(for: personID, in: checkupRecipients, isMember: members.contains { $0.id == personID })
+    }
+
+    /// Chooses who gets a person's reminders; open reminders follow right away.
+    func setCheckupRecipients(_ memberIDs: [UUID], for personID: UUID) {
+        checkupRecipients.removeAll { $0.id == personID }
+        checkupRecipients.append(CheckupRecipients(id: personID, memberIDs: memberIDs))
+        updateCheckupReminders()
+        save()
     }
 
     func saveCheckup(_ checkup: Checkup) {
@@ -1477,6 +1505,7 @@ final class AppStore {
         checkups.removeAll { $0.personID == person.id }
         checkupPersons.removeAll { $0.id == person.id }
         healthInfos.removeAll { $0.id == person.id }
+        checkupRecipients.removeAll { $0.id == person.id }
         save()
     }
 

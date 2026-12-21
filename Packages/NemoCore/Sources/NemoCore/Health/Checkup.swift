@@ -23,6 +23,26 @@ public struct CheckupPerson: Identifiable, Codable, Hashable, Sendable {
     }
 }
 
+/// Which NEMO users get a person's check-up reminders (in their Připomínky and as notifications).
+/// `id` is the person's id. Without a record: a household member gets their own, the reminders
+/// for anyone else (a child) go to everyone. Shared with the household.
+public struct CheckupRecipients: Identifiable, Codable, Hashable, Sendable {
+    public var id: UUID
+    /// Household members' ids. Empty = everyone in the household.
+    public var memberIDs: [UUID]
+
+    public init(id: UUID, memberIDs: [UUID]) {
+        self.id = id
+        self.memberIDs = memberIDs
+    }
+
+    /// The members a person's reminders go to (empty = everyone).
+    public static func members(for personID: UUID, in all: [CheckupRecipients], isMember: Bool) -> [UUID] {
+        if let set = all.first(where: { $0.id == personID }) { return set.memberIDs }
+        return isMember ? [personID] : []
+    }
+}
+
 /// Important health details of one person: blood type, birth number, insurance… Never shared
 /// with the household (private record); `id` is the person's id.
 public struct HealthInfo: Identifiable, Codable, Hashable, Sendable {
@@ -288,7 +308,7 @@ public enum Checkups {
     /// Returns true when anything changed.
     @discardableResult
     public static func syncReminders(_ checkups: inout [Checkup], planner: inout Planner, today: LocalDate,
-                                     personName: (UUID) -> String?, assignee: (UUID) -> UUID?,
+                                     personName: (UUID) -> String?, assignees: (UUID) -> [UUID],
                                      actor: UUID?, now: Date = Date()) -> Bool {
         var changed = false
         for i in checkups.indices {
@@ -316,7 +336,7 @@ public enum Checkups {
                 if planner.task(id) == nil {
                     let task = TaskItem(id: id, kind: .reminder, title: title,
                                         notes: "Preventivní prohlídka · termín \(monthText(due))",
-                                        assigneeIDs: assignee(c.personID).map { [$0] } ?? [], isShared: true,
+                                        assigneeIDs: assignees(c.personID), isShared: true,
                                         createdAt: now, createdBy: actor)
                     planner.addTask(task, date: nil, actor: actor, now: now, today: today)
                     changed = true
@@ -328,8 +348,11 @@ public enum Checkups {
                 c.reminderTaskID = id
                 c.remindedFor = due
             } else if let id = c.reminderTaskID, c.remindedFor == due, var task = planner.task(id), !task.isDeleted,
-                      planner.nextOpenOccurrence(of: id) != nil, task.title != title {
+                      planner.nextOpenOccurrence(of: id) != nil,
+                      task.title != title || Set(task.assigneeIDs) != Set(assignees(c.personID)) {
+                // An open reminder follows a renamed check-up and changed recipients.
                 task.title = title
+                task.assigneeIDs = assignees(c.personID)
                 try? planner.updateTask(task, today: today, by: actor, now: now)
                 changed = true
             }

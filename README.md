@@ -19,6 +19,10 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.26.4 – komu chodí připomínky prohlídek
+
+- U každé osoby v Preventivních prohlídkách jde vybrat, kterým uživatelům NEMO chodí její připomínky „… – objednat …“ (do Připomínek i jako upozornění). Výchozí: člen domácnosti sobě, ostatní (děti) všem. Otevřené připomínky se hned přizpůsobí (`CheckupRecipients`, sdílený záznam).
+
 ### Verze 0.26.3 – připomínka prohlídky se vrátí
 
 - Když prohlídka říká „připomenuto“, ale samotná připomínka v Připomínkách chybí (ztratila se při synchronizaci dvou iPhonů), NEMO ji vytvoří znovu se stejným id. Smazanou ručně nechá v Koši.
