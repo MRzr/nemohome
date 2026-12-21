@@ -229,7 +229,10 @@ extension View {
     /// which stay "regular" on some wide screens.
     func tracksWideLayout(_ isWide: Binding<Bool>) -> some View {
         onGeometryChange(for: Bool.self) { proxy in
-            proxy.size.width > proxy.size.height && proxy.size.width >= 560
+            // Landscape by the whole window, not this view: on a big iPhone held upright the area
+            // under the title and tabs can be wider than tall, and she wants two columns only on its side.
+            let window = WideLayout.windowSize ?? proxy.size
+            return window.width > window.height && proxy.size.width >= 560
         } action: { wide in
             isWide.wrappedValue = wide
         }
@@ -267,5 +270,13 @@ struct RoomIconBadge: View {
         guard !name.hasSuffix(".fill") else { return name }
         let fill = name + ".fill"
         return UIImage(systemName: fill) != nil ? fill : name
+    }
+}
+
+enum WideLayout {
+    @MainActor static var windowSize: CGSize? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+        return (scene?.keyWindow ?? scene?.windows.first)?.bounds.size
     }
 }
