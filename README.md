@@ -19,6 +19,11 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.26.5 – Dnes v pevném pořadí
+
+- Dnes má vždy sekce Návyky, Domov a Připomínky v tomto pořadí (nastavení pořadí zmizelo). Nahoře nad seznamem je řazení (Podle času / Abecedně / Podle osob) a výběr osob (Všichni / Já / ostatní).
+- Ukázkové úkoly z verze 0.2, které obnova v 0.26.2 vrátila z Koše, jdou zpátky do Koše (`Planner.demoHomeTasks`: úkoly doma „vytvořené“ před vznikem aplikace); obnova je už nikdy nevrátí.
+
 ### Verze 0.26.4 – komu chodí připomínky prohlídek
 
 - U každé osoby v Preventivních prohlídkách jde vybrat, kterým uživatelům NEMO chodí její připomínky „… – objednat …“ (do Připomínek i jako upozornění). Výchozí: člen domácnosti sobě, ostatní (děti) všem. Otevřené připomínky se hned přizpůsobí (`CheckupRecipients`, sdílený záznam).
