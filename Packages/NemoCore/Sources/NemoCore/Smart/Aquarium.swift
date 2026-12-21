@@ -77,6 +77,11 @@ public enum Aquarium {
     public static let missedChorePenalty = 0.08
     public static let missedHabitPenalty = 0.04
     public static let skipShare = 0.25
+    /// A chore clouds the water only once it has been left undone this many days past its date
+    /// (her rule; postponed chores have a new date, so they never count).
+    public static let choreGraceDays = 3
+    /// …and stops counting after this many days, so one forgotten chore doesn't sink the tank for good.
+    public static let choreLookbackDays = 14
     /// A goal check-in this week freshens the water by this much (each, up to `maxCheckInBoost`).
     public static let checkInBoost = 0.1
     public static let maxCheckInBoost = 0.3
@@ -160,7 +165,8 @@ public enum Aquarium {
             health += goal.horizon == .year ? 0.3 : (goal.horizon == .quarter ? 0.15 : 0.08)
         }
         if daysIdle >= 2 { health -= Double(daysIdle - 1) * 0.2 }
-        // Chores and habits left undone in the last week cloud the water; skipped habits and
+        // Chores left undone for a few days past their date and habits missed in the last week
+        // cloud the water; skipped habits and
         // challenge chores a quarter as much, skipped household chores not at all.
         if lastActive != nil {
             let yesterday = today.adding(days: -1)
@@ -170,8 +176,12 @@ public enum Aquarium {
                 guard let task = planner.task(occ.taskID), task.kind == .home, !task.isDeleted else { return false }
                 return task.assigneeIDs.isEmpty || memberID.map(task.isAssigned(to:)) ?? true
             }
+            let lateFrom = today.adding(days: -(choreLookbackDays - 1))
+            let lateUntil = today.adding(days: -choreGraceDays)
             let missedChores = planner.occurrences.filter { occ in
-                occ.isOpen && !occ.isUndated && countedSet.contains(occ.effectiveDate) && mine(occ)
+                guard occ.isOpen, !occ.isUndated, mine(occ) else { return false }
+                let day = occ.effectiveDate
+                return !(day < lateFrom) && !(lateUntil < day) && vacation?.contains(day) != true
             }.count
             let skippedChores = planner.occurrences.filter { occ in
                 guard occ.status == .skipped, let closed = occ.closedAt, mine(occ),
