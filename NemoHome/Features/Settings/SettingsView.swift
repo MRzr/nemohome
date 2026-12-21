@@ -34,9 +34,11 @@ struct SettingsView: View {
             + Czech.count(b.state.planner.activeTasks.count, "úkol", "úkoly", "úkolů") + "."
     }
     @State private var confirmDeleteHome = false
+    /// Inside the "Další" tab: no own navigation and no "Hotovo".
+    var embedded = false
 
     var body: some View {
-        NavigationStack {
+        Group {
             Form {
                 Section {
                     NavigationLink { ProfileEditView(member: store.me) } label: {
@@ -137,7 +139,7 @@ struct SettingsView: View {
             }
             .navigationTitle("Nastavení")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Hotovo") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { if !embedded { Button("Hotovo") { dismiss() } } } }
             .confirmationDialog("Přesunout všechny úkoly domácnosti do Koše? Půjdou obnovit 30 dní.",
                                 isPresented: $confirmDeleteHome, titleVisibility: .visible) {
                 Button("Přesunout do Koše", role: .destructive) { store.deleteAllHomeTasks() }
@@ -172,6 +174,7 @@ struct SettingsView: View {
                 Button("Nahradit", role: .destructive) { store.resetToSampleData() }
             }
         }
+        .inNavigationStack(!embedded)
     }
 }
 
