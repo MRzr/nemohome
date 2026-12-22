@@ -19,6 +19,10 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.26.10 – 📝 u připomínek ve widgetu
+
+- Malý widget s počty: 🌿 návyky, 🏡 domov, 📝 připomínky.
+
 ### Verze 0.26.9 – Emoji v malém widgetu
 
 - V malém widgetu s počty je u návyků 🌿 a u domova 🏡 (její volba); připomínky mají zatím ikonku seznamu.
