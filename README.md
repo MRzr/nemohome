@@ -19,6 +19,11 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.26.7 – Dva sloupce na šířku, připomínka na určitý den
+
+- Na šířku se zase ukazují dva sloupce (Dnes i ostatní karty). Šířka okna se četla uprostřed otáčení a zůstala stará; teď rozhoduje orientace iPhonu (na iPadu okno) a kontroluje se znovu po otočení.
+- Připomínka může mít „Na určitý den“: ukáže se na Dnes až v ten den. Když ji neodškrtneš, nezčervená jako po termínu, jen zůstane na Dnes bez termínu. Do akvárka se připomínky nepočítají.
+
 ### Verze 0.26.6 – Automatická záloha
 
 - Jednou denně (při otevření aplikace) se celá domácnost uloží do tohoto iPhonu, ne do iCloudu, takže ji chyba synchronizace nemůže smazat. Zálohy se drží 14 dní.

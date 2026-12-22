@@ -314,6 +314,7 @@ final class AppStore {
         closeEndedChallenges()
         restoreLostChores0262()
         trashDemoChores0264()
+        releasePastReminders()
         if !holdSaves, updateCheckupReminders() { save() }
         saveDailyBackup()
     }
@@ -349,6 +350,14 @@ final class AppStore {
         let demo = planner.demoHomeTasks
         guard !demo.isEmpty else { return }
         perform(nil) { p in for id in demo { try p.deleteTask(id) } }
+    }
+
+    /// A reminder put on a day that passed unticked stays on Today without a date (never overdue).
+    func releasePastReminders() {
+        guard !holdSaves else { return }
+        let ids = planner.pastDatedReminders(today: today)
+        guard !ids.isEmpty else { return }
+        perform(nil) { p in for id in ids { try p.removeDate(id, today: self.today, by: nil) } }
     }
 
     /// Koš › Obnovit vše.
@@ -570,6 +579,12 @@ final class AppStore {
 
     func postponeToTomorrow(_ occ: TaskOccurrence) {
         postpone(occ, to: max(today, occ.effectiveDate).adding(days: 1))
+    }
+
+    func setDate(_ occ: TaskOccurrence, to date: LocalDate) {
+        perform("Připomínka na \(CzechFormat.relative(date, today: today).lowercased())") {
+            try $0.setDate(occ.id, to: date, by: me.id)
+        }
     }
 
     func removeDate(_ occ: TaskOccurrence) {
