@@ -325,39 +325,6 @@ struct CategoryEditView: View {
     }
 }
 
-/// Lets the user reorder the sections on the Today tab.
-struct TodayOrderView: View {
-    @AppStorage("todayOrder", store: .shared) private var orderString = TodaySection.defaultOrder
-
-    var body: some View {
-        let order = TodaySection.order(from: orderString)
-        List {
-            Section {
-                ForEach(order) { section in
-                    Label {
-                        Text(section.title)
-                    } icon: {
-                        Image(systemName: section.symbol).foregroundStyle(section.color)
-                    }
-                }
-                .onMove { source, destination in
-                    var updated = order
-                    updated.move(fromOffsets: source, toOffset: destination)
-                    orderString = TodaySection.store(updated)
-                }
-            } footer: {
-                Text("Platí, když máš na kartě Dnes zvolené řazení „Podle kategorií“.")
-            }
-            Section {
-                Button("Obnovit výchozí pořadí") { orderString = TodaySection.defaultOrder }
-                    .disabled(orderString == TodaySection.defaultOrder)
-            }
-        }
-        .environment(\.editMode, .constant(.active))
-        .navigationTitle("Pořadí kategorií")
-    }
-}
-
 struct NotificationSettingsView: View {
     @Environment(AppStore.self) private var store
     @State private var settings = NotificationSettings()

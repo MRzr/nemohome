@@ -14,11 +14,12 @@ enum TodaySection: String, CaseIterable, Identifiable {
         }
     }
 
-    var symbol: String {
+    /// Her pick, the same as in the widget: 🌿 návyky, 🏡 domov, 📝 připomínky.
+    var emoji: String {
         switch self {
-        case .habits: return "leaf.fill"
-        case .home: return "house.fill"
-        case .personal: return "checklist"
+        case .habits: return "🌿"
+        case .home: return "🏡"
+        case .personal: return "📝"
         }
     }
 
@@ -165,7 +166,7 @@ struct TodayView: View {
                 Section {
                     ForEach(items) { row($0) }
                 } header: {
-                    Label(group.title, systemImage: group.symbol)
+                    Label { Text(group.title) } icon: { Text(group.emoji) }
                         .foregroundStyle(group.color)
                         .font(.subheadline.weight(.semibold))
                         .textCase(nil)
@@ -355,11 +356,9 @@ struct TodayView: View {
 
     private func countLine(_ text: String, _ section: TodaySection) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: section.symbol)
-                .font(.caption.weight(.bold))
-                .foregroundStyle(.white)
+            Text(section.emoji)
+                .font(.callout)
                 .frame(width: 22, height: 22)
-                .background(section.color, in: Circle())
             Text(text).font(.body.weight(.medium))
         }
     }

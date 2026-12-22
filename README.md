@@ -19,6 +19,12 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.26.11 – Sloučení zdvojených profilů, emoji na Dnes
+
+- Profily se stejným jménem (např. dva „Matěj“ po připojení k domácnosti) se při otevření aplikace sloučí do jednoho. Úkoly, přiřazení, historie splnění, cíle, karty, nákup i prohlídky přejdou na ponechaný profil. Ponechá se ten víc používaný, takže oba iPhony vyberou stejný. Nic se nemaže: druhý profil zůstane uložený jako odebraný s odkazem, kam se sloučil, a co na něj později ukáže (starší verze aplikace), se přesune znovu. Těsně předtím se uloží denní automatická záloha.
+- Nadpisy na Dnes a počty nahoře mají emoji 🌿 návyky, 🏡 domov, 📝 připomínky (stejně jako widget).
+- Odstraněna nepoužívaná obrazovka pořadí kategorií.
+
 ### Verze 0.26.10 – 📝 u připomínek ve widgetu
 
 - Malý widget s počty: 🌿 návyky, 🏡 domov, 📝 připomínky.
