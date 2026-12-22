@@ -173,17 +173,8 @@ struct AgendaWidgetView: View {
     private func countLine(_ kind: AgendaItem.Kind, _ text: String) -> some View {
         if (entry.open[kind] ?? 0) > 0 {
             HStack(spacing: 5) {
-                // Her pick: Apple emoji 🌿 for habits and 🏡 for home; reminders keep the checklist symbol.
-                Group {
-                    if let emoji = emoji(kind) {
-                        Text(emoji).font(.caption)
-                    } else {
-                        Image(systemName: symbol(kind))
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(color(kind))
-                    }
-                }
-                .frame(width: 16)
+                // Her pick: Apple emoji 🌿 habits, 🏡 home, 📝 reminders.
+                Text(emoji(kind)).font(.caption).frame(width: 16)
                 Text(text).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
             }
         }
@@ -276,19 +267,11 @@ struct AgendaWidgetView: View {
         }
     }
 
-    private func emoji(_ kind: AgendaItem.Kind) -> String? {
+    private func emoji(_ kind: AgendaItem.Kind) -> String {
         switch kind {
         case .habit: return "🌿"
         case .home: return "🏡"
-        case .personal: return nil
-        }
-    }
-
-    private func symbol(_ kind: AgendaItem.Kind) -> String {
-        switch kind {
-        case .habit: return "leaf.fill"
-        case .home: return "house.fill"
-        case .personal: return "checklist"
+        case .personal: return "📝"
         }
     }
 
