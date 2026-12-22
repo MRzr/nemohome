@@ -28,6 +28,8 @@ struct TaskFormView: View {
     @State private var title = ""
     @State private var notes = ""
     @State private var date = Date()
+    /// A reminder put on a particular day.
+    @State private var hasDate = false
     @State private var categoryID: UUID?
     @State private var roomID: UUID?
     @State private var assignees: Set<UUID> = []
@@ -138,16 +140,25 @@ struct TaskFormView: View {
 
     // MARK: - Personal task
 
-    /// A reminder has no date or priority: it stays on Today until it's done.
+    /// A reminder has no priority. Without a date it stays on Today until it's done; with a date
+    /// it shows up on that day (and then stays on Today without a date). Never counts for the aquarium.
     @ViewBuilder private var personalSections: some View {
+        Section {
+            Toggle("Na určitý den", isOn: $hasDate.animation())
+            if hasDate {
+                DatePicker("Den", selection: $date, in: store.today.startOfDay()..., displayedComponents: .date)
+            }
+        } footer: {
+            Text(hasDate
+                 ? "Připomínka se ukáže na kartě Dnes v ten den. Když ji neodškrtneš, zůstane pak na Dnes bez termínu. Do akvárka se nepočítá."
+                 : "Bez dne uvidíš připomínku na kartě Dnes, dokud ji neodškrtneš.")
+        }
         Section {
             Picker("Kategorie", selection: $categoryID) {
                 Text("Žádná").tag(UUID?.none)
                 ForEach(store.categories.filter { $0.scope == .task }) { Text($0.name).tag(UUID?.some($0.id)) }
             }
             Toggle("Sdílet s domácností", isOn: $isShared.animation())
-        } footer: {
-            Text("Připomínka nemá termín. Uvidíš ji na kartě Dnes, dokud ji neodškrtneš.")
         }
         if isShared { assigneeSection }
     }
@@ -213,7 +224,8 @@ struct TaskFormView: View {
                 start = .first
                 date = max(d ?? store.today, store.today).startOfDay()
             } else {
-                date = (d ?? store.today).startOfDay()
+                date = max(d ?? store.today, store.today).startOfDay()
+                hasDate = (d ?? store.today) > store.today
             }
         case .edit(let task, let occ):
             kind = task.kind
@@ -227,7 +239,8 @@ struct TaskFormView: View {
             let effective = task.kind == .home
                 ? (store.planner.nextOpenOccurrence(of: task.id)?.effectiveDate ?? store.today)
                 : (occ?.effectiveDate ?? store.today)
-            date = effective.startOfDay()
+            date = max(effective, store.today).startOfDay()
+            hasDate = task.kind == .reminder && occ.map { !$0.isUndated && $0.isOpen } == true
         }
     }
 
@@ -254,7 +267,7 @@ struct TaskFormView: View {
             } else {
                 let task = TaskItem(kind: .reminder, title: cleanTitle, notes: notes,
                                     categoryID: categoryID, assigneeIDs: assigneeList, isShared: isShared)
-                store.addTask(task, date: nil)
+                store.addTask(task, date: hasDate ? day : nil)
             }
         case .edit(let original, let occ):
             var task = original
@@ -284,8 +297,13 @@ struct TaskFormView: View {
                 task.recurrence = nil
                 task.isShared = isShared
                 store.updateTask(task)
-                // Reminders never have a date (older ones lose theirs when edited).
-                if let occ, occ.isOpen, !occ.isUndated { store.removeDate(occ) }
+                if let occ, occ.isOpen {
+                    if hasDate {
+                        if occ.isUndated || occ.effectiveDate != day { store.setDate(occ, to: day) }
+                    } else if !occ.isUndated {
+                        store.removeDate(occ)
+                    }
+                }
             }
         }
         dismiss()

@@ -228,14 +228,7 @@ extension View {
     /// (any iPhone on its side, an unfolded or large phone). Measured, not guessed from size classes,
     /// which stay "regular" on some wide screens.
     func tracksWideLayout(_ isWide: Binding<Bool>) -> some View {
-        onGeometryChange(for: Bool.self) { proxy in
-            // Landscape by the whole window, not this view: on a big iPhone held upright the area
-            // under the title and tabs can be wider than tall, and she wants two columns only on its side.
-            let window = WideLayout.windowSize ?? proxy.size
-            return window.width > window.height && proxy.size.width >= 560
-        } action: { wide in
-            isWide.wrappedValue = wide
-        }
+        modifier(WideLayoutTracker(isWide: isWide))
     }
 
     /// The app's soft background behind a List or Form.
@@ -274,9 +267,49 @@ struct RoomIconBadge: View {
 }
 
 enum WideLayout {
-    @MainActor static var windowSize: CGSize? {
+    /// Two columns only when the app is on its side (she wants them only in landscape, even on a big
+    /// or unfolded iPhone held upright) and this view is wide enough.
+    @MainActor static func isWide(viewWidth: CGFloat) -> Bool {
+        viewWidth >= 560 && isLandscape(fallbackWidth: viewWidth)
+    }
+
+    /// On an iPhone the interface orientation decides; on an iPad (split view, Stage Manager)
+    /// the app's window. The window size alone was read mid-rotation and stayed stale (0.26.5:
+    /// Dnes lost its two columns on its side).
+    @MainActor static func isLandscape(fallbackWidth: CGFloat) -> Bool {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
-        return (scene?.keyWindow ?? scene?.windows.first)?.bounds.size
+        guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first else {
+            return true
+        }
+        let orientation = scene.effectiveGeometry.interfaceOrientation
+        if scene.traitCollection.userInterfaceIdiom == .phone, orientation != .unknown {
+            return orientation.isLandscape
+        }
+        guard let window = scene.keyWindow ?? scene.windows.first else { return true }
+        return window.bounds.width > window.bounds.height
+    }
+}
+
+/// Keeps `isWide` right: measured when this view's size changes, and checked again a moment later
+/// and after each rotation, because the orientation isn't always final yet while the layout runs.
+private struct WideLayoutTracker: ViewModifier {
+    @Binding var isWide: Bool
+    @State private var width: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { newWidth in
+                width = newWidth
+                update()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { update() }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { update() }
+            }
+    }
+
+    private func update() {
+        let wide = WideLayout.isWide(viewWidth: width)
+        if wide != isWide { isWide = wide }
     }
 }

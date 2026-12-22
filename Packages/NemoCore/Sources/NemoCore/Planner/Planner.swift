@@ -158,6 +158,29 @@ public struct Planner: Codable, Sendable {
                             fromDate: from, toDate: date, actorID: actor, timestamp: now))
     }
 
+    /// Puts a one-off reminder on a day (or moves it to another day) without counting it as postponed.
+    public mutating func setDate(_ occurrenceID: UUID, to date: LocalDate, by actor: UUID?, now: Date = Date()) throws {
+        let i = try index(ofOccurrence: occurrenceID)
+        guard occurrences[i].isOpen else { throw PlannerError.notOpen }
+        guard occurrences[i].isUndated || occurrences[i].effectiveDate != date else { return }
+        let from = occurrences[i].isUndated ? nil : occurrences[i].effectiveDate
+        occurrences[i].isUndated = false
+        occurrences[i].effectiveDate = date
+        occurrences[i].scheduledDate = date
+        events.append(.init(occurrenceID: occurrenceID, taskID: occurrences[i].taskID, kind: .edited,
+                            fromDate: from, toDate: date, actorID: actor, timestamp: now))
+    }
+
+    /// Open one-off reminders whose day has passed: they never become overdue, they just stay
+    /// on Today without a date until ticked off (her rule: a reminder only sits there).
+    public func pastDatedReminders(today: LocalDate) -> [UUID] {
+        liveOccurrences.filter { occ in
+            guard occ.isOpen, !occ.isUndated, occ.effectiveDate < today,
+                  let task = task(occ.taskID), task.kind == .reminder, task.recurrence == nil else { return false }
+            return true
+        }.map(\.id)
+    }
+
     /// Turns a dated one-off reminder back into a reminder without a date.
     public mutating func removeDate(_ occurrenceID: UUID, today: LocalDate = .today(), by actor: UUID?, now: Date = Date()) throws {
         let i = try index(ofOccurrence: occurrenceID)
