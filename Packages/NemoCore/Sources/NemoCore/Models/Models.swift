@@ -46,9 +46,12 @@ public struct HouseholdMember: Identifiable, Codable, Hashable, Sendable {
     /// Before 0.8: "the person using this device". Shared data can't know that, so it is only
     /// read once to migrate; the device keeps its own choice in `NemoStorage.deviceMemberID`.
     public var isCurrentUser: Bool
+    /// 0.26.11: a duplicate profile merged into this one (same name). It stays stored as removed,
+    /// so anything still pointing at it (an older app, an iPhone not synced yet) can be moved over.
+    public var mergedInto: UUID?
 
     public init(id: UUID = UUID(), displayName: String, avatarEmoji: String, colorHex: String,
-                role: Role = .member, status: Status = .active, isCurrentUser: Bool = false) {
+                role: Role = .member, status: Status = .active, isCurrentUser: Bool = false, mergedInto: UUID? = nil) {
         self.id = id
         self.displayName = displayName
         self.avatarEmoji = avatarEmoji
@@ -56,6 +59,7 @@ public struct HouseholdMember: Identifiable, Codable, Hashable, Sendable {
         self.role = role
         self.status = status
         self.isCurrentUser = isCurrentUser
+        self.mergedInto = mergedInto
     }
 }
 

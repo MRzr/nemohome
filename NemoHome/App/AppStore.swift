@@ -308,6 +308,8 @@ final class AppStore {
         }
         let now = LocalDate.today()
         if now != today { today = now }
+        saveDailyBackup()
+        mergeDuplicateProfiles()
         migrateChallenges0160()
         resetChallengeAnswers0205()
         applyPendingGoalAnswers()
@@ -316,7 +318,6 @@ final class AppStore {
         trashDemoChores0264()
         releasePastReminders()
         if !holdSaves, updateCheckupReminders() { save() }
-        saveDailyBackup()
     }
 
     /// Once a day: the whole household into this iPhone's own folder (not iCloud), kept 14 days,
@@ -377,8 +378,17 @@ final class AppStore {
 
     /// Replaces all data with the backup's (the old data can be brought back with Zpět until the next change).
     func restore(from backup: NemoBackup) {
-        let state = backup.state
         undoSnapshot = nil
+        apply(backup.state)
+        if let meID = backup.meID, members.contains(where: { $0.id == meID }) { chooseMe(meID) }
+        if save() {
+            show("Záloha obnovena: \(Czech.count(planner.habits.count, "návyk", "návyky", "návyků")), "
+                 + Czech.count(planner.activeTasks.count, "úkol", "úkoly", "úkolů"), undo: false)
+        }
+    }
+
+    /// Puts a whole state into the store (without saving).
+    private func apply(_ state: NemoState) {
         planner = state.planner
         household = state.household
         members = state.members
@@ -394,10 +404,23 @@ final class AppStore {
         checkupPersons = state.checkupPersons
         healthInfos = state.healthInfos
         checkupRecipients = state.checkupRecipients
-        if let meID = backup.meID, members.contains(where: { $0.id == meID }) { chooseMe(meID) }
-        if save() {
-            show("Záloha obnovena: \(Czech.count(planner.habits.count, "návyk", "návyky", "návyků")), "
-                 + Czech.count(planner.activeTasks.count, "úkol", "úkoly", "úkolů"), undo: false)
+    }
+
+    /// 0.26.11: profiles with the same name (Matěj twice after joining) become one. Everything the
+    /// duplicate had moves to the kept profile; the duplicate stays stored as removed. Runs whenever
+    /// the app opens, so references written later by a not-yet-updated iPhone are moved over too.
+    /// Today's automatic backup is taken before it.
+    func mergeDuplicateProfiles() {
+        guard !holdSaves, !members.isEmpty else { return }
+        var state = currentState
+        let merged = state.mergeDuplicateMembers()
+        let map = state.memberMergeMap()
+        if merged {
+            apply(state)
+            save()
+        }
+        if let mine = deviceMemberID, let target = map[mine], members.contains(where: { $0.id == target }) {
+            chooseMe(target)
         }
     }
 
