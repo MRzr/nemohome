@@ -173,7 +173,11 @@ struct AgendaWidgetView: View {
     private func countLine(_ kind: AgendaItem.Kind, _ text: String) -> some View {
         if (entry.open[kind] ?? 0) > 0 {
             HStack(spacing: 5) {
-                Circle().fill(color(kind)).frame(width: 7, height: 7)
+                // The same Apple icons as the section headings on Dnes.
+                Image(systemName: symbol(kind))
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(color(kind))
+                    .frame(width: 16)
                 Text(text).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
             }
         }
@@ -263,6 +267,14 @@ struct AgendaWidgetView: View {
                 .lineLimit(1)
             Spacer(minLength: 0)
             if let progress = item.progress { Text(progress).font(.caption2).foregroundStyle(.secondary) }
+        }
+    }
+
+    private func symbol(_ kind: AgendaItem.Kind) -> String {
+        switch kind {
+        case .habit: return "leaf.fill"
+        case .home: return "house.fill"
+        case .personal: return "checklist"
         }
     }
 
