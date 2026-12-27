@@ -310,6 +310,7 @@ final class AppStore {
         if now != today { today = now }
         saveDailyBackup()
         mergeDuplicateProfiles()
+        moveSpicesToOwnAisle()
         migrateChallenges0160()
         resetChallengeAnswers0205()
         applyPendingGoalAnswers()
@@ -965,6 +966,17 @@ final class AppStore {
 
     /// 0.16.0: Bára wants to see the new challenge design, so her Christmas challenge starts over
     /// (once). Christmas chores already accepted move into the new Christmas room; nothing is deleted.
+    /// Spices and condiments already in the household's shopping go to "Koření a dochucovadla".
+    /// Not a one-time flag: it only moves exact catalogue names out of "Trvanlivé", so running it
+    /// again (or on the other iPhone) changes nothing more.
+    func moveSpicesToOwnAisle() {
+        guard !holdSaves else { return }
+        var items = shopping
+        guard !ShoppingList.moveSpicesToOwnAisle(&items).isEmpty else { return }
+        shopping = items
+        save()
+    }
+
     func migrateChallenges0160() {
         let flag = "challengeMigration0160"
         guard !UserDefaults.standard.bool(forKey: flag), activeMembers.contains(where: { $0.id == me.id }) else { return }

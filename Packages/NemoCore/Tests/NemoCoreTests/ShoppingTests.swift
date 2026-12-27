@@ -185,3 +185,40 @@ final class GroceryAisleTests: XCTestCase {
         XCTAssertEqual(bakery.first { $0.name == "Rohlíčky" }?.emoji, "🥐")
     }
 }
+
+final class SpicesAisleTests: XCTestCase {
+    func testCatalogueAndGuesses() {
+        XCTAssertEqual(GroceryCatalog.guess("Sůl").category, .spices)
+        XCTAssertEqual(GroceryCatalog.guess("Hořčice").category, .spices)
+        XCTAssertEqual(GroceryCatalog.guess("Kari koření jemné").category, .spices)
+        XCTAssertEqual(GroceryCatalog.guess("Sůl do myčky").category, .household)
+        XCTAssertEqual(GroceryCatalog.guess("Těstoviny").category, .pantry)
+        // Store order: right after Trvanlivé.
+        let order = GroceryCategory.allCases
+        XCTAssertEqual(order.firstIndex(of: .spices), order.firstIndex(of: .pantry)! + 1)
+    }
+
+    func testOlderAppsStillReadSpices() throws {
+        let item = ShoppingItem(name: "Kmín", emoji: "🧂", category: .spices)
+        let data = try JSONEncoder().encode(item)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(json["category"] as? String, "pantry")
+        XCTAssertEqual(json["aisle"] as? String, "spices")
+        XCTAssertEqual(try JSONDecoder().decode(ShoppingItem.self, from: data).category, .spices)
+        // Ordinary aisles are written as before, with no extra key.
+        let milk = try JSONSerialization.jsonObject(with: JSONEncoder().encode(
+            ShoppingItem(name: "Mléko", emoji: "🥛", category: .dairy))) as? [String: Any]
+        XCTAssertEqual(milk?["category"] as? String, "dairy")
+        XCTAssertNil(milk?["aisle"])
+    }
+
+    func testExistingItemsMoveOnce() {
+        var items = [ShoppingItem(name: "Pepř", emoji: "🧂", category: .pantry),
+                     ShoppingItem(name: "Moje koření", emoji: "🧂", category: .pantry, catalogName: "Koření"),
+                     ShoppingItem(name: "Rýže", emoji: "🍚", category: .pantry),
+                     ShoppingItem(name: "Kečup", emoji: "🥫", category: .other)]
+        XCTAssertEqual(ShoppingList.moveSpicesToOwnAisle(&items).count, 2)
+        XCTAssertEqual(items.map(\.category), [.spices, .spices, .pantry, .other])
+        XCTAssertTrue(ShoppingList.moveSpicesToOwnAisle(&items).isEmpty)
+    }
+}

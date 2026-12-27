@@ -19,6 +19,12 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.26.12 – Koření a dochucovadla
+
+- Nové oddělení v Nákupu „Koření a dochucovadla“ 🧂 hned za Trvanlivými (jako v Cookidoo). Patří sem sůl, pepř, koření a bylinky sušené, bujón, ocet, sójová omáčka, kečup, hořčice, majonéza, tatarka, pesto a další; katalog doplněn o běžná koření (majoránka, tymián, kari, kurkuma, nové koření…).
+- Položky, které už domácnost má v Trvanlivých, se do nového oddělení přesunou (jen přesné názvy z katalogu).
+- Starší verze aplikace nové oddělení neznají: ukládá se pro ně jako Trvanlivé, takže je nepřečtou špatně ani nesmažou.
+
 ### Verze 0.26.11 – Sloučení zdvojených profilů, emoji na Dnes
 
 - Profily se stejným jménem (např. dva „Matěj“ po připojení k domácnosti) se při otevření aplikace sloučí do jednoho. Úkoly, přiřazení, historie splnění, cíle, karty, nákup i prohlídky přejdou na ponechaný profil. Ponechá se ten víc používaný, takže oba iPhony vyberou stejný. Nic se nemaže: druhý profil zůstane uložený jako odebraný s odkazem, kam se sloučil, a co na něj později ukáže (starší verze aplikace), se přesune znovu. Těsně předtím se uloží denní automatická záloha.
