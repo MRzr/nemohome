@@ -2,7 +2,7 @@ import Foundation
 
 /// Aisles of the shared shopping list, in the order you walk through a Czech supermarket.
 public enum GroceryCategory: String, Codable, CaseIterable, Sendable, Identifiable {
-    case produce, bakery, dairy, meat, deli, frozen, pantry, sweets, drinks, drugstore, household, other
+    case produce, bakery, dairy, meat, deli, frozen, pantry, spices, sweets, drinks, drugstore, household, other
 
     public var id: String { rawValue }
 
@@ -15,6 +15,7 @@ public enum GroceryCategory: String, Codable, CaseIterable, Sendable, Identifiab
         case .deli: "Uzeniny a sýry"
         case .frozen: "Mražené"
         case .pantry: "Trvanlivé"
+        case .spices: "Koření a dochucovadla"
         case .sweets: "Sladké a slané"
         case .drinks: "Nápoje"
         case .drugstore: "Drogerie"
@@ -32,6 +33,7 @@ public enum GroceryCategory: String, Codable, CaseIterable, Sendable, Identifiab
         case .deli: "🧀"
         case .frozen: "🧊"
         case .pantry: "🥫"
+        case .spices: "🧂"
         case .sweets: "🍫"
         case .drinks: "🧃"
         case .drugstore: "🧴"
@@ -39,6 +41,9 @@ public enum GroceryCategory: String, Codable, CaseIterable, Sendable, Identifiab
         case .other: "🛒"
         }
     }
+
+    /// The aisle written in `category` for apps older than 0.26.12, which don't know newer aisles.
+    public var storedForOlderApps: GroceryCategory { self == .spices ? .pantry : self }
 
     public var colorHex: String {
         switch self {
@@ -49,6 +54,7 @@ public enum GroceryCategory: String, Codable, CaseIterable, Sendable, Identifiab
         case .deli: "#F2C94C"
         case .frozen: "#6FC3DF"
         case .pantry: "#B5A48B"
+        case .spices: "#D9A05B"
         case .sweets: "#C08497"
         case .drinks: "#5DA9E9"
         case .drugstore: "#A78BDA"
@@ -103,6 +109,51 @@ public struct ShoppingItem: Identifiable, Codable, Hashable, Sendable {
 
     public var key: String { Self.key(name) }
 
+    // 0.26.12: the aisle "Koření a dochucovadla" is new. iPhones with an older app can't read it,
+    // and a record they can't read would be deleted when they save. So `category` is stored as
+    // "pantry" for spices and the real aisle goes in `aisle`, which older apps ignore.
+    enum CodingKeys: String, CodingKey {
+        case id, name, emoji, category, aisle, isOnList, addedAt, addedBy, lastBoughtAt, timesBought, note
+        case catalogName, inCart, hiddenFromCatalog
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        emoji = try c.decodeIfPresent(String.self, forKey: .emoji) ?? GroceryCatalog.unknownEmoji
+        let stored = (try c.decodeIfPresent(String.self, forKey: .category)).flatMap(GroceryCategory.init(rawValue:)) ?? .other
+        let aisle = (try c.decodeIfPresent(String.self, forKey: .aisle)).flatMap(GroceryCategory.init(rawValue:))
+        category = aisle ?? stored
+        isOnList = try c.decodeIfPresent(Bool.self, forKey: .isOnList) ?? false
+        addedAt = try c.decodeIfPresent(Date.self, forKey: .addedAt) ?? Date(timeIntervalSince1970: 0)
+        addedBy = try c.decodeIfPresent(UUID.self, forKey: .addedBy)
+        lastBoughtAt = try c.decodeIfPresent(Date.self, forKey: .lastBoughtAt)
+        timesBought = try c.decodeIfPresent(Int.self, forKey: .timesBought) ?? 0
+        note = try c.decodeIfPresent(String.self, forKey: .note) ?? ""
+        catalogName = try c.decodeIfPresent(String.self, forKey: .catalogName)
+        inCart = try c.decodeIfPresent(Bool.self, forKey: .inCart)
+        hiddenFromCatalog = try c.decodeIfPresent(Bool.self, forKey: .hiddenFromCatalog)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(name, forKey: .name)
+        try c.encode(emoji, forKey: .emoji)
+        try c.encode(category.storedForOlderApps.rawValue, forKey: .category)
+        if category != category.storedForOlderApps { try c.encode(category.rawValue, forKey: .aisle) }
+        try c.encode(isOnList, forKey: .isOnList)
+        try c.encode(addedAt, forKey: .addedAt)
+        try c.encodeIfPresent(addedBy, forKey: .addedBy)
+        try c.encodeIfPresent(lastBoughtAt, forKey: .lastBoughtAt)
+        try c.encode(timesBought, forKey: .timesBought)
+        try c.encode(note, forKey: .note)
+        try c.encodeIfPresent(catalogName, forKey: .catalogName)
+        try c.encodeIfPresent(inCart, forKey: .inCart)
+        try c.encodeIfPresent(hiddenFromCatalog, forKey: .hiddenFromCatalog)
+    }
+
     /// Case- and accent-insensitive name, so "Rohlíky" and "rohliky" are one item.
     public static func key(_ name: String) -> String {
         name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -113,6 +164,22 @@ public struct ShoppingItem: Identifiable, Codable, Hashable, Sendable {
 
 /// The list logic, kept apart from the UI and tested.
 public enum ShoppingList {
+    /// 0.26.12: spices and condiments the household already has (from "Trvanlivé") move to the new
+    /// aisle "Koření a dochucovadla". Only exact catalogue names; returns the ids that moved.
+    @discardableResult
+    public static func moveSpicesToOwnAisle(_ items: inout [ShoppingItem]) -> [UUID] {
+        let spices = Set(GroceryCatalog.entries.filter { $0.category == .spices }.map { ShoppingItem.key($0.name) })
+        var moved: [UUID] = []
+        for i in items.indices where items[i].category == .pantry {
+            let names = [items[i].name, items[i].catalogName].compactMap { $0 }.map(ShoppingItem.key)
+            if names.contains(where: spices.contains) {
+                items[i].category = .spices
+                moved.append(items[i].id)
+            }
+        }
+        return moved
+    }
+
     /// Items on the list grouped by aisle (store order), each aisle in the order things were added.
     public static func aisles(_ items: [ShoppingItem]) -> [(category: GroceryCategory, items: [ShoppingItem])] {
         let onList = items.filter(\.isOnList)
