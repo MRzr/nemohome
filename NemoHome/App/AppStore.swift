@@ -34,6 +34,8 @@ final class AppStore {
     var healthInfos: [HealthInfo] = []
     /// Who gets each person's check-up reminders.
     var checkupRecipients: [CheckupRecipients] = []
+    /// The days the couple counts from (relationship, wedding).
+    var togetherDates: [TogetherDate] = []
     /// Set by a tap on a "you're at the shop" notification: that card is shown full screen.
     var openCardID: UUID?
     /// Set by a tap on a goal's check-in notification: its check-in sheet opens.
@@ -123,6 +125,7 @@ final class AppStore {
         checkupPersons = state.checkupPersons
         healthInfos = state.healthInfos
         checkupRecipients = state.checkupRecipients
+        togetherDates = state.togetherDates
 
         // 0.10: telling you when someone else finishes a household chore is on by default.
         if !UserDefaults.standard.bool(forKey: "sharedChangesOn10") {
@@ -193,7 +196,8 @@ final class AppStore {
                   categories: categories, notificationSettings: notificationSettings,
                   nudges: nudges.filter { $0.isFresh() }, shopping: shopping, occasions: occasions,
                   loyaltyCards: loyaltyCards, goals: goals, checkups: checkups, checkupPersons: checkupPersons,
-                  healthInfos: healthInfos, checkupRecipients: checkupRecipients)
+                  healthInfos: healthInfos, checkupRecipients: checkupRecipients,
+                  togetherDates: togetherDates)
     }
 
     @discardableResult
@@ -292,6 +296,7 @@ final class AppStore {
         checkupPersons = state.checkupPersons
         healthInfos = state.healthInfos
         checkupRecipients = state.checkupRecipients
+        togetherDates = state.togetherDates
         // What someone else did in the shared household (arrives through iCloud).
         // (Not when a whole household just arrived after joining: that isn't news, it's everything.)
         if before.household.id == state.household.id {
@@ -405,6 +410,7 @@ final class AppStore {
         checkupPersons = state.checkupPersons
         healthInfos = state.healthInfos
         checkupRecipients = state.checkupRecipients
+        togetherDates = state.togetherDates
     }
 
     /// 0.26.11: profiles with the same name (Matěj twice after joining) become one. Everything the
@@ -1297,6 +1303,19 @@ final class AppStore {
         save()
         show("\(o.kind.emoji) Uloženo: \(o.name)", undo: false)
     }
+
+    // MARK: - Days together
+
+    /// Sets (or with nil removes) the day the couple counts from.
+    func setTogetherDate(_ date: LocalDate?, for kind: TogetherDate.Kind) {
+        var dates = togetherDates.filter { $0.kind != kind }
+        if let date { dates.append(TogetherDate(kind: kind, date: date)) }
+        togetherDates = dates.ordered
+        save()
+    }
+
+    /// "Barbora a Matěj" when the household is a couple.
+    var coupleNames: String? { currentState.coupleNames(deviceMemberID: deviceMemberID) }
 
     // MARK: - Loyalty cards
 

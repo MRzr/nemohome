@@ -27,4 +27,12 @@ extension NemoState {
             return !namesakes.contains { used.contains($0.id) } && namesakes.first?.id == member.id
         }
     }
+
+    /// "Barbora a Matěj", the person using this device first; nil unless exactly two people use the household.
+    public func coupleNames(deviceMemberID: UUID?) -> String? {
+        let used = usedMembers(deviceMemberID: deviceMemberID)
+        guard used.count == 2 else { return nil }
+        let mine = used.filter { $0.id == deviceMemberID }
+        return Czech.list((mine + used.filter { $0.id != deviceMemberID }).map(\.displayName))
+    }
 }

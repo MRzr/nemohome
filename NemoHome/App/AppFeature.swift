@@ -5,7 +5,7 @@ import NemoCore
 /// Parts of the app each person can switch off in Settings › Funkce (on this iPhone only).
 /// Every new feature gets its own switch here.
 enum AppFeature: String, CaseIterable, Identifiable {
-    case shopping, shopWidget, listImport, cloudDictation, loyaltyCards, goals, occasions, checkups, challenges, aquarium, shakeAquarium, weeklyReport, tips, autoBackup
+    case shopping, shopWidget, listImport, cloudDictation, loyaltyCards, goals, occasions, together, checkups, challenges, aquarium, shakeAquarium, weeklyReport, tips, autoBackup
 
     var id: String { rawValue }
     /// The UserDefaults key, for @AppStorage.
@@ -20,6 +20,7 @@ enum AppFeature: String, CaseIterable, Identifiable {
         case .loyaltyCards: return "Věrnostní karty"
         case .goals: return "Cíle a předsevzetí"
         case .occasions: return "Narozeniny a výročí"
+        case .together: return "Dny spolu"
         case .checkups: return "Preventivní prohlídky"
         case .challenges: return "Sezónní výzvy"
         case .aquarium: return "Nemovo akvárko"
@@ -39,6 +40,7 @@ enum AppFeature: String, CaseIterable, Identifiable {
         case .loyaltyCards: return "wallet.pass.fill"
         case .goals: return "target"
         case .occasions: return "gift.fill"
+        case .together: return "heart.fill"
         case .checkups: return "stethoscope"
         case .challenges: return "snowflake"
         case .aquarium: return "fish.fill"
@@ -58,6 +60,7 @@ enum AppFeature: String, CaseIterable, Identifiable {
         case .loyaltyCards: return "Karty a upozornění u obchodu. Bez nákupního seznamu mají vlastní záložku."
         case .goals: return "Záložka Cíle, check-in na Dnes a jeho připomenutí."
         case .occasions: return "Karta na Dnes, seznam v Domově a připomenutí."
+        case .together: return "Kolik dní jste spolu a kolik v manželství. V Další a jako widget na ploše i zamčené obrazovce."
         case .checkups: return "Přehled prohlídek celé rodiny v Další a připomínka „objednat“ měsíc před termínem."
         case .challenges: return "Nabídky Vánoc, Velikonoc a dalších výzev na Dnes."
         case .aquarium: return "Akvárko ve Statistikách."

@@ -19,6 +19,13 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.27.0 – Dny spolu
+
+- Nová položka v Další „Dny spolu“: datum začátku vztahu a svatby (stačí jedno), počet dní, roky + měsíce + dny, nejbližší výročí a kulatý počet dní (100, 500, pak každá tisícovka). První den se počítá jako 0.
+- Widget „Dny spolu“: malý, střední a na zamčenou obrazovku (obdélník, kolečko, řádek). V nastavení widgetu se vybírá, jestli počítá od začátku vztahu, nebo od svatby. O půlnoci se přepne sám.
+- Data jsou sdílená s domácností (`TogetherDate`, jeden záznam pro vztah a jeden pro svatbu). Starší verze aplikace je ignorují.
+- Vypínač Nastavení › Funkce › Dny spolu.
+
 ### Verze 0.26.12 – Koření a dochucovadla
 
 - Nové oddělení v Nákupu „Koření a dochucovadla“ 🧂 hned za Trvanlivými (jako v Cookidoo). Patří sem sůl, pepř, koření a bylinky sušené, bujón, ocet, sójová omáčka, kečup, hořčice, majonéza, tatarka, pesto a další; katalog doplněn o běžná koření (majoránka, tymián, kari, kurkuma, nové koření…).
