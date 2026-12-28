@@ -9,12 +9,13 @@ struct MoreView: View {
     @AppStorage(AppFeature.loyaltyCards.key) private var cardsOn = true
     @AppStorage(AppFeature.goals.key) private var goalsOn = true
     @AppStorage(AppFeature.occasions.key) private var occasionsOn = true
+    @AppStorage(AppFeature.together.key) private var togetherOn = true
     @AppStorage(AppFeature.checkups.key) private var checkupsOn = true
     @State private var open: MoreDestination?
 
     /// Buttons + navigationDestination rather than NavigationLinks: those didn't react to taps here.
     enum MoreDestination: Hashable, Identifiable {
-        case settings, habits, occasions, checkups, cards, statistics
+        case settings, habits, occasions, together, checkups, cards, statistics
         var id: Self { self }
     }
 
@@ -48,6 +49,11 @@ struct MoreView: View {
                                     detail: store.occasions.isEmpty ? nil : "\(store.occasions.count)")
                         }
                     }
+                    if togetherOn {
+                        Button { open = .together } label: {
+                            MoreRow(title: "Dny spolu", symbol: "heart.fill", color: .red, detail: togetherDetail)
+                        }
+                    }
                     if checkupsOn {
                         Button { open = .checkups } label: {
                             MoreRow(title: "Preventivní prohlídky", symbol: "stethoscope", color: .red,
@@ -76,6 +82,7 @@ struct MoreView: View {
                 case .settings: SettingsView(embedded: true)
                 case .habits: HabitsView(embedded: true)
                 case .occasions: OccasionsView()
+                case .together: TogetherView()
                 case .checkups: CheckupsView()
                 case .cards:
                     ScrollView { LoyaltyCardsSection(inSheet: true).padding().padding(.bottom, 90) }
@@ -85,6 +92,11 @@ struct MoreView: View {
                 }
             }
         }
+    }
+
+    /// "3 245 dní" from the first date set.
+    private var togetherDetail: String? {
+        store.togetherDates.first.map { "\(CzechFormat.number($0.days(on: store.today))) \($0.dayWord(on: store.today))" }
     }
 
     /// "🔴 1" when something is overdue, "🟠 2" when coming within a month, else how many there are.

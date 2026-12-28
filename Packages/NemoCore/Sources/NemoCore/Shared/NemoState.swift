@@ -27,13 +27,15 @@ public struct NemoState: Codable, Sendable {
     public var healthInfos: [HealthInfo]
     /// Who gets each person's check-up reminders (shared).
     public var checkupRecipients: [CheckupRecipients]
+    /// The days the couple counts from: relationship, wedding (shared).
+    public var togetherDates: [TogetherDate]
 
     public init(planner: Planner, household: Household, members: [HouseholdMember], rooms: [Room],
                 categories: [Category], notificationSettings: NotificationSettings, nudges: [FishNudge] = [],
                 shopping: [ShoppingItem] = [], occasions: [Occasion] = [],
                 loyaltyCards: [LoyaltyCard] = [], goals: [Goal] = [], checkups: [Checkup] = [],
                 checkupPersons: [CheckupPerson] = [], healthInfos: [HealthInfo] = [],
-                checkupRecipients: [CheckupRecipients] = []) {
+                checkupRecipients: [CheckupRecipients] = [], togetherDates: [TogetherDate] = []) {
         self.planner = planner
         self.household = household
         self.members = members
@@ -49,11 +51,12 @@ public struct NemoState: Codable, Sendable {
         self.checkupPersons = checkupPersons
         self.healthInfos = healthInfos
         self.checkupRecipients = checkupRecipients
+        self.togetherDates = togetherDates
     }
 
     private enum CodingKeys: String, CodingKey {
         case planner, household, members, rooms, categories, notificationSettings, nudges, shopping, occasions, loyaltyCards, goals
-        case checkups, checkupPersons, healthInfos, checkupRecipients
+        case checkups, checkupPersons, healthInfos, checkupRecipients, togetherDates
     }
 
     // Files and backups from before 0.12.1 have no fish.
@@ -74,6 +77,7 @@ public struct NemoState: Codable, Sendable {
         checkupPersons = try c.decodeIfPresent([CheckupPerson].self, forKey: .checkupPersons) ?? []
         healthInfos = try c.decodeIfPresent([HealthInfo].self, forKey: .healthInfos) ?? []
         checkupRecipients = try c.decodeIfPresent([CheckupRecipients].self, forKey: .checkupRecipients) ?? []
+        togetherDates = try c.decodeIfPresent([TogetherDate].self, forKey: .togetherDates) ?? []
     }
 
     /// The person using this device (chosen per device, see `NemoStorage.deviceMemberID`).

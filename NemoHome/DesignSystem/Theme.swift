@@ -105,6 +105,9 @@ enum CzechFormat {
         }
     }
 
+    /// "3 245"
+    static func number(_ value: Int) -> String { value.formatted(.number.locale(locale)) }
+
     static func percent(_ value: Double?) -> String {
         guard let value else { return "–" }
         return "\(Int((value * 100).rounded())) %"
