@@ -13,6 +13,7 @@ struct ShoppingView: View {
     @State private var showingCards = false
     @AppStorage(AppFeature.loyaltyCards.key) private var cardsOn = true
     @AppStorage(AppFeature.listImport.key) private var importOn = true
+    @AppStorage(AppFeature.shoppingSale.key) private var saleOn = true
     @State private var importing = false
     @State private var dictating = false
     @State private var creating: ShoppingItem?
@@ -181,7 +182,8 @@ struct ShoppingView: View {
                         LazyVGrid(columns: columns, spacing: 10) {
                             ForEach(aisle.items) { item in
                                 ShoppingTile(emoji: item.emoji, name: item.name, note: item.note,
-                                             color: Color(hex: item.category.colorHex), isOnList: true) {
+                                             color: Color(hex: item.category.colorHex), isOnList: true,
+                                             waitsForSale: saleOn && item.waitsForSale) {
                                     withAnimation(.spring(duration: 0.35)) { store.markBought(item) }
                                     PopSound.play()
                                 }
@@ -341,6 +343,8 @@ struct ShoppingTile: View {
     let color: Color
     let isOnList: Bool
     var isBought = false
+    /// "Až bude ve slevě": a small % circle in the corner.
+    var waitsForSale = false
     let action: () -> Void
 
     var body: some View {
@@ -371,9 +375,21 @@ struct ShoppingTile: View {
             .softShadow()
             .opacity(isBought ? 0.55 : 1)
             .saturation(isBought ? 0.2 : 1)
+            .overlay(alignment: .topTrailing) {
+                if waitsForSale {
+                    Image(systemName: "percent")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(Color(hex: "#B45309"))
+                        .frame(width: 28, height: 28)
+                        .background(.white, in: Circle())
+                        .overlay { Circle().strokeBorder(Color(hex: "#F28C38"), lineWidth: 2) }
+                        .shadow(color: .black.opacity(0.18), radius: 2, y: 1)
+                        .offset(x: 5, y: -5)
+                }
+            }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isBought ? "\(name), koupeno. Klepnutím vrátíš na seznam." : isOnList ? "\(name), na seznamu. Klepnutím označíš jako koupené." : "\(name). Klepnutím přidáš na seznam.")
+        .accessibilityLabel(isBought ? "\(name), koupeno. Klepnutím vrátíš na seznam." : isOnList ? "\(name), na seznamu\(waitsForSale ? ", až bude ve slevě" : ""). Klepnutím označíš jako koupené." : "\(name). Klepnutím přidáš na seznam.")
     }
 }
 
@@ -381,6 +397,7 @@ struct ShoppingTile: View {
 struct ShoppingItemEditor: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(AppFeature.shoppingSale.key) private var saleOn = true
     @State var item: ShoppingItem
     var isNew = false
     /// A built-in catalogue thing the household hasn't used yet: saving makes it theirs.
@@ -397,6 +414,13 @@ struct ShoppingItemEditor: View {
             Form {
                 Section("Název") {
                     TextField("Název", text: $item.name).font(.title3)
+                }
+                if saleOn {
+                    Section {
+                        Toggle("Až bude ve slevě", isOn: $item.waitsForSale)
+                    } footer: {
+                        Text("Nespěchá to. Koupit, jen když bude za dobrou cenu.")
+                    }
                 }
                 Section("Ikonka") {
                     EmojiField(emoji: $item.emoji, color: Color(hex: item.category.colorHex))

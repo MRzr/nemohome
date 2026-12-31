@@ -87,9 +87,15 @@ public struct ShoppingItem: Identifiable, Codable, Hashable, Sendable {
     /// Removed from the catalogue by the household ("plenky už nepotřebujeme"): not offered anywhere
     /// until someone adds it by name again or brings it back.
     public var hiddenFromCatalog: Bool?
+    /// "Až bude ve slevě": not urgent, buy it only for a good price. Cleared once it's bought.
+    public var whenOnSale: Bool?
 
     public var isInCart: Bool { inCart == true }
     public var isHidden: Bool { hiddenFromCatalog == true }
+    public var waitsForSale: Bool {
+        get { whenOnSale == true }
+        set { whenOnSale = newValue ? true : nil }
+    }
 
     public init(id: UUID = UUID(), name: String, emoji: String, category: GroceryCategory, isOnList: Bool = true,
                 addedAt: Date = Date(), addedBy: UUID? = nil, lastBoughtAt: Date? = nil, timesBought: Int = 0,
@@ -114,7 +120,7 @@ public struct ShoppingItem: Identifiable, Codable, Hashable, Sendable {
     // "pantry" for spices and the real aisle goes in `aisle`, which older apps ignore.
     enum CodingKeys: String, CodingKey {
         case id, name, emoji, category, aisle, isOnList, addedAt, addedBy, lastBoughtAt, timesBought, note
-        case catalogName, inCart, hiddenFromCatalog
+        case catalogName, inCart, hiddenFromCatalog, whenOnSale
     }
 
     public init(from decoder: Decoder) throws {
@@ -134,6 +140,7 @@ public struct ShoppingItem: Identifiable, Codable, Hashable, Sendable {
         catalogName = try c.decodeIfPresent(String.self, forKey: .catalogName)
         inCart = try c.decodeIfPresent(Bool.self, forKey: .inCart)
         hiddenFromCatalog = try c.decodeIfPresent(Bool.self, forKey: .hiddenFromCatalog)
+        whenOnSale = try c.decodeIfPresent(Bool.self, forKey: .whenOnSale)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -152,6 +159,7 @@ public struct ShoppingItem: Identifiable, Codable, Hashable, Sendable {
         try c.encodeIfPresent(catalogName, forKey: .catalogName)
         try c.encodeIfPresent(inCart, forKey: .inCart)
         try c.encodeIfPresent(hiddenFromCatalog, forKey: .hiddenFromCatalog)
+        try c.encodeIfPresent(whenOnSale, forKey: .whenOnSale)
     }
 
     /// Case- and accent-insensitive name, so "Rohlíky" and "rohliky" are one item.
@@ -258,6 +266,7 @@ public enum ShoppingList {
         items[i].lastBoughtAt = now
         items[i].timesBought += 1
         items[i].inCart = nil
+        items[i].whenOnSale = nil
     }
 
     /// Bought on this trip, newest at the bottom ("Koupeno" under the list).
@@ -299,7 +308,8 @@ extension ShoppingList {
             lines.append("")
             lines.append("\(aisle.category.emoji) \(aisle.category.czech)")
             for item in aisle.items {
-                lines.append("☐ \(item.emoji) \(item.name)" + (item.note.isEmpty ? "" : " (\(item.note))"))
+                let details = [item.note, item.waitsForSale ? "až bude ve slevě" : ""].filter { !$0.isEmpty }
+                lines.append("☐ \(item.emoji) \(item.name)" + (details.isEmpty ? "" : " (\(details.joined(separator: ", ")))"))
             }
         }
         return lines.joined(separator: "\n")

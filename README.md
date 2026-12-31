@@ -19,6 +19,10 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.30.0 – Nákup až ve slevě
+- V detailu položky je přepínač „Až bude ve slevě“, dlaždice na seznamu pak má v rohu kolečko %.
+- Po koupení se označení samo zruší. Vypnout jde v Nastavení › Funkce.
+
 ### Verze 0.29.0 – Pro uklízečku
 
 - Nová sekce na Dnes hned pod úkoly doma (před Připomínkami): samostatný seznam úkolů pro uklízečku. Průběžně se do něj připisuje a „Zkopírovat seznam“ dá všechny nehotové úkoly do schránky jako odrážky.

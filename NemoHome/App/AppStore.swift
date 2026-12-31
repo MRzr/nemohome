@@ -1201,6 +1201,7 @@ final class AppStore {
             shopping[i].emoji = item.emoji
             shopping[i].category = item.category
             shopping[i].note = item.note
+            shopping[i].whenOnSale = item.whenOnSale
             if shopping[i].catalogName == nil { shopping[i].catalogName = item.catalogName }
             if item.isOnList, !shopping[i].isOnList {
                 shopping[i].isOnList = true
