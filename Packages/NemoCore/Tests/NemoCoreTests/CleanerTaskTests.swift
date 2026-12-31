@@ -27,6 +27,20 @@ final class CleanerTaskTests: XCTestCase {
         XCTAssertEqual(list.copyText, "• Vyčistit troubu")
     }
 
+    func testCopyEmptiesTheListAndUndo() {
+        var list: [CleanerTask] = []
+        for (i, title) in ["Okna", "Trouba", "Prach"].enumerated() { list.add(title, at: at(Double(i))) }
+        list.markDone(list[1].id, at: at(5))
+        let removed = list.removeOpen()
+        XCTAssertEqual(removed.map(\.title), ["Okna", "Prach"])
+        XCTAssertEqual(list.map(\.title), ["Trouba"])
+        list.add("Balkon", at: at(6))
+        list.restore(removed)
+        list.restore(removed)
+        XCTAssertEqual(list.open.map(\.title), ["Okna", "Prach", "Balkon"])
+        XCTAssertEqual(list.count, 4)
+    }
+
     func testStoredSharedAndApartFromChores() throws {
         let sample = SampleData.make(today: LocalDate(2026, 12, 31))
         var state = NemoState(planner: sample.planner, household: sample.household, members: sample.members,
