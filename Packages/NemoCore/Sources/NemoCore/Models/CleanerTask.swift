@@ -55,6 +55,19 @@ public extension [CleanerTask] {
         self[i].doneAt = now
     }
 
+    /// Takes the open tasks off the list (they were just copied); ticked-off ones stay.
+    mutating func removeOpen() -> [CleanerTask] {
+        let removed = open
+        removeAll { !$0.isDone }
+        return removed
+    }
+
+    /// Undo of `removeOpen`: back in their old order, next to anything added since.
+    mutating func restore(_ tasks: [CleanerTask]) {
+        let known = Set(map(\.id))
+        self = (self + tasks.filter { !known.contains($0.id) }).sorted { $0.addedAt < $1.addedAt }
+    }
+
     mutating func markAllDone(at now: Date = Date()) {
         for i in indices where !self[i].isDone { self[i].doneAt = now }
     }

@@ -50,6 +50,8 @@ final class AppStore {
     var successTick = 0
 
     private var undoSnapshot: Planner?
+    /// Tasks that left the cleaner's list by copying it, while the toast still offers "Zpět".
+    private var copiedCleanerTasks: [CleanerTask] = []
     /// The database (Core Data). Nil only if it couldn't be opened; then the JSON file is used.
     private let database: CoreDataStore?
     /// The pre-0.7 JSON file: imported once into the database, and the fallback store.
@@ -450,6 +452,7 @@ final class AppStore {
     // MARK: - Toast + undo
 
     private func show(_ message: String, undo: Bool = true) {
+        copiedCleanerTasks = []
         toast = Toast(message: message, canUndo: undo && undoSnapshot != nil)
     }
 
@@ -469,6 +472,13 @@ final class AppStore {
     }
 
     func undo() {
+        if !copiedCleanerTasks.isEmpty {
+            cleanerTasks.restore(copiedCleanerTasks)
+            copiedCleanerTasks = []
+            toast = nil
+            save()
+            return
+        }
         guard let snapshot = undoSnapshot else { return }
         planner = snapshot
         undoSnapshot = nil
@@ -1363,10 +1373,15 @@ final class AppStore {
         save()
     }
 
-    /// The open tasks as "• …" lines, ready to paste into a message.
+    /// Copies the open tasks as "• …" lines for a message and empties the list (her wish).
+    /// "Zpět" in the toast puts them back.
     func copyCleanerList() {
-        UIPasteboard.general.string = cleanerTasks.copyText
-        show("Zkopírováno: " + Czech.count(cleanerTasks.open.count, "úkol", "úkoly", "úkolů"), undo: false)
+        let text = cleanerTasks.copyText
+        guard !text.isEmpty else { return }
+        UIPasteboard.general.string = text
+        copiedCleanerTasks = cleanerTasks.removeOpen()
+        save()
+        toast = Toast(message: "Zkopírováno, seznam je prázdný", canUndo: true)
     }
 
     // MARK: - Loyalty cards

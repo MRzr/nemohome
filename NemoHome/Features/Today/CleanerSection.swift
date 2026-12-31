@@ -2,7 +2,8 @@ import SwiftUI
 import NemoCore
 
 /// "Pro uklízečku" on Today, right under Domov: a list of its own, apart from the chores.
-/// One tap copies everything still open as text for a message. Ticked-off tasks wait under "Hotovo",
+/// One tap copies everything still open as text for a message and empties the list. The heading
+/// folds the whole section. Ticked-off tasks wait under "Hotovo",
 /// so they can go back on the list for the next cleaning.
 struct CleanerSection: View {
     @Environment(AppStore.self) private var store
@@ -10,59 +11,94 @@ struct CleanerSection: View {
     @State private var editing: CleanerTask?
     @State private var editedText = ""
     @State private var showsDone = false
+    @AppStorage("cleanerSectionOpen") private var isOpen = true
     @FocusState private var typing: Bool
 
     var body: some View {
         let open = store.cleanerTasks.open
         let done = store.cleanerTasks.done
         Section {
-            ForEach(open) { task in row(task) }
-            addField
-            if !open.isEmpty {
-                Button { store.copyCleanerList() } label: {
-                    Label("Zkopírovat seznam", systemImage: "doc.on.doc")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(Theme.brand, in: Capsule())
+            if isOpen {
+                content(open: open, done: done)
+            } else {
+                // Keeps the section (and its heading) in the list while folded.
+                Button { fold() } label: {
+                    Text(open.isEmpty ? "Seznam je prázdný" : Czech.count(open.count, "úkol", "úkoly", "úkolů"))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-            }
-            if !done.isEmpty {
-                Button { withAnimation(.snappy) { showsDone.toggle() } } label: {
-                    HStack {
-                        Text("Hotovo (\(done.count))")
-                        Spacer()
-                        Image(systemName: "chevron.down")
-                            .font(.caption.weight(.semibold))
-                            .rotationEffect(.degrees(showsDone ? 0 : -90))
-                    }
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                if showsDone {
-                    ForEach(done) { task in row(task) }
-                    Button("Smazat hotové", role: .destructive) {
-                        withAnimation { store.deleteDoneCleanerTasks() }
-                    }
-                    .font(.subheadline)
-                }
+                .accessibilityHint("Rozbalí seznam pro uklízečku")
             }
         } header: {
-            HStack {
-                Label { Text("Pro uklízečku") } icon: { Text("🧽") }
-                    .foregroundStyle(Theme.brand)
-                Spacer()
-                if !open.isEmpty {
-                    Button("Vše hotovo") { withAnimation { store.completeAllCleanerTasks() } }
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .font(.subheadline.weight(.semibold))
-            .textCase(nil)
+            header(hasOpen: !open.isEmpty)
         }
+    }
+
+    private func fold() { withAnimation(.snappy) { isOpen.toggle() } }
+
+    @ViewBuilder private func content(open: [CleanerTask], done: [CleanerTask]) -> some View {
+        ForEach(open) { task in row(task) }
+        addField
+        if !open.isEmpty {
+            Button { withAnimation { store.copyCleanerList() } } label: {
+                Label("Zkopírovat a vyprázdnit", systemImage: "doc.on.doc")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        if !done.isEmpty {
+            Button { withAnimation(.snappy) { showsDone.toggle() } } label: {
+                HStack {
+                    Text("Hotovo (\(done.count))")
+                    Spacer()
+                    Image(systemName: "chevron.down")
+                        .font(.caption.weight(.semibold))
+                        .rotationEffect(.degrees(showsDone ? 0 : -90))
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if showsDone {
+                ForEach(done) { task in row(task) }
+                Button("Smazat hotové", role: .destructive) {
+                    withAnimation { store.deleteDoneCleanerTasks() }
+                }
+                .font(.subheadline)
+            }
+        }
+    }
+
+    private func header(hasOpen: Bool) -> some View {
+        HStack {
+            Button { fold() } label: {
+                HStack(spacing: 6) {
+                    Label { Text("Pro uklízečku") } icon: { Text("🧽") }
+                    Image(systemName: "chevron.down")
+                        .font(.caption.weight(.semibold))
+                        .rotationEffect(.degrees(isOpen ? 0 : -90))
+                }
+                .foregroundStyle(Theme.brand)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(isOpen ? "Sbalí seznam" : "Rozbalí seznam")
+            Spacer()
+            if hasOpen && isOpen {
+                Button("Vše hotovo") { withAnimation { store.completeAllCleanerTasks() } }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .font(.subheadline.weight(.semibold))
+        .textCase(nil)
     }
 
     private var addField: some View {

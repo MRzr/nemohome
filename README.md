@@ -19,6 +19,12 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.30.1 – Pro uklízečku: sbalení a vyprázdnění
+
+- Zkopírováním se nehotové úkoly ze seznamu smažou. Omyl vrátí „Zpět“ v oznámení dole. Část „Hotovo“ zůstává.
+- Tlačítko pro kopírování je jen nenápadný řádek „Zkopírovat a vyprázdnit“.
+- Klepnutím na nadpis se sekce sbalí na jeden řádek s počtem úkolů; každý iPhone si to pamatuje.
+
 ### Verze 0.30.0 – Nákup až ve slevě
 - V detailu položky je přepínač „Až bude ve slevě“, dlaždice na seznamu pak má v rohu kolečko %.
 - Po koupení se označení samo zruší. Vypnout jde v Nastavení › Funkce.
