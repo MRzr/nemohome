@@ -91,6 +91,7 @@ struct TodayView: View {
     @AppStorage(AppFeature.tips.key) private var tipsOn = true
     @AppStorage(AppFeature.weeklyReport.key) private var weeklyOn = true
     @AppStorage(AppFeature.goals.key) private var goalsOn = true
+    @AppStorage(AppFeature.cleaner.key) private var cleanerOn = true
     @State private var selected: LocalDate = .today()
     @State private var showSettings = false
     @State private var showSearch = false
@@ -172,6 +173,10 @@ struct TodayView: View {
                         .font(.subheadline.weight(.semibold))
                         .textCase(nil)
                 }
+            }
+            // Her wish: right under the household chores. It has no dates, so only on today.
+            if group == .home && cleanerOn && selected == store.today {
+                CleanerSection()
             }
         }
     }
