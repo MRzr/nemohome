@@ -36,6 +36,8 @@ final class AppStore {
     var checkupRecipients: [CheckupRecipients] = []
     /// The days the couple counts from (relationship, wedding).
     var togetherDates: [TogetherDate] = []
+    /// The separate list for the cleaner; never part of chores or statistics.
+    var cleanerTasks: [CleanerTask] = []
     /// Set by a tap on a "you're at the shop" notification: that card is shown full screen.
     var openCardID: UUID?
     /// Set by a tap on a goal's check-in notification: its check-in sheet opens.
@@ -126,6 +128,7 @@ final class AppStore {
         healthInfos = state.healthInfos
         checkupRecipients = state.checkupRecipients
         togetherDates = state.togetherDates
+        cleanerTasks = state.cleanerTasks
 
         // 0.10: telling you when someone else finishes a household chore is on by default.
         if !UserDefaults.standard.bool(forKey: "sharedChangesOn10") {
@@ -197,7 +200,7 @@ final class AppStore {
                   nudges: nudges.filter { $0.isFresh() }, shopping: shopping, occasions: occasions,
                   loyaltyCards: loyaltyCards, goals: goals, checkups: checkups, checkupPersons: checkupPersons,
                   healthInfos: healthInfos, checkupRecipients: checkupRecipients,
-                  togetherDates: togetherDates)
+                  togetherDates: togetherDates, cleanerTasks: cleanerTasks)
     }
 
     @discardableResult
@@ -297,6 +300,7 @@ final class AppStore {
         healthInfos = state.healthInfos
         checkupRecipients = state.checkupRecipients
         togetherDates = state.togetherDates
+        cleanerTasks = state.cleanerTasks
         // What someone else did in the shared household (arrives through iCloud).
         // (Not when a whole household just arrived after joining: that isn't news, it's everything.)
         if before.household.id == state.household.id {
@@ -411,6 +415,7 @@ final class AppStore {
         healthInfos = state.healthInfos
         checkupRecipients = state.checkupRecipients
         togetherDates = state.togetherDates
+        cleanerTasks = state.cleanerTasks
     }
 
     /// 0.26.11: profiles with the same name (Matěj twice after joining) become one. Everything the
@@ -1320,6 +1325,48 @@ final class AppStore {
 
     /// "Barbora a Matěj" when the household is a couple.
     var coupleNames: String? { currentState.coupleNames(deviceMemberID: deviceMemberID) }
+
+    // MARK: - For the cleaner
+
+    func addCleanerTask(_ title: String) {
+        cleanerTasks.add(title)
+        save()
+    }
+
+    /// Open → done, done → back on the list.
+    func toggleCleanerTask(_ id: UUID) {
+        guard let task = cleanerTasks.first(where: { $0.id == id }) else { return }
+        if task.isDone { cleanerTasks.putBack(id) } else { cleanerTasks.markDone(id) }
+        save()
+    }
+
+    func completeAllCleanerTasks() {
+        cleanerTasks.markAllDone()
+        save()
+    }
+
+    func renameCleanerTask(_ id: UUID, to title: String) {
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty, let i = cleanerTasks.firstIndex(where: { $0.id == id }) else { return }
+        cleanerTasks[i].title = title
+        save()
+    }
+
+    func deleteCleanerTask(_ id: UUID) {
+        cleanerTasks.removeAll { $0.id == id }
+        save()
+    }
+
+    func deleteDoneCleanerTasks() {
+        cleanerTasks.removeAll(where: \.isDone)
+        save()
+    }
+
+    /// The open tasks as "• …" lines, ready to paste into a message.
+    func copyCleanerList() {
+        UIPasteboard.general.string = cleanerTasks.copyText
+        show("Zkopírováno: " + Czech.count(cleanerTasks.open.count, "úkol", "úkoly", "úkolů"), undo: false)
+    }
 
     // MARK: - Loyalty cards
 

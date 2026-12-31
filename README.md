@@ -19,6 +19,14 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.29.0 – Pro uklízečku
+
+- Nová sekce na Dnes hned pod úkoly doma (před Připomínkami): samostatný seznam úkolů pro uklízečku. Průběžně se do něj připisuje a „Zkopírovat seznam“ dá všechny nehotové úkoly do schránky jako odrážky.
+- Odškrtnuté úkoly (po jednom nebo „Vše hotovo“) se schovají pod „Hotovo“, nekopírují se a klepnutím se vrátí na příští úklid.
+- Nejsou to úkoly domácnosti: nemají místnost, datum ani osobu a nepočítají se do statistik, akvárka, počtů na Dnes, widgetů ani souhrnů.
+- Seznam je sdílený s domácností (`CleanerTask`, vlastní druh záznamu). Starší verze aplikace ho ignorují.
+- Vypínač Nastavení › Funkce › Pro uklízečku.
+
 ### Verze 0.28.0 – Nesplněné se přesune na dnešek
 
 - Co se nesplní ve svůj den, je druhý den samo v Dnes: úkoly doma i návyky, se štítkem „Přesunuto · včera“ (bez červené). Na původním dni už v kalendáři nejsou. Platí hned i pro to, co zůstalo nesplněné před aktualizací.
