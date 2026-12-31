@@ -169,7 +169,7 @@ struct RoomTile: View {
     @ViewBuilder private var ordinary: some View {
         let tasks = store.planner.activeTasks.filter { $0.roomID == room.id }
         let open = tasks.compactMap { store.planner.nextOpenOccurrence(of: $0.id) }
-        let dueToday = open.filter { $0.effectiveDate == store.today }.count
+        let dueToday = open.filter { $0.effectiveDate <= store.today }.count
         let overdue = open.filter { $0.isOverdue(today: store.today) }.count
         VStack(alignment: .leading, spacing: 10) {
             HStack {

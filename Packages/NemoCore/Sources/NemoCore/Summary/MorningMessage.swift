@@ -56,9 +56,9 @@ public enum MorningMessage {
     public static func build(planner: Planner, today: LocalDate, memberID: UUID?, shopping: [ShoppingItem],
                              content: MorningContent) -> (title: String, body: String)? {
         let habitNames = content.habits ? planner.habits.filter { habit in
-            guard !habit.isArchived else { return false }
-            let status = HabitStats.status(of: habit, on: today, today: today, completions: planner.habitCompletions)
-            return status == .pending || status == .partial
+            guard let day = planner.habitDay(habit, today: today) else { return false }
+            let status = HabitStats.status(of: habit, on: day, today: today, completions: planner.habitCompletions)
+            return status == .pending || status == .partial || status == .missed
         }.map(\.name) : []
 
         func mine(_ occ: TaskOccurrence) -> Bool {

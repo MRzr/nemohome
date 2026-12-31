@@ -108,12 +108,14 @@ struct ToggleItemIntent: AppIntent {
         guard let id = UUID(uuidString: raw) else { return .result() }
 
         if itemID.hasPrefix("h-"), let habit = state.planner.habits.first(where: { $0.id == id }) {
+            // A habit moved over from an earlier day is ticked off on that day.
+            let day = state.planner.habitDay(habit, today: today) ?? today
             let done = Set(state.planner.habitCompletions
-                .filter { $0.habitID == id && $0.date == today && $0.status == .done }.map(\.slot)).count
+                .filter { $0.habitID == id && $0.date == day && $0.status == .done }.map(\.slot)).count
             if done >= habit.timesPerDay {
-                for slot in 0..<habit.timesPerDay { state.planner.setHabit(id, on: today, slot: slot, status: nil) }
+                for slot in 0..<habit.timesPerDay { state.planner.setHabit(id, on: day, slot: slot, status: nil) }
             } else {
-                state.planner.setHabit(id, on: today, slot: done, status: .done)
+                state.planner.setHabit(id, on: day, slot: done, status: .done)
             }
         } else if itemID.hasPrefix("s-") {
             // Shopping list: bought.

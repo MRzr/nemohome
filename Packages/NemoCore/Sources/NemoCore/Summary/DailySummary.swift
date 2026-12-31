@@ -20,10 +20,11 @@ public struct DailySummary: Sendable, Hashable {
         let habits = planner.habits.filter { !$0.isArchived }
         var habitsTotal = 0, habitsDone = 0
         for habit in habits {
-            let status = HabitStats.status(of: habit, on: today, today: today, completions: planner.habitCompletions)
+            guard let day = planner.habitDay(habit, today: today) else { continue }
+            let status = HabitStats.status(of: habit, on: day, today: today, completions: planner.habitCompletions)
             switch status {
             case .done: habitsTotal += 1; habitsDone += 1
-            case .pending, .partial: habitsTotal += 1
+            case .pending, .partial, .missed: habitsTotal += 1
             default: break
             }
         }

@@ -261,7 +261,7 @@ struct AgendaWidgetView: View {
                 .font(.subheadline)
                 .minimumScaleFactor(0.85)
                 .strikethrough(item.isDone)
-                .foregroundStyle(item.isDone ? .secondary : item.isOverdue ? Theme.overdue : .primary)
+                .foregroundStyle(item.isDone ? .secondary : .primary)
                 .lineLimit(1)
             Spacer(minLength: 0)
             if let progress = item.progress { Text(progress).font(.caption2).foregroundStyle(.secondary) }

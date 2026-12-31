@@ -119,7 +119,6 @@ struct DayInfo {
     var done = 0
     var skipped = 0
     var postponedAway = 0
-    var overdue = 0
 
     @MainActor
     static func build(store: AppStore, days: [LocalDate]) -> [LocalDate: DayInfo] {
@@ -127,16 +126,17 @@ struct DayInfo {
         var map: [LocalDate: DayInfo] = [:]
         for occ in store.planner.liveOccurrences where !(occ.isOpen && occ.isUndated) {
             let kind = store.task(for: occ)?.kind
-            if occ.effectiveDate >= first && occ.effectiveDate <= last {
-                var i = map[occ.effectiveDate, default: DayInfo()]
+            // Where the day's list shows it: undone tasks count on today, not on their past day.
+            let shown = occ.shownDay(today: store.today)
+            if shown >= first && shown <= last {
+                var i = map[shown, default: DayInfo()]
                 switch occ.status {
                 case .done: i.done += 1
                 case .skipped: i.skipped += 1
                 case .scheduled:
-                    if occ.isOverdue(today: store.today) { i.overdue += 1 }
                     if kind == .home { i.home += 1 } else { i.personal += 1 }
                 }
-                map[occ.effectiveDate] = i
+                map[shown] = i
             }
             if occ.wasPostponed && occ.scheduledDate != occ.effectiveDate && occ.scheduledDate >= first && occ.scheduledDate <= last {
                 map[occ.scheduledDate, default: DayInfo()].postponedAway += 1
@@ -149,12 +149,9 @@ struct DayInfo {
             }
         }
         for day in days where day <= store.today {
-            for habit in store.activeHabits {
-                switch store.habitStatus(habit, on: day) {
-                case .done: map[day, default: DayInfo()].habitsScheduled += 1; map[day, default: DayInfo()].habitsDone += 1
-                case .pending, .partial, .missed, .skipped: map[day, default: DayInfo()].habitsScheduled += 1
-                default: break
-                }
+            for (habit, checkDay) in store.habits(on: day) {
+                map[day, default: DayInfo()].habitsScheduled += 1
+                if store.habitStatus(habit, on: checkDay) == .done { map[day, default: DayInfo()].habitsDone += 1 }
             }
         }
         for day in days where day > store.today {
@@ -185,7 +182,6 @@ struct DayCell: View {
                 if info.personal > 0 { dot(Theme.personal) }
                 if info.home > 0 { dot(Theme.home) }
                 if info.postponedAway > 0 { dot(Theme.postponed) }
-                if info.overdue > 0 { dot(Theme.overdue) }
             }
             .frame(height: 5)
         }
@@ -205,7 +201,6 @@ struct DayCell: View {
         var parts = [CzechFormat.shortDate(day)]
         if info.personal + info.home > 0 { parts.append("\(info.personal + info.home) úkolů") }
         if info.done > 0 { parts.append("\(info.done) splněno") }
-        if info.overdue > 0 { parts.append("\(info.overdue) po termínu") }
         return parts.joined(separator: ", ")
     }
 }

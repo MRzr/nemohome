@@ -87,8 +87,9 @@ struct TaskChips {
         if occurrence.isUndated {
             // Reminders have no date: nothing to show.
         } else if occurrence.isOverdue(today: store.today) {
-            chips.append(Chip(text: CzechFormat.relative(occurrence.effectiveDate, today: store.today),
-                              symbol: "exclamationmark.circle", color: Theme.overdue))
+            // Left undone earlier, so it moved to today by itself.
+            chips.append(Chip(text: "Přesunuto · " + CzechFormat.ago(occurrence.effectiveDate, today: store.today),
+                              symbol: "arrow.turn.up.right", color: Theme.postponed))
         } else if showDate {
             chips.append(Chip(text: CzechFormat.relative(occurrence.effectiveDate, today: store.today), symbol: "calendar"))
         }
@@ -229,7 +230,10 @@ struct TaskIcon: View {
 struct HabitRow: View {
     @Environment(AppStore.self) private var store
     let habit: Habit
+    /// The day the check-in is recorded on.
     var day: LocalDate? = nil
+    /// Listed on Today although its day has passed undone.
+    var isMoved = false
     @State private var editing = false
 
     var body: some View {
@@ -266,6 +270,10 @@ struct HabitRow: View {
                         HStack(spacing: 6) {
                             Chip(text: habit.timesPerDay > 1 ? "Ráno i večer \(done)/2" : habit.timing.czech,
                                  symbol: habit.timing == .evening ? "moon.stars" : "sun.max", color: Theme.habit)
+                            if isMoved && !closed {
+                                Chip(text: "Přesunuto · " + CzechFormat.ago(day, today: store.today),
+                                     symbol: "arrow.turn.up.right", color: Theme.postponed)
+                            }
                             if status == .skipped { Chip(text: "Přeskočeno", color: Theme.skipped) }
                         }
                     }

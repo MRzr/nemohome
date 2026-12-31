@@ -31,7 +31,8 @@ public enum AgendaSort: String, CaseIterable, Codable, Sendable {
 }
 
 public enum Agenda {
-    /// Items for `day`. Today also gets overdue tasks and reminders without a date.
+    /// Items for `day`. Today also gets everything left undone earlier (tasks and habits)
+    /// and reminders without a date.
     /// `member` limits it to one person: tasks assigned to them or to anyone, their own
     /// reminders, and habits only when the person is the phone's owner.
     public static func items(planner: Planner, day: LocalDate, today: LocalDate,
@@ -41,6 +42,7 @@ public enum Agenda {
 
         if kinds.contains(.habit) && (member == nil || member == currentUser) && day <= today {
             for habit in planner.habits where !habit.isArchived {
+                guard let day = day == today ? planner.habitDay(habit, today: today) : day else { continue }
                 let status = HabitStats.status(of: habit, on: day, today: today, completions: planner.habitCompletions)
                 guard status != .notScheduled && status != .paused else { continue }
                 let done = Set(planner.habitCompletions
@@ -54,12 +56,7 @@ public enum Agenda {
             }
         }
 
-        var occurrences = planner.openOccurrences(on: day) + planner.closedOccurrences(on: day)
-        if day == today {
-            occurrences += planner.overdueOccurrences(today: today) + planner.undatedOccurrences
-        }
-        var seen = Set<UUID>()
-        for occ in occurrences where seen.insert(occ.id).inserted {
+        for occ in planner.shownOccurrences(on: day, today: today) {
             guard let task = planner.task(occ.taskID), !task.isDeleted else { continue }
             let kind: AgendaItem.Kind = task.kind == .home ? .home : .personal
             guard kinds.contains(kind) else { continue }
