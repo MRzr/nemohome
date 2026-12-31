@@ -53,9 +53,9 @@ public enum NotificationPlanner {
 
             if settings.habitReminders {
                 let evening = planner.habits.filter { habit in
-                    guard !habit.isArchived, habit.timing != .morning else { return false }
-                    let status = HabitStats.status(of: habit, on: day, today: day, completions: planner.habitCompletions)
-                    return status == .pending || status == .partial
+                    guard habit.timing != .morning, let due = planner.habitDay(habit, today: day) else { return false }
+                    let status = HabitStats.status(of: habit, on: due, today: day, completions: planner.habitCompletions)
+                    return status == .pending || status == .partial || status == .missed
                 }
                 if !evening.isEmpty {
                     let names = Czech.list(evening.map(\.name))

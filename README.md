@@ -19,6 +19,14 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.28.0 – Nesplněné se přesune na dnešek
+
+- Co se nesplní ve svůj den, je druhý den samo v Dnes: úkoly doma i návyky, se štítkem „Přesunuto · včera“ (bez červené). Na původním dni už v kalendáři nejsou. Platí hned i pro to, co zůstalo nesplněné před aktualizací.
+- Návyk naplánovaný i na dnešek se ukáže jen jednou. Návyk, který dnes v plánu není, zůstane v Dnes, dokud se nesplní, nepřeskočí nebo nepřijde jeho další den. Pozdní splnění se zapíše k původnímu dni, takže série nespadne.
+- Pozdě splněný úkol zůstane ten den v Dnes jako hotový a v kalendáři je v den, kdy se opravdu udělal.
+- Uložená data se nepřepisují (`CarryOver.swift` jen počítá, kde se co ukáže), takže akvárko, statistiky a rozvrh opakování fungují jako dřív.
+- Návyky „3× týdně“ se nepřesouvají (nemají pevný den). Připomínky na určitý den se dál mění na připomínky bez termínu.
+
 ### Verze 0.27.0 – Dny spolu
 
 - Nová položka v Další „Dny spolu“: datum začátku vztahu a svatby (stačí jedno), počet dní, roky + měsíce + dny, nejbližší výročí a kulatý počet dní (100, 500, pak každá tisícovka). První den se počítá jako 0.

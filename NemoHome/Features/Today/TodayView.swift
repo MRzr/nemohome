@@ -63,14 +63,15 @@ enum TodaySort: String, CaseIterable, Identifiable {
 
 /// One line in the day's list.
 enum DayEntry: Identifiable {
-    case habit(Habit)
+    /// The day is the one its check-in belongs to (earlier than today for a habit left undone).
+    case habit(Habit, LocalDate)
     case task(TaskOccurrence)
     /// A future date of a repeating task that isn't planned as an occurrence yet.
     case projected(TaskItem, LocalDate)
 
     var id: String {
         switch self {
-        case .habit(let h): return "h-\(h.id)"
+        case .habit(let h, _): return "h-\(h.id)"
         case .task(let o): return "t-\(o.id)"
         case .projected(let t, let d): return "p-\(t.id)-\(d)"
         }
@@ -365,7 +366,7 @@ struct TodayView: View {
 
     /// What is still open today (overdue and undated reminders included).
     private var todayCounts: (habits: Int, home: Int, personal: Int) {
-        let open = allEntries(for: store.today).filter { !isClosed($0, on: store.today) && isMine($0) }
+        let open = allEntries(for: store.today).filter { !isClosed($0) && isMine($0) }
         return (open.filter { section(of: $0) == .habits }.count,
                 open.filter { section(of: $0) == .home }.count,
                 open.filter { section(of: $0) == .personal }.count)
@@ -390,8 +391,8 @@ struct TodayView: View {
     @ViewBuilder
     private func row(_ entry: DayEntry) -> some View {
         switch entry {
-        case .habit(let habit):
-            HabitRow(habit: habit, day: selected)
+        case .habit(let habit, let day):
+            HabitRow(habit: habit, day: day, isMoved: day < selected)
         case .task(let occ):
             TaskRow(occurrence: occ, showDate: occ.isUndated || occ.effectiveDate != selected)
                 .draggable(occ.id.uuidString)
@@ -447,16 +448,11 @@ struct TodayView: View {
         let habits = day <= today
             ? store.habits(on: day)
             : store.activeHabits.filter { !$0.isPausedNow && !$0.recurrence.isQuota
-                && RecurrenceEngine.isScheduled(day, rule: $0.recurrence) }
-        result += habits.map(DayEntry.habit)
+                && RecurrenceEngine.isScheduled(day, rule: $0.recurrence) }.map { (habit: $0, day: day) }
+        result += habits.map { DayEntry.habit($0.habit, $0.day) }
 
-        // Tasks planned for the day
-        var occurrences = store.planner.openOccurrences(on: day) + store.planner.closedOccurrences(on: day)
-        if day == today {
-            occurrences += store.overdue + store.undated
-        }
-        var seen = Set<UUID>()
-        occurrences = occurrences.filter { seen.insert($0.id).inserted }
+        // Tasks for the day; whatever was left undone earlier is on today
+        let occurrences = store.planner.shownOccurrences(on: day, today: today)
         result += occurrences.map(DayEntry.task)
 
         // Future dates of repeating tasks that aren't planned yet
@@ -479,10 +475,10 @@ struct TodayView: View {
         }
     }
 
-    private func isClosed(_ entry: DayEntry, on day: LocalDate? = nil) -> Bool {
+    private func isClosed(_ entry: DayEntry) -> Bool {
         switch entry {
-        case .habit(let h):
-            let status = store.habitStatus(h, on: day ?? selected)
+        case .habit(let h, let day):
+            let status = store.habitStatus(h, on: day)
             return status == .done || status == .skipped
         case .task(let occ): return !occ.isOpen
         case .projected: return false
@@ -491,7 +487,7 @@ struct TodayView: View {
 
     private func title(of entry: DayEntry) -> String {
         switch entry {
-        case .habit(let h): return h.name
+        case .habit(let h, _): return h.name
         case .task(let occ): return store.title(of: occ)
         case .projected(let t, _): return t.title
         }
@@ -501,7 +497,7 @@ struct TodayView: View {
     /// tasks at their time (untimed ones around noon), overdue at the very top.
     private func timeKey(_ entry: DayEntry) -> Int {
         switch entry {
-        case .habit(let h): return h.timing == .evening ? 20 * 60 : 6 * 60
+        case .habit(let h, _): return h.timing == .evening ? 20 * 60 : 6 * 60
         case .task(let occ):
             if occ.isOverdue(today: store.today) { return -1 }
             if let t = occ.overrideTime ?? store.task(for: occ)?.dueTime { return t.hour * 60 + t.minute }

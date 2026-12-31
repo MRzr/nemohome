@@ -547,11 +547,15 @@ final class AppStore {
         planner.habits.filter { !$0.isArchived }.sorted { $0.sortIndex < $1.sortIndex }
     }
 
-    /// Habits that belong on a given day (scheduled, or quota habits still short of their target).
-    func habits(on day: LocalDate) -> [Habit] {
-        activeHabits.filter { habit in
+    /// Habits listed on a given day, each with the day its check-in belongs to. Habits left undone
+    /// on their last day are listed on today (her rule), not on that past day.
+    func habits(on day: LocalDate) -> [(habit: Habit, day: LocalDate)] {
+        activeHabits.compactMap { habit in
+            if day == today { return planner.habitDay(habit, today: today).map { (habit, $0) } }
             let status = habitStatus(habit, on: day)
-            return status != .notScheduled && status != .paused
+            guard status != .notScheduled && status != .paused,
+                  !planner.isHabitMovedToToday(habit, from: day, today: today) else { return nil }
+            return (habit, day)
         }
     }
 
