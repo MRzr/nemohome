@@ -16,6 +16,19 @@ final class ShoppingCartTests: XCTestCase {
         XCTAssertTrue(ShoppingList.recent(items).isEmpty)
     }
 
+    func testWaitsForSaleIsStoredAndClearedWhenBought() throws {
+        var items: [ShoppingItem] = []
+        let coffee = ShoppingList.add("Káva", note: "1 kg", to: &items, by: nil)!
+        items[0].waitsForSale = true
+        let stored = try JSONDecoder().decode(ShoppingItem.self, from: JSONEncoder().encode(items[0]))
+        XCTAssertTrue(stored.waitsForSale)
+        XCTAssertTrue(ShoppingList.text(items).contains("Káva (1 kg, až bude ve slevě)"))
+        ShoppingList.markBought(coffee, in: &items)
+        ShoppingList.putBack(coffee, in: &items, by: nil)
+        XCTAssertFalse(items[0].waitsForSale)
+        XCTAssertFalse(ShoppingList.text(items).contains("slevě"))
+    }
+
     func testQuantityPresetsAndSteps() {
         XCTAssertEqual(ShoppingQuantity.apply(preset: "500 g", to: "2× bez laktózy"), "500 g bez laktózy")
         XCTAssertEqual(ShoppingQuantity.step("500 g", by: 1), "600 g")

@@ -5,7 +5,7 @@ import NemoCore
 /// Parts of the app each person can switch off in Settings › Funkce (on this iPhone only).
 /// Every new feature gets its own switch here.
 enum AppFeature: String, CaseIterable, Identifiable {
-    case shopping, shopWidget, listImport, cloudDictation, loyaltyCards, goals, occasions, together, cleaner, checkups, challenges, aquarium, shakeAquarium, weeklyReport, tips, autoBackup
+    case shopping, shoppingSale, shopWidget, listImport, cloudDictation, loyaltyCards, goals, occasions, together, cleaner, checkups, challenges, aquarium, shakeAquarium, weeklyReport, tips, autoBackup
 
     var id: String { rawValue }
     /// The UserDefaults key, for @AppStorage.
@@ -14,6 +14,7 @@ enum AppFeature: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .shopping: return "Nákupní seznam"
+        case .shoppingSale: return "Nákup až ve slevě"
         case .shopWidget: return "Nákup na zamčené obrazovce"
         case .listImport: return "Import nákupu (Cookidoo)"
         case .cloudDictation: return "Diktování přes Claude"
@@ -35,6 +36,7 @@ enum AppFeature: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .shopping: return "cart.fill"
+        case .shoppingSale: return "percent"
         case .shopWidget: return "lock.iphone"
         case .listImport: return "square.and.arrow.down"
         case .cloudDictation: return "waveform.badge.magnifyingglass"
@@ -56,6 +58,7 @@ enum AppFeature: String, CaseIterable, Identifiable {
     var detail: String {
         switch self {
         case .shopping: return "Záložka Nákup, řádek na Dnes a nákup v ranním souhrnu."
+        case .shoppingSale: return "Přepínač „Až bude ve slevě“ v detailu položky a kolečko % v rohu dlaždice."
         case .shopWidget: return "Widget na zamčené obrazovce ukáže nákupní seznam, jen když jsi v obchodě (pobočky vybrané u věrnostních karet). Potřebuje polohu Vždy."
         case .listImport: return "Nákupní seznam z Cookidoo nebo jiné aplikace: Sdílet › NEMO home, nebo vložit zkopírovaný text v Nákupu."
         case .cloudDictation: return "Nadiktovaný nákup upraví Claude v cloudu a u neznámých položek odhadne oddělení a ikonku (když iPhone nemá Apple Intelligence). Potřebuje API klíč níže."
