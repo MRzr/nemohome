@@ -3,14 +3,15 @@ import UIKit
 import NemoCore
 
 /// Colours, spacing and type used across the app. Every colour adapts to light and dark mode.
+/// Surfaces that change with the time of day are in Look.swift (the widgets share only this file).
 enum Theme {
-    static let corner: CGFloat = 22
-    static let smallCorner: CGFloat = 14
+    static let corner: CGFloat = 26
+    static let smallCorner: CGFloat = 16
     static let padding: CGFloat = 16
     static let rowSpacing: CGFloat = 10
 
     /// Nemo orange: the fish.
-    static let brand = Color.dynamic(light: 0xF28C38, dark: 0xFFA455)
+    static let brand = Color.dynamic(light: 0xC96A38, dark: 0xE8A273)
     /// Soft sea blue: the home.
     static let sea = Color.dynamic(light: 0x2F80C0, dark: 0x5AA6E0)
 
@@ -22,13 +23,6 @@ enum Theme {
     static let postponed = Color.dynamic(light: 0xE8A23A, dark: 0xF5B54F)
     static let done = Color.dynamic(light: 0x2EA86B, dark: 0x4ADE80)
 
-    /// Soft sea-foam background with white cards: the app's cosy look.
-    static let background = Color.dynamic(light: 0xF2F7FB, dark: 0x0D1418)
-    static let card = Color.dynamic(light: 0xFFFFFF, dark: 0x1A2329)
-    /// Gentle gradient behind the Today greeting.
-    static let greeting = LinearGradient(
-        colors: [Color.dynamic(light: 0xFFE3C7, dark: 0x4A3220), Color.dynamic(light: 0xD7ECFB, dark: 0x1B3446)],
-        startPoint: .topLeading, endPoint: .bottomTrailing)
     static let subtle = Color(uiColor: .tertiarySystemFill)
 
     static func color(for kind: TaskItem.Kind) -> Color {

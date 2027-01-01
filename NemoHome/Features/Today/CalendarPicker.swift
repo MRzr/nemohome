@@ -19,13 +19,12 @@ struct CalendarPicker: View {
         let days = visibleDays
         let info = DayInfo.build(store: store, days: days)
         VStack(spacing: 10) {
-            HStack {
-                Button { step(-1) } label: { Image(systemName: "chevron.left") }
+            HStack(spacing: 4) {
+                Text(title).font(.serif(26)).foregroundStyle(Theme.text)
+                Spacer()
+                Button { step(-1) } label: { Image(systemName: "chevron.left").frame(width: 40, height: 40) }
                     .accessibilityLabel("Předchozí")
-                Spacer()
-                Text(title).font(.subheadline.weight(.semibold))
-                Spacer()
-                Button { step(1) } label: { Image(systemName: "chevron.right") }
+                Button { step(1) } label: { Image(systemName: "chevron.right").frame(width: 40, height: 40) }
                     .accessibilityLabel("Další")
             }
             .buttonStyle(.borderless)
@@ -174,9 +173,9 @@ struct DayCell: View {
         VStack(spacing: 4) {
             Text("\(day.day)")
                 .font(.callout.weight(isToday ? .bold : .regular).monospacedDigit())
-                .foregroundStyle(isSelected ? .white : isToday ? Theme.brand : inMonth ? .primary : .secondary)
-                .frame(width: 32, height: 32)
-                .background(isSelected ? Theme.brand : .clear, in: Circle())
+                .foregroundStyle(isSelected ? Theme.ink : isToday ? Theme.accent : inMonth ? Theme.text : Theme.muted)
+                .frame(maxWidth: 40, minHeight: 40)
+                .background(isSelected ? Theme.peach : Theme.inset, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             HStack(spacing: 2) {
                 if info.habitsScheduled > 0 { dot(Theme.habit.opacity(info.habitsDone == info.habitsScheduled ? 1 : 0.4)) }
                 if info.personal > 0 { dot(Theme.personal) }

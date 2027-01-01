@@ -4,12 +4,15 @@ import UniformTypeIdentifiers
 import NemoCore
 
 enum Appearance: String, CaseIterable, Identifiable {
+    /// Dark at night, light the rest of the day, like the scenes.
+    case byTime = "Podle denní doby"
     case system = "Podle systému"
     case light = "Světlý"
     case dark = "Tmavý"
     var id: String { rawValue }
     var colorScheme: ColorScheme? {
         switch self {
+        case .byTime: return Look.shared.time == .noc ? .dark : .light
         case .system: return nil
         case .light: return .light
         case .dark: return .dark
@@ -20,7 +23,7 @@ enum Appearance: String, CaseIterable, Identifiable {
 struct SettingsView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @AppStorage("appearance") private var appearance: Appearance = .system
+    @AppStorage("appearance") private var appearance: Appearance = .byTime
     @AppStorage("shoppingBadge") private var shoppingBadge = true
     @State private var confirmReset = false
     @State private var importingBackup = false
@@ -123,6 +126,13 @@ struct SettingsView: View {
                 }
 
                 Section("Vzhled") {
+                    NavigationLink { SceneSettingsView() } label: {
+                        LabeledContent {
+                            Text(Look.shared.environment.title)
+                        } label: {
+                            Label("Prostředí", systemImage: "photo")
+                        }
+                    }
                     Picker("Režim", selection: $appearance) {
                         ForEach(Appearance.allCases) { Text($0.rawValue).tag($0) }
                     }
@@ -139,6 +149,7 @@ struct SettingsView: View {
                          : "iCloud není pro aplikaci zapnutý, data jsou jen v tomto iPhonu.")
                 }
             }
+            .nemoListStyle()
             .navigationTitle("Nastavení")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { if !embedded { Button("Hotovo") { dismiss() } } } }

@@ -18,6 +18,7 @@ struct CleanerSection: View {
         let open = store.cleanerTasks.open
         let done = store.cleanerTasks.done
         Section {
+            header(hasOpen: !open.isEmpty).cardRow(.title)
             if isOpen {
                 content(open: open, done: done)
             } else {
@@ -31,26 +32,27 @@ struct CleanerSection: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint("Rozbalí seznam pro uklízečku")
+                .cardRow(.plain)
             }
-        } header: {
-            header(hasOpen: !open.isEmpty)
+            CardBottom()
         }
     }
 
     private func fold() { withAnimation(.snappy) { isOpen.toggle() } }
 
     @ViewBuilder private func content(open: [CleanerTask], done: [CleanerTask]) -> some View {
-        ForEach(open) { task in row(task) }
-        addField
+        ForEach(open) { task in row(task).cardRow(.row) }
+        addField.cardRow(.row)
         if !open.isEmpty {
             Button { withAnimation { store.copyCleanerList() } } label: {
                 Label("Zkopírovat a vyprázdnit", systemImage: "doc.on.doc")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .foregroundStyle(Theme.accent)
+                    .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .cardRow(.plain)
         }
         if !done.isEmpty {
             Button { withAnimation(.snappy) { showsDone.toggle() } } label: {
@@ -63,15 +65,18 @@ struct CleanerSection: View {
                 }
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+                .frame(minHeight: 32)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .cardRow(.plain)
             if showsDone {
-                ForEach(done) { task in row(task) }
+                ForEach(done) { task in row(task).cardRow(.row) }
                 Button("Smazat hotové", role: .destructive) {
                     withAnimation { store.deleteDoneCleanerTasks() }
                 }
                 .font(.subheadline)
+                .cardRow(.plain)
             }
         }
     }
@@ -79,13 +84,14 @@ struct CleanerSection: View {
     private func header(hasOpen: Bool) -> some View {
         HStack {
             Button { fold() } label: {
-                HStack(spacing: 6) {
-                    Label { Text("Pro uklízečku") } icon: { Text("🧽") }
+                HStack(spacing: 9) {
+                    Text("🧽").font(.callout)
+                    Text("Pro uklízečku").font(.serif(26)).foregroundStyle(Theme.text)
                     Image(systemName: "chevron.down")
                         .font(.caption.weight(.semibold))
                         .rotationEffect(.degrees(isOpen ? 0 : -90))
                 }
-                .foregroundStyle(Theme.brand)
+                .foregroundStyle(Theme.muted)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -94,16 +100,15 @@ struct CleanerSection: View {
             if hasOpen && isOpen {
                 Button("Vše hotovo") { withAnimation { store.completeAllCleanerTasks() } }
                     .buttonStyle(.plain)
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
         }
-        .font(.subheadline.weight(.semibold))
-        .textCase(nil)
     }
 
     private var addField: some View {
         HStack(spacing: 8) {
-            Image(systemName: "plus.circle").font(.title3).foregroundStyle(Theme.brand)
+            Image(systemName: "plus.circle").font(.title3).foregroundStyle(Theme.accent)
             TextField("Připsat úkol…", text: $text)
                 .focused($typing)
                 .submitLabel(.done)
@@ -114,6 +119,7 @@ struct CleanerSection: View {
                     .fontWeight(.semibold)
             }
         }
+        .frame(minHeight: 38)
         .alert("Upravit úkol", isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) {
             TextField("Úkol", text: $editedText)
             Button("Uložit") {
@@ -138,7 +144,7 @@ struct CleanerSection: View {
             Button { withAnimation { store.toggleCleanerTask(task.id) } } label: {
                 Image(systemName: task.isDone ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(task.isDone ? Theme.done : Theme.brand)
+                    .foregroundStyle(task.isDone ? Theme.done : Theme.accent)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(task.isDone ? "Vrátit na seznam" : "Označit jako hotové")
@@ -153,6 +159,7 @@ struct CleanerSection: View {
             }
             .buttonStyle(.plain)
         }
+        .frame(minHeight: 38)
         .swipeActions(edge: .trailing) {
             Button(role: .destructive) { withAnimation { store.deleteCleanerTask(task.id) } } label: {
                 Label("Smazat", systemImage: "trash")

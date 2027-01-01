@@ -119,13 +119,14 @@ struct GoalsView: View {
             }
             }
             .background(SeaBackground())
-            .navigationTitle(showsStatisticsButton && page == .statistics ? "Statistika" : "Cíle")
+            .sceneHeader(showsStatisticsButton && page == .statistics ? "Statistika" : "Cíle")
             .navigationDestination(for: UUID.self) { GoalDetailView(goalID: $0) }
             .toolbar {
                 if !(showsStatisticsButton && page == .statistics) {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button { editing = Goal.new(horizon: filter ?? .year, today: today) } label: { Image(systemName: "plus") }
                             .accessibilityLabel("Nový cíl")
+                            .tint(Look.shared.sceneText)
                     }
                 }
             }
@@ -172,18 +173,18 @@ private struct GoalsYearHero: View {
         let summary = Goals.summary(goals, year: today.year, today: today)
         HStack(spacing: 18) {
             ZStack {
-                ProgressRing(progress: summary.averageProgress, lineWidth: 12, color: .white)
+                ProgressRing(progress: summary.averageProgress, lineWidth: 12, color: Theme.peach)
                 VStack(spacing: 0) {
                     Text("\(Int((summary.averageProgress * 100).rounded()))")
-                        .font(.system(.title, design: .rounded).weight(.bold))
+                        .font(.serif(32))
                     Text("%").font(.caption.weight(.semibold))
                 }
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.text)
             }
             .frame(width: 92, height: 92)
             VStack(alignment: .leading, spacing: 6) {
                 Text("Rok \(String(today.year))")
-                    .font(.system(.title2, design: .rounded).weight(.bold))
+                    .font(.serif(28))
                 Text(GoalsYearHero.line(for: today))
                     .font(.subheadline)
                     .opacity(0.9)
@@ -195,14 +196,12 @@ private struct GoalsYearHero: View {
                     }
                 }
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(Theme.text)
             Spacer(minLength: 0)
         }
         .padding(18)
-        .background(LinearGradient(colors: [Theme.habit, Color(hex: "#FF8FA3"), Theme.brand],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing),
-                    in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
-        .softShadow(Theme.habit)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+        .softShadow()
     }
 
     /// How much of the year is behind us.
@@ -227,7 +226,7 @@ private struct HeroChip: View {
         .font(.caption.weight(.semibold))
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
-        .background(.white.opacity(0.22), in: Capsule())
+        .background(Theme.inset, in: Capsule())
     }
 }
 

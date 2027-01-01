@@ -26,7 +26,7 @@ struct SectionHeader: View {
             if let symbol {
                 Image(systemName: symbol).foregroundStyle(color)
             }
-            Text(title).font(.headline)
+            Text(title).font(.serif(25))
             Spacer()
             if let trailing {
                 Text(trailing).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
@@ -233,11 +233,79 @@ extension View {
 
     /// The app's soft background behind a List or Form.
     /// `background: false` when several lists share one background (landscape columns).
-    func nemoListStyle(background: Bool = true) -> some View {
+    /// `rowHeight`: the smallest row (Dnes and Členové draw their own rows, so they need almost none).
+    func nemoListStyle(background: Bool = true, rowHeight: CGFloat = 36) -> some View {
         scrollContentBackground(.hidden)
             .background { if background { SeaBackground() } }
             .listSectionSpacing(.compact)
-            .environment(\.defaultMinListRowHeight, 36)
+            .environment(\.defaultMinListRowHeight, rowHeight)
+    }
+}
+
+// MARK: - Cards made of list rows
+
+/// One card drawn by several list rows, so swiping and dragging keep working: a title row on top,
+/// rows on a slightly darker tile inside, and a thin closing row at the bottom.
+enum CardRowPart {
+    case title, row, plain, bottom, single
+}
+
+extension View {
+    func cardRow(_ part: CardRowPart) -> some View {
+        let insets: EdgeInsets = switch part {
+        case .title: EdgeInsets(top: 14, leading: 18, bottom: 6, trailing: 18)
+        case .row: EdgeInsets(top: 7, leading: 24, bottom: 7, trailing: 22)
+        case .plain: EdgeInsets(top: 6, leading: 24, bottom: 6, trailing: 18)
+        case .bottom: EdgeInsets()
+        case .single: EdgeInsets(top: 14, leading: 18, bottom: 14, trailing: 18)
+        }
+        let top: CGFloat = part == .title || part == .single ? Theme.corner : 0
+        let bottom: CGFloat = part == .bottom || part == .single ? Theme.corner : 0
+        return self
+            .listRowSeparator(.hidden)
+            .listRowInsets(insets)
+            .listRowBackground(
+                ZStack {
+                    UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: bottom,
+                                           bottomTrailingRadius: bottom, topTrailingRadius: top, style: .continuous)
+                        .fill(Theme.card)
+                    if part == .row {
+                        RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous)
+                            .fill(Theme.inset)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 3)
+                    }
+                }
+            )
+    }
+}
+
+/// "🏡 Domov" on top of a card.
+struct CardTitle<Trailing: View>: View {
+    let emoji: String
+    let title: String
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        HStack(spacing: 9) {
+            Text(emoji).font(.callout).accessibilityHidden(true)
+            Text(title).font(.serif(26)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            trailing
+        }
+    }
+}
+
+extension CardTitle where Trailing == EmptyView {
+    init(emoji: String, title: String) {
+        self.init(emoji: emoji, title: title) { EmptyView() }
+    }
+}
+
+/// The closing row of a card.
+struct CardBottom: View {
+    var body: some View {
+        Color.clear.frame(height: 10).cardRow(.bottom).accessibilityHidden(true)
     }
 }
 

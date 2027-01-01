@@ -53,7 +53,7 @@ struct ShoppingView: View {
             .tracksWideLayout($isWide)
             .scrollDismissesKeyboard(.interactively)
             .background(SeaBackground())
-            .navigationTitle("Nákup")
+            .sceneHeader("Nákup")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     if cardsOn {
@@ -61,12 +61,14 @@ struct ShoppingView: View {
                             Label("Karty", systemImage: "wallet.pass.fill").labelStyle(.titleAndIcon)
                         }
                         .accessibilityLabel("Věrnostní karty")
+                        .tint(Look.shared.sceneText)
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     if importOn {
                         Button { importing = true } label: { Image(systemName: "square.and.arrow.down") }
                             .accessibilityLabel("Vložit nákupní seznam z jiné aplikace")
+                            .tint(Look.shared.sceneText)
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -74,6 +76,7 @@ struct ShoppingView: View {
                         Image(systemName: "square.and.arrow.up")
                     }
                     .accessibilityLabel("Poslat nákupní seznam")
+                    .tint(Look.shared.sceneText)
                 }
             }
             .fullScreenCover(isPresented: $showingCards) { LoyaltyCardsSheet() }
