@@ -38,7 +38,8 @@ struct MoreView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                Section("Funkce") {
+                .listRowBackground(Theme.card)
+                Section {
                     Button { open = .habits } label: {
                         MoreRow(title: "Návyky", symbol: "leaf.fill", color: Theme.habit,
                                 detail: store.activeHabits.isEmpty ? nil : "\(store.activeHabits.count)")
@@ -72,11 +73,14 @@ struct MoreView: View {
                             MoreRow(title: "Statistiky", symbol: "chart.bar.fill", color: Theme.home, detail: nil)
                         }
                     }
+                } header: {
+                    Text("Funkce").font(.serif(25)).foregroundStyle(Theme.text).textCase(nil)
                 }
+                .listRowBackground(Theme.card)
             }
             .nemoListStyle()
             .buttonStyle(.plain)
-            .navigationTitle("Další")
+            .sceneHeader("Další")
             .navigationDestination(item: $open) { destination in
                 switch destination {
                 case .settings: SettingsView(embedded: true)

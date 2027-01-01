@@ -30,21 +30,13 @@ enum Whimsy {
 
 // MARK: - Sea background
 
-/// Soft sea gradient with a few blurry colour blobs and slowly rising bubbles.
+/// The colours of the time of day with slowly rising bubbles.
 struct SeaBackground: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         ZStack {
-            Theme.background
-            // Blobs: peach top-left, sea-foam bottom-right.
-            Circle().fill(Theme.brand.opacity(scheme == .dark ? 0.10 : 0.14))
-                .frame(width: 320, height: 320).blur(radius: 70).offset(x: -140, y: -300)
-            Circle().fill(Theme.home.opacity(scheme == .dark ? 0.10 : 0.14))
-                .frame(width: 360, height: 360).blur(radius: 80).offset(x: 150, y: 320)
-            Circle().fill(Theme.habit.opacity(scheme == .dark ? 0.08 : 0.10))
-                .frame(width: 220, height: 220).blur(radius: 60).offset(x: 160, y: -60)
+            LinearGradient(colors: [Theme.backgroundTop, Theme.backgroundBottom], startPoint: .top, endPoint: .bottom)
             if reduceMotion {
                 bubbleLayer(time: 0)
             } else {
@@ -84,7 +76,7 @@ struct SeaBackground: View {
                     continue
                 }
                 let rect = state.rect
-                context.opacity = 0.6 * state.fade
+                context.opacity = 0.35 * state.fade
                 context.fill(Circle().path(in: rect), with: .color(Theme.sea.opacity(0.08)))
                 context.stroke(Circle().path(in: rect), with: .color(Theme.sea.opacity(0.6)), lineWidth: 1.4)
                 let shine = CGRect(x: rect.minX + rect.width * 0.25, y: rect.minY + rect.height * 0.2,
@@ -430,7 +422,35 @@ struct ClownfishShape: View {
 
 // MARK: - Swimming Nemo
 
-/// Nemo bobbing in the greeting card. A tap makes him do a happy flip.
+/// Taps on Nemo in the scene on Dnes: a somersault and a sound each time; seven taps within
+/// 3 seconds make him seasick for a moment.
+@MainActor
+@Observable
+final class NemoTaps {
+    private(set) var pokes = 0
+    private(set) var isSick = false
+    private var taps: [Date] = []
+
+    func tap() {
+        guard !isSick else { return }
+        let now = Date()
+        taps = taps.filter { now.timeIntervalSince($0) < 3 } + [now]
+        if taps.count >= 7 {
+            taps = []
+            isSick = true
+            FishSound.playSick()
+            Task {
+                try? await Task.sleep(for: .seconds(3.2))
+                isSick = false
+            }
+        } else {
+            pokes += 1
+            FishSound.play()
+        }
+    }
+}
+
+/// A small Nemo bobbing in a card. A tap makes him do a happy flip.
 struct SwimmingFish: View {
     var size: CGFloat = 84
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -490,7 +510,7 @@ struct SwimmingFish: View {
 }
 
 /// Green droplets spluttering out of Nemo's mouth and falling down.
-private struct SickSplash: View {
+struct SickSplash: View {
     let size: CGFloat
     @State private var start = Date()
 

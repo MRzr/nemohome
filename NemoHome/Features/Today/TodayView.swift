@@ -23,14 +23,6 @@ enum TodaySection: String, CaseIterable, Identifiable {
         }
     }
 
-    var color: Color {
-        switch self {
-        case .habits: return Theme.habit
-        case .home: return Theme.home
-        case .personal: return Theme.personal
-        }
-    }
-
     static let defaultOrder = "habits,home,personal"
 
     /// Parses the stored order; sections missing from it are appended, unknown names ignored.
@@ -96,6 +88,10 @@ struct TodayView: View {
     @State private var showSettings = false
     @State private var showSearch = false
     @State private var isWide = false
+    @State private var hero = HeroState()
+    @State private var nemo = NemoTaps()
+    /// False once the list is scrolled past the scene; the navigation bar then gets its usual background.
+    @State private var heroVisible = true
 
     /// "1 položka", "3 položky", "5 položek".
     static func itemsPhrase(_ n: Int) -> String {
@@ -110,6 +106,7 @@ struct TodayView: View {
         Section {
             header
                 .listRowInsets(EdgeInsets())
+                .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
         }
         let toBuy = store.shopping.filter(\.isOnList).count
@@ -117,7 +114,7 @@ struct TodayView: View {
             Section {
                 Button(action: openShopping) {
                     HStack(spacing: 10) {
-                        Image(systemName: "cart.fill").foregroundStyle(Theme.brand)
+                        Image(systemName: "cart").foregroundStyle(Theme.accent)
                         Text("V nákupním seznamu \(Self.itemsPhrase(toBuy))")
                             .font(.subheadline)
                             .foregroundStyle(.primary)
@@ -128,56 +125,94 @@ struct TodayView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint("Otevře nákupní seznam")
+                .cardRow(.single)
             }
         }
         let soon = Occasions.upcoming(store.occasions, today: store.today)
         if !soon.isEmpty && occasionsOn {
-            Section { OccasionsSoonCard(soon: soon) }
+            Section { OccasionsSoonCard(soon: soon).cardRow(.single) }
         }
         let dueGoals = goalsOn ? Goals.due(store.visibleGoals, today: store.today) : []
         if !dueGoals.isEmpty {
-            Section { GoalsDueCard(goals: dueGoals) }
+            Section { GoalsDueCard(goals: dueGoals).cardRow(.single) }
         }
         if weeklyOn && store.showsWeeklyReport {
-            Section { WeeklyReportCard(report: store.weeklyReport) { store.closeWeeklyReport() } }
+            Section { WeeklyReportCard(report: store.weeklyReport) { store.closeWeeklyReport() }.cardRow(.single) }
         }
         if challengesOn, let challenge = store.seasonalChallenge {
-            Section { SeasonalChallengeCard(challenge: challenge) }
+            Section { SeasonalChallengeCard(challenge: challenge).cardRow(.single) }
         }
         if tipsOn, let tip = store.frequencySuggestions.first {
-            Section { FrequencyTipCard(suggestion: tip) }
+            Section { FrequencyTipCard(suggestion: tip).cardRow(.single) }
         }
-        Section { CalendarPicker(selected: $selected) }
+        Section { CalendarPicker(selected: $selected).cardRow(.single) }
     }
 
     /// Her rule: Návyky, Domov and Připomínky, always in this order; sorting and the person filter on top.
     @ViewBuilder private func daySections(entries: [DayEntry], visible: [DayEntry]) -> some View {
         Section {
+            if selected != store.today {
+                Text(CzechFormat.weekdayAndDate(selected))
+                    .font(.serif(28))
+                    .foregroundStyle(Theme.text)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 4, bottom: 0, trailing: 4))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+            }
             controls
-                .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
-        } header: {
-            listHeader
         }
         if visible.isEmpty {
-            Section { EmptyHint(text: emptyText(entries), symbol: "sun.max") }
+            Section { EmptyHint(text: emptyText(entries), symbol: "sun.max").cardRow(.single) }
         }
         ForEach(TodaySection.allCases) { group in
-            let items = sorted(visible.filter { section(of: $0) == group })
+            // Habit cards keep their places when ticked off; rows move to the end.
+            let items = sorted(visible.filter { section(of: $0) == group }, closedLast: group != .habits)
             if !items.isEmpty {
-                Section {
-                    ForEach(items) { row($0) }
-                } header: {
-                    Label { Text(group.title) } icon: { Text(group.emoji) }
-                        .foregroundStyle(group.color)
-                        .font(.subheadline.weight(.semibold))
-                        .textCase(nil)
+                if group == .habits {
+                    habitSection(items)
+                } else {
+                    Section {
+                        CardTitle(emoji: group.emoji, title: group.title).cardRow(.title)
+                        ForEach(items) { row($0).frame(minHeight: 38).cardRow(.row) }
+                        CardBottom()
+                    }
                 }
             }
             // Her wish: right under the household chores. It has no dates, so only on today.
             if group == .home && cleanerOn && selected == store.today {
                 CleanerSection()
             }
+        }
+    }
+
+    /// Habits as coloured cards, two in a row; the last of an odd number fills the row.
+    private func habitSection(_ items: [DayEntry]) -> some View {
+        Section {
+            CardTitle(emoji: TodaySection.habits.emoji, title: TodaySection.habits.title)
+                .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+            ForEach(Array(stride(from: 0, to: items.count, by: 2)), id: \.self) { start in
+                HStack(spacing: 10) {
+                    habitCard(items[start], index: start, isWide: start + 1 == items.count)
+                    if start + 1 < items.count {
+                        habitCard(items[start + 1], index: start + 1, isWide: false)
+                    }
+                }
+                .listRowInsets(EdgeInsets(top: 5, leading: 0, bottom: 5, trailing: 0))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+            }
+        }
+    }
+
+    @ViewBuilder private func habitCard(_ entry: DayEntry, index: Int, isWide: Bool) -> some View {
+        if case .habit(let habit, let day) = entry {
+            HabitCard(habit: habit, day: day, isMoved: day < selected, colorIndex: index, isWide: isWide)
+                .id(entry.id)
         }
     }
 
@@ -195,10 +230,10 @@ struct TodayView: View {
                     Text(sort.rawValue)
                     Image(systemName: "chevron.down").font(.caption2.weight(.bold))
                 }
-                .font(.caption.weight(.semibold))
-                .padding(.horizontal, 10).padding(.vertical, 6)
-                .background(Theme.personal.opacity(0.15), in: Capsule())
-                .foregroundStyle(Theme.personal)
+                .font(.footnote.weight(.medium))
+                .padding(.horizontal, 14).frame(minHeight: 36)
+                .background(Theme.card, in: Capsule())
+                .foregroundStyle(Theme.text)
             }
             .accessibilityLabel("Řazení")
             if store.activeMembers.count > 1 {
@@ -220,11 +255,11 @@ struct TodayView: View {
         let on = person == tag
         return Button { person = tag } label: {
             Text(title)
-                .font(.caption.weight(.semibold))
+                .font(.footnote.weight(.medium))
                 .lineLimit(1)
-                .padding(.horizontal, 10).padding(.vertical, 6)
-                .background(on ? Theme.home : Theme.home.opacity(0.12), in: Capsule())
-                .foregroundStyle(on ? Color.white : Theme.home)
+                .padding(.horizontal, 14).frame(minHeight: 36)
+                .background(on ? Theme.selected : Theme.card, in: Capsule())
+                .foregroundStyle(on ? Theme.onSelected : Theme.text)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -256,11 +291,11 @@ struct TodayView: View {
                     // Landscape: greeting and calendar on the left, the day's list on the right.
                     HStack(alignment: .top, spacing: 24) {
                         List { topSections }
-                            .nemoListStyle(background: false)
+                            .nemoListStyle(background: false, rowHeight: 8)
                             .containerRelativeFrame(.horizontal) { width, _ in width * 0.42 }
                         List { daySections(entries: entries, visible: visible) }
                             .contentMargins(.bottom, 90, for: .scrollContent)
-                            .nemoListStyle(background: false)
+                            .nemoListStyle(background: false, rowHeight: 8)
                     }
                     .background(SeaBackground())
                 } else {
@@ -268,19 +303,34 @@ struct TodayView: View {
                         topSections
                         daySections(entries: entries, visible: visible)
                     }
+                    .contentMargins(.top, 0, for: .scrollContent)
                     .contentMargins(.bottom, 90, for: .scrollContent)
-                    .nemoListStyle()
+                    .nemoListStyle(background: false, rowHeight: 8)
+                    .listSectionSpacing(14)
+                    .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, offset in
+                        hero.offset = offset
+                        let visible = offset < hero.height - 120
+                        if visible != heroVisible { heroVisible = visible }
+                    }
+                    .background { HeroBackdrop(hero: hero, nemo: nemo) }
                 }
             }
             .tracksWideLayout($isWide)
             .navigationTitle("Dnes")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackgroundVisibility(overScene ? .hidden : .automatic, for: .navigationBar)
+            .toolbarColorScheme(overScene ? (Look.shared.sceneNeedsDarkText ? .light : .dark) : nil, for: .navigationBar)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { showSearch = true } label: { Image(systemName: "magnifyingglass") }
-                        .accessibilityLabel("Hledat")
+                ToolbarItem(placement: .principal) {
+                    Text("Dnes")
+                        .font(.serif(22))
+                        .opacity(overScene ? 0 : 1)
+                        .accessibilityHidden(overScene)
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button { showSearch = true } label: { Image(systemName: "magnifyingglass") }
+                        .tint(overScene ? Look.shared.sceneText : Theme.accent)
+                        .accessibilityLabel("Hledat")
                     Button { showSettings = true } label: {
                         MemberAvatar(member: store.me, size: 30)
                     }
@@ -297,76 +347,96 @@ struct TodayView: View {
 
     // MARK: - Header
 
+    /// The navigation bar lies on the scene (upright, near the top).
+    private var overScene: Bool { heroVisible && !isWide }
+
+    /// The greeting over the scene and the day's counts. Upright the scene itself is behind the
+    /// list (`HeroBackdrop`) so it reaches the edges of the screen; on its side it is a card.
     private var header: some View {
-        let left = todayCounts
-        return HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(greetingTitle)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                Text(CzechFormat.weekdayAndDate(store.today))
-                    .font(.title2.bold())
-                Text(Whimsy.lineOfTheDay(store.today.year * 400 + store.today.month * 31 + store.today.day))
-                    .font(.footnote.italic())
-                    .foregroundStyle(.secondary)
-                if left.habits + left.home + left.personal == 0 {
-                    Text("Dnes už tě nic nečeká. Užij si den! 🎉")
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text("Dnes tě čeká:")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    VStack(alignment: .leading, spacing: 5) {
-                        if left.habits > 0 {
-                            countLine(Czech.count(left.habits, "návyk", "návyky", "návyků"), .habits)
-                        }
-                        if left.home > 0 {
-                            countLine(Czech.count(left.home, "úkol doma", "úkoly doma", "úkolů doma"), .home)
-                        }
-                        if left.personal > 0 {
-                            countLine(Czech.count(left.personal, "připomínka", "připomínky", "připomínek"), .personal)
-                        }
-                    }
-                }
-            }
-            Spacer(minLength: 0)
-            SwimmingFish(size: 112)
-                .padding(.top, 8)
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        let height: CGFloat = isWide ? 210 : (isPad ? 400 : 282)
+        return VStack(spacing: 0) {
+            greeting
+                .padding(.horizontal, isWide ? 18 : 4)
+                .padding(.top, isWide ? 16 : 2)
+                .frame(maxWidth: .infinity, minHeight: height, alignment: .topLeading)
+                .contentShape(Rectangle())
+                .onTapGesture { nemo.tap() }
+                .sensoryFeedback(.impact(flexibility: .soft), trigger: nemo.pokes)
+                .sensoryFeedback(.error, trigger: nemo.isSick) { _, sick in sick }
+            counts
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top in hero.settle(countsTop: top) }
         }
-        .padding(18)
-        .padding(.bottom, 6)
         .background {
-            ZStack(alignment: .bottom) {
-                Theme.greeting
-                WaveShape()
-                    .fill(Theme.sea.opacity(0.12))
-                    .frame(height: 22)
-                WaveShape(amplitude: 4, waves: 2)
-                    .fill(Theme.home.opacity(0.10))
-                    .frame(height: 14)
+            if isWide {
+                SceneView(environment: Look.shared.environment, time: Look.shared.time, pokes: nemo.pokes, isSick: nemo.isSick)
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+                    .padding(.bottom, 24)
             }
-            .clipShape(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
         }
-        .softShadow(Theme.brand)
+    }
+
+    private var greeting: some View {
+        let look = Look.shared
+        let today = store.today
+        let dayNumber = today.year * 400 + today.month * 31 + today.day
+        let shade: Color = look.sceneNeedsDarkText ? .white : Color(hex: "#141A3C")
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(greetingTitle)
+                .font(.serif(isWide ? 34 : 46, relativeTo: .largeTitle))
+                .lineLimit(2)
+                .minimumScaleFactor(0.6)
+                .accessibilityAddTraits(.isHeader)
+            Text("\(CzechFormat.weekdayAndDate(today))\n\(Whimsy.lineOfTheDay(dayNumber))")
+                .font(.subheadline)
+        }
+        .foregroundStyle(look.sceneText)
+        .shadow(color: shade.opacity(0.35), radius: 5, y: 1)
+        .frame(maxWidth: 280, alignment: .leading)
     }
 
     private var greetingTitle: String {
-        let hour = Calendar.current.component(.hour, from: Date())
         let name = store.me.displayName
-        switch hour {
-        case 5..<10: return "Dobré ráno, \(name) ☀️"
-        case 10..<18: return "Ahoj, \(name) 👋"
-        default: return "Dobrý večer, \(name) 🌙"
+        switch Look.shared.time {
+        case .rano: return "Dobré ráno,\n\(name)"
+        case .den: return "Ahoj,\n\(name)"
+        case .zapad, .noc: return "Dobrý večer,\n\(name)"
         }
     }
 
-    private func countLine(_ text: String, _ section: TodaySection) -> some View {
-        HStack(spacing: 8) {
-            Text(section.emoji)
-                .font(.callout)
-                .frame(width: 22, height: 22)
-            Text(text).font(.body.weight(.medium))
+    private var counts: some View {
+        let left = todayCounts
+        return Group {
+            if left.habits + left.home + left.personal == 0 {
+                Text("Dnes už tě nic nečeká. Užij si den! 🎉")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.text)
+                    .frame(maxWidth: .infinity)
+            } else {
+                HStack(spacing: 0) {
+                    count(left.habits, Czech.plural(left.habits, "návyk", "návyky", "návyků"), .habits)
+                    count(left.home, Czech.plural(left.home, "úkol doma", "úkoly doma", "úkolů doma"), .home)
+                    count(left.personal, Czech.plural(left.personal, "připomínka", "připomínky", "připomínek"), .personal)
+                }
+            }
         }
+        .padding(.horizontal, 14)
+        .frame(minHeight: HeroState.countsHeight)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 40, style: .continuous))
+        .shadow(color: .black.opacity(0.14), radius: 12, y: 6)
+    }
+
+    private func count(_ number: Int, _ word: String, _ section: TodaySection) -> some View {
+        VStack(spacing: 1) {
+            HStack(spacing: 7) {
+                Text(section.emoji).font(.callout)
+                Text("\(number)").font(.serif(31)).foregroundStyle(Theme.text)
+            }
+            Text(word).font(.caption).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(number) \(word)")
     }
 
     /// What is still open today (overdue and undated reminders included).
@@ -375,15 +445,6 @@ struct TodayView: View {
         return (open.filter { section(of: $0) == .habits }.count,
                 open.filter { section(of: $0) == .home }.count,
                 open.filter { section(of: $0) == .personal }.count)
-    }
-
-    private var listHeader: some View {
-        HStack {
-            Text(selected == store.today ? "Dnes" : CzechFormat.weekdayAndDate(selected))
-                .font(.subheadline.weight(.semibold))
-            Spacer()
-        }
-        .textCase(nil)
     }
 
     private func emptyText(_ all: [DayEntry]) -> String {
@@ -396,8 +457,9 @@ struct TodayView: View {
     @ViewBuilder
     private func row(_ entry: DayEntry) -> some View {
         switch entry {
-        case .habit(let habit, let day):
-            HabitRow(habit: habit, day: day, isMoved: day < selected)
+        case .habit:
+            // Habits are cards (habitSection).
+            EmptyView()
         case .task(let occ):
             TaskRow(occurrence: occ, showDate: occ.isUndated || occ.effectiveDate != selected)
                 .draggable(occ.id.uuidString)
@@ -522,10 +584,10 @@ struct TodayView: View {
         return store.room(task.roomID)?.sortIndex ?? Int.max
     }
 
-    private func sorted(_ items: [DayEntry]) -> [DayEntry] {
+    private func sorted(_ items: [DayEntry], closedLast: Bool = true) -> [DayEntry] {
         items.sorted { a, b in
             let ca = isClosed(a), cb = isClosed(b)
-            if ca != cb { return !ca }
+            if closedLast && ca != cb { return !ca }
             // Household chores are grouped by room (in the room order from Domov).
             if sort == .person {
                 let pa = ownerRank(a), pb = ownerRank(b)
@@ -583,5 +645,56 @@ struct SearchView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Hotovo") { dismiss() } }
             }
         }
+    }
+}
+
+// MARK: - The scene behind the top of the list
+
+/// Where the list is scrolled and how tall the scene is, kept apart from TodayView so scrolling
+/// redraws only the scene's position.
+@MainActor
+@Observable
+final class HeroState {
+    static let countsHeight: CGFloat = 80
+    var offset: CGFloat = 0
+    /// From the top of the screen to a little below the top of the counts.
+    private(set) var height: CGFloat = 450
+
+    /// The counts lie over the scene's bottom edge; measured while the list rests at the top.
+    func settle(countsTop: CGFloat) {
+        guard abs(offset) < 1, countsTop > 100 else { return }
+        let new = countsTop + Self.countsHeight * 0.7
+        if abs(new - height) > 0.5 { height = new }
+    }
+}
+
+private struct HeroBackdrop: View {
+    let hero: HeroState
+    let nemo: NemoTaps
+
+    var body: some View {
+        let look = Look.shared
+        // Scrolls away with the list; pulling the list down stretches the sky.
+        let stretch = max(0, -hero.offset)
+        ZStack(alignment: .top) {
+            SeaBackground()
+            GeometryReader { area in
+                let top = area.frame(in: .global).minY
+                SceneView(environment: look.environment, time: look.time, pokes: nemo.pokes, isSick: nemo.isSick)
+                    .frame(width: area.size.width, height: hero.height + stretch)
+                    .overlay {
+                        if nemo.isSick {
+                            GeometryReader { box in
+                                SickSplash(size: 90).position(x: box.size.width * 0.42, y: box.size.height * 0.78)
+                            }
+                        }
+                    }
+                    .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 40, bottomTrailingRadius: 40, style: .continuous))
+                    // From the very top of the screen, under the navigation bar.
+                    .offset(y: -top - max(0, hero.offset))
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

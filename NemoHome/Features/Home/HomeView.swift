@@ -56,7 +56,7 @@ struct HomeView: View {
             .onChange(of: isWide) { _, wide in if !wide { openRoom = nil } }
             .animation(.spring(duration: 0.35), value: openRoom)
             .background(SeaBackground())
-            .navigationTitle(store.household.name)
+            .sceneHeader(store.household.name)
         }
     }
 }
@@ -147,6 +147,7 @@ struct RoomsGrid: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { reordering = true } label: { Image(systemName: "arrow.up.arrow.down") }
                     .accessibilityLabel("Seřadit místnosti")
+                    .tint(Look.shared.sceneText)
             }
         }
         .sheet(isPresented: $addingRoom) { RoomFormView(existing: nil) }
@@ -481,7 +482,7 @@ struct MembersView: View {
         List {
             if let fish = store.fishForMe.first {
                 Section {
-                    ReceivedFishRow(nudge: fish)
+                    ReceivedFishRow(nudge: fish).cardRow(.single)
                 }
             }
             memberSection(key: nil, tasks: open.filter {
@@ -489,8 +490,8 @@ struct MembersView: View {
                 return task.kind == .home && task.assigneeIDs.isEmpty
             }, today: today) {
                 HStack(spacing: 8) {
-                    Text("👥").font(.title3)
-                    Text("Kdokoli").font(.headline)
+                    Image(systemName: "square.grid.2x2").foregroundStyle(Theme.accent)
+                    Text("Kdokoli").font(.serif(26)).foregroundStyle(Theme.text)
                 }
             }
             ForEach(orderedMembers) { member in
@@ -498,7 +499,7 @@ struct MembersView: View {
                               today: today) {
                     HStack(spacing: 8) {
                         MemberAvatar(member: member, size: 26)
-                        Text(member.displayName + (store.isMe(member) ? " (ty)" : "")).font(.headline)
+                        Text(member.displayName + (store.isMe(member) ? " (ty)" : "")).font(.serif(26)).foregroundStyle(Theme.text)
                         if !store.isMe(member) {
                             Spacer()
                             FishMenu(member: member)
@@ -510,16 +511,18 @@ struct MembersView: View {
                 // Buttons + navigationDestination: a plain NavigationLink here didn't react to taps.
                 if occasionsOn {
                     Button { showOccasions = true } label: {
-                        LinkRow(title: "Narozeniny a výročí", symbol: "gift")
+                        LinkRow(title: "Narozeniny a výročí", symbol: "gift").frame(minHeight: 38)
                     }
                 }
                 Button { showInvite = true } label: {
-                    LinkRow(title: "Pozvat do domácnosti", symbol: "person.badge.plus")
+                    LinkRow(title: "Pozvat do domácnosti", symbol: "person.badge.plus").frame(minHeight: 38)
                 }
             }
+            .listRowBackground(Theme.card)
         }
         .contentMargins(.bottom, 90, for: .scrollContent)
-        .nemoListStyle(background: ownBackground)
+        .nemoListStyle(background: ownBackground, rowHeight: 8)
+        .listSectionSpacing(14)
         .navigationDestination(isPresented: $showOccasions) { OccasionsView() }
         .navigationDestination(isPresented: $showInvite) { HouseholdSettingsView() }
     }
@@ -548,13 +551,14 @@ extension MembersView {
         let future = tasks.filter { $0.effectiveDate > today }
         let expanded = showingFuture.contains(key)
         Section {
+            header().frame(maxWidth: .infinity, alignment: .leading).cardRow(.title)
             if todays.isEmpty {
-                EmptyHint(text: "Dnes nic 🎉", symbol: "sun.max")
+                EmptyHint(text: "Dnes nic 🎉", symbol: "sun.max").frame(minHeight: 38).cardRow(.row)
             }
-            ForEach(todays) { TaskRow(occurrence: $0, showDate: $0.effectiveDate != today) }
+            ForEach(todays) { TaskRow(occurrence: $0, showDate: $0.effectiveDate != today).frame(minHeight: 38).cardRow(.row) }
             if expanded {
-                ForEach(future) { TaskRow(occurrence: $0, showDate: true) }
-                if future.isEmpty { EmptyHint(text: "Ani v dalších dnech nic není") }
+                ForEach(future) { TaskRow(occurrence: $0, showDate: true).frame(minHeight: 38).cardRow(.row) }
+                if future.isEmpty { EmptyHint(text: "Ani v dalších dnech nic není").frame(minHeight: 38).cardRow(.row) }
             }
             if todays.isEmpty || expanded {
                 Button {
@@ -565,10 +569,11 @@ extension MembersView {
                     Label(expanded ? "Skrýt budoucí úkoly" : "Zobrazit budoucí úkoly?",
                           systemImage: expanded ? "chevron.up" : "calendar.badge.clock")
                         .font(.subheadline)
+                        .frame(minHeight: 32)
                 }
+                .cardRow(.plain)
             }
-        } header: {
-            header().textCase(nil)
+            CardBottom()
         }
     }
 }
@@ -588,7 +593,7 @@ struct FishMenu: View {
                 .font(.title3)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 2)
-                .background(Theme.brand.opacity(0.15), in: Capsule())
+                .background(Theme.inset, in: Capsule())
         }
         .accessibilityLabel("Poslat rybičku: \(member.displayName)")
         .textCase(nil)

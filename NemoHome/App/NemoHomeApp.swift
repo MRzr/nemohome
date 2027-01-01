@@ -6,20 +6,37 @@ struct NemoHomeApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var store = AppStore()
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage("appearance") private var appearance: Appearance = .system
+
+    init() {
+        Look.registerFonts()
+        Look.applyControlAppearance()
+    }
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            ThemedRoot()
                 .environment(store)
                 .environment(\.locale, CzechFormat.locale)
-                .tint(Theme.brand)
-                .fontDesign(.rounded)
-                .preferredColorScheme(appearance.colorScheme)
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { store.refreshDay() }
+            if phase == .active {
+                Look.shared.refresh()
+                store.refreshDay()
+            }
         }
+    }
+}
+
+/// Colours the whole app by the time of day: morning, day, sunset and night take turns by the clock.
+private struct ThemedRoot: View {
+    @AppStorage("appearance") private var appearance: Appearance = .byTime
+    private static let minute = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        RootView()
+            .tint(Theme.accent)
+            .preferredColorScheme(appearance.colorScheme)
+            .onReceive(Self.minute) { _ in Look.shared.refresh() }
     }
 }
 
@@ -73,11 +90,10 @@ struct RootView: View {
                     Image(systemName: "plus")
                         .font(.title2.weight(.semibold))
                         .symbolEffect(.bounce, value: quickAdd)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.ink)
                         .frame(width: 58, height: 58)
-                        .background(LinearGradient(colors: [Theme.brand, Color(hex: "#FF8FA3")],
-                                                   startPoint: .topLeading, endPoint: .bottomTrailing), in: Circle())
-                        .shadow(color: Theme.brand.opacity(0.35), radius: 10, y: 4)
+                        .background(Theme.peach, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
                 }
                 .accessibilityLabel("Přidat")
                 .padding(.trailing, 20)

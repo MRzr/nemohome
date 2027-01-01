@@ -19,6 +19,15 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.31.0 – Nový vzhled
+
+- Mění se jen vzhled, funkce zůstávají. Nahoře na Dnes je pohyblivá scéna s Nemem, ostatní záložky mají v záhlaví její klidný pruh.
+- Čtyři prostředí (Zátoka, Útes, Jezírko, Horské jezero), výběr v Nastavení › Vzhled › Prostředí. Každé má ráno (od 5), den (od 10), západ slunce (od 18) a noc (od 21); podle hodin se mění i barvy celé aplikace (`Look.swift`).
+- Režim „Podle denní doby“ je výchozí: v noci tmavý, jinak světlý. Kdo si režim dřív vybral sám, tomu zůstává.
+- Návyky na Dnes jsou barevné karty: kolečko splní, klepnutí otevře úpravu, podržení nabídne „Na zítra“ a „Přeskočit“ (dřív přejetí prstem).
+- Scény kreslí `tools/scenes` (viz README tam); v aplikaci je skládá a hýbe s nimi Core Animation (`SceneView.swift`). Při „Omezit pohyb“ scéna stojí.
+- Nadpisy písmem Instrument Serif (licence OFL, v `Resources/Fonts`).
+
 ### Verze 0.30.1 – Pro uklízečku: sbalení a vyprázdnění
 
 - Zkopírováním se nehotové úkoly ze seznamu smažou. Omyl vrátí „Zpět“ v oznámení dole. Část „Hotovo“ zůstává.
