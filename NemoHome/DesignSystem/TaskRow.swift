@@ -12,16 +12,22 @@ struct TaskActions: ViewModifier {
     @State private var addingNote = false
     @State private var noteText = ""
     @State private var confirmDelete = false
+    /// The day picked in the sheet; the task moves once the sheet is gone.
+    @State private var pickedDay: LocalDate?
 
     private var task: TaskItem? { store.task(for: occurrence) }
 
     func body(content: Content) -> some View {
         content
             .contextMenu { menu }
-            .sheet(isPresented: $pickingDate) {
+            // Moving right away would show "Zpět" under a sheet that is still closing and takes the tap.
+            .sheet(isPresented: $pickingDate, onDismiss: {
+                if let day = pickedDay { store.postpone(occurrence, to: day) }
+                pickedDay = nil
+            }) {
                 DatePickSheet(title: "Odložit na", initial: max(store.today, occurrence.effectiveDate).adding(days: 1),
                               earliest: store.today) {
-                    store.postpone(occurrence, to: $0)
+                    pickedDay = $0
                 }
             }
             .sheet(isPresented: $editing) {
