@@ -82,11 +82,12 @@ final class AppStore {
         let canUndo: Bool
     }
 
-    init(inMemory: Bool = false) {
+    /// `testDatabase`: tests give an `inMemory` store a throw-away database.
+    init(inMemory: Bool = false, testDatabase: CoreDataStore? = nil) {
         let today = LocalDate.today()
         self.today = today
         if inMemory {
-            database = nil
+            database = testDatabase
             jsonURL = nil
         } else {
             let url = NemoStorage.stateURL()
@@ -495,7 +496,8 @@ final class AppStore {
         planner = snapshot
         undoSnapshot = nil
         toast = nil
-        save()
+        // Says so: what came back may be out of sight, further down the page.
+        if save() { show("Vráceno zpět", undo: false) }
     }
 
     // MARK: - Lookups
@@ -634,7 +636,9 @@ final class AppStore {
 
     func postpone(_ occ: TaskOccurrence, to date: LocalDate) {
         // Already there: nothing to move, so no message and no "Zpět" either.
-        guard occ.isUndated || occ.effectiveDate != date else { return }
+        // (`occ` may be older than what is stored, so it is looked up again.)
+        let now = planner.occurrence(occ.id) ?? occ
+        guard now.isUndated || now.effectiveDate != date else { return }
         perform("Přesunuto na \(CzechFormat.relative(date, today: today).lowercased())") {
             try $0.postpone(occ.id, to: date, by: me.id)
         }
@@ -645,6 +649,8 @@ final class AppStore {
     }
 
     func setDate(_ occ: TaskOccurrence, to date: LocalDate) {
+        let now = planner.occurrence(occ.id) ?? occ
+        guard now.isUndated || now.effectiveDate != date else { return }
         perform("Připomínka na \(CzechFormat.relative(date, today: today).lowercased())") {
             try $0.setDate(occ.id, to: date, by: me.id)
         }
