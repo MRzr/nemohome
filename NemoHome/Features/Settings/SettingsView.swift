@@ -471,8 +471,14 @@ struct VacationSection: View {
                     confirmEnd = true
                 }
             } else {
-                DatePicker("Od", selection: $start, in: Date()..., displayedComponents: .date)
-                DatePicker("Do", selection: $end, in: start..., displayedComponents: .date)
+                LabeledContent("Od") {
+                    // Its full width, or the year gets cut off ("08.01.20…").
+                    DatePicker("Od", selection: $start, in: Date()..., displayedComponents: .date).labelsHidden().fixedSize()
+                }
+                LabeledContent("Do") {
+                    // Its full width, or the year gets cut off ("08.01.20…").
+                    DatePicker("Do", selection: $end, in: start..., displayedComponents: .date).labelsHidden().fixedSize()
+                }
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Posunout domácí úkoly")
                     Picker("Posunout domácí úkoly", selection: $chores) {

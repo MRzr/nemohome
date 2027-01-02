@@ -79,11 +79,11 @@ struct ShoppingWidgetView: View {
                 let small = family == .accessoryRectangular
                 Text(small ? "🛒 Nákup" : "Nákup").font(small ? .caption.bold() : .widgetSerif(22))
                 Spacer()
-                Text("\(entry.total)").font(small ? .caption.bold() : .widgetSerif(22)).foregroundStyle(.secondary)
+                Text("\(entry.total)").font(small ? .caption.bold() : .widgetSerif(22)).foregroundStyle(WidgetCaption())
             }
             if entry.total == 0 {
                 Spacer()
-                Text("Nic nechybí 🎉").font(.caption).foregroundStyle(.secondary)
+                Text("Nic nechybí 🎉").font(.caption).foregroundStyle(WidgetCaption())
                 Spacer()
             } else if entry.mode == .counts || family == .accessoryRectangular {
                 counts
@@ -123,7 +123,7 @@ struct ShoppingWidgetView: View {
             }
         }
         if flat.count > shown.count {
-            Text("a dalších \(flat.count - shown.count)…").font(.caption2).foregroundStyle(.secondary)
+            Text("a dalších \(flat.count - shown.count)…").font(.caption2).foregroundStyle(WidgetCaption())
         }
         Spacer(minLength: 0)
     }
@@ -136,7 +136,7 @@ struct ShoppingWidgetView: View {
             ForEach(shown, id: \.category) { aisle in
                 HStack(spacing: 6) {
                     Text(aisle.category.emoji).font(.caption)
-                    Text(aisle.category.czech).font(.caption).lineLimit(1)
+                    Text(aisle.category.czech).font(.caption).lineLimit(1).minimumScaleFactor(0.75)
                     Spacer(minLength: 2)
                     Text("\(aisle.items.count)")
                         .font(.caption.bold().monospacedDigit())
