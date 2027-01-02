@@ -7,6 +7,8 @@ import NemoCore
 enum Theme {
     static let corner: CGFloat = 22
     static let smallCorner: CGFloat = 16
+    /// Rows in cards are as tall as a name with labels under it, so lists look even.
+    static let rowHeight: CGFloat = 46
     static let padding: CGFloat = 16
     static let rowSpacing: CGFloat = 10
 

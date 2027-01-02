@@ -175,7 +175,7 @@ struct TodayView: View {
             if !items.isEmpty {
                 Section {
                     CardTitle(emoji: group.emoji, title: group.title).cardRow(.title)
-                    ForEach(items) { row($0).frame(minHeight: 38).cardRow(.row) }
+                    ForEach(items) { row($0).frame(minHeight: Theme.rowHeight).cardRow(.row) }
                     CardBottom()
                 }
             }

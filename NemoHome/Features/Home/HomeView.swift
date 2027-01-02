@@ -599,11 +599,11 @@ extension MembersView {
             }
             .cardRow(todays.isEmpty && !expanded ? .single : .title)
             if !todays.isEmpty || expanded {
-                ForEach(todays) { TaskRow(occurrence: $0, showDate: $0.effectiveDate != today).frame(minHeight: 38).cardRow(.row) }
+                ForEach(todays) { TaskRow(occurrence: $0, showDate: $0.effectiveDate != today).frame(minHeight: Theme.rowHeight).cardRow(.row) }
                 if expanded {
                     Text("Další dny").font(.footnote.weight(.semibold)).foregroundStyle(Theme.muted).cardRow(.plain)
-                    ForEach(future) { TaskRow(occurrence: $0, showDate: true).frame(minHeight: 38).cardRow(.row) }
-                    if future.isEmpty { EmptyHint(text: "Ani v dalších dnech nic není").frame(minHeight: 38).cardRow(.row) }
+                    ForEach(future) { TaskRow(occurrence: $0, showDate: true).frame(minHeight: Theme.rowHeight).cardRow(.row) }
+                    if future.isEmpty { EmptyHint(text: "Ani v dalších dnech nic není").frame(minHeight: Theme.rowHeight).cardRow(.row) }
                 }
                 CardBottom()
             }

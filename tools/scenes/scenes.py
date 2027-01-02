@@ -129,17 +129,17 @@ def zatoka(t,**_):
     x=sky2(t,sx,sy)
     x+=cloud2(226,206,.8,t,.95 if not nt else .55,2)+cloud2(44,236,.55,t,.85 if not nt else .5,6)+cloud2(338,186,.46,t,.8 if not nt else .5,9)
     if not nt: x+=birds(222,dkn(C[4],.3),12)
-    x+=f'<path d="M0 256c40-18 90-10 140-16s100-18 150-4 70 8 100 2v40H0z" fill="{C[6]}"/>'+hill('M0 264c60-22 130-26 200 4h190v30H0z',C[0])
+    x+=f'<path d="M0 250c40 0 90-4 140-10s100-18 150-4 70 2 100 2v46H0z" fill="{C[6]}"/>'+hill('M0 252c60 0 130-14 200 16h190v30H0z',C[0])
     x+=''.join(pine(a,b,h,mix(C[4],C[0],.5)) for a,b,h in [(96,258,18),(108,258,24),(120,259,19),(150,264,16),(160,266,20),(228,272,18),(240,272,24),(252,272,17)])
     i,d=grad((0,C[1]),(1,C[7])); x+=d+f'<path d="M0 272h390v100H0z" fill="url(#{i})"/>'+glit(sx if t!='den' else 250,282,'#fff3cf',.75)+waves(70,300,284,356,14,C[5],.55)
     x+='<g transform="translate(0 0)">'+A('bob',f'<path d="M110 289h34c-3 11-29 11-34 0z" fill="{m("#b5533f")}"/><path d="M110 289h34l-1 3h-32z" fill="{m("#f3d9c0")}"/><path d="M127 252v37" stroke="{m("#6b4030")}" stroke-width="1.800"/><path d="M125 256v30h-15c8-8 13-18 15-30z" fill="{m("#fff8ee")}"/><path d="M129 258c9 8 13 18 13 28h-13z" fill="{m("#f6e2cf")}"/><path d="M127 252l9 3-9 3z" fill="{m("#f08a7a")}"/><path d="M114 300h26M119 304h16" stroke="{m("#b5533f")}" stroke-width="1.800" opacity=".35" stroke-linecap="round"/>',1,3.4)+'</g>'
     x+=leap2(t,166,276,.46,C[5])
     x+=''.join(pine(*a) for a in [(-2,318,70,C[4]),(40,322,58,C[4]),(18,328,86,C[4]),(60,334,66,mix(C[4],C[2],.25)),(84,338,46,C[4]),(386,312,78,C[4]),(364,318,62,C[4])])
-    x+=hill('M0 314c50-4 90 52 196 52s124-68 194-56v122H0z',C[2],.14,.14)+grass(0,390,0,70,lt(C[2],.2),8,2,lambda q:322+46*math.exp(-((q-196)/95)**2)+4)
+    x+=hill('M0 314c50 0 90 52 196 52s124-56 194-56v122H0z',C[2],.14,.14)+grass(0,390,0,70,lt(C[2],.2),8,2,lambda q:322+46*math.exp(-((q-196)/95)**2)+4)
     x+=f'<path d="M334 318c-6 16-34 22-30 40 2 10 10 16 8 30h22c2-16-10-20-10-32 2-16 22-22 20-38z" fill="{m("#ecd9bd")}" opacity=".85"/>'+house2(304,262,.9,t)+''.join(ell(a,b,r,r*.72,c) for a,b,r,c in [(302,318,9,dkn(C[4],.05)),(312,320,7,C[4]),(366,318,10,C[4]),(376,321,8,dkn(C[4],.1))])
     x+=f'<g stroke="{m("#fdf3e4")}" stroke-width="2.200" stroke-linecap="round"><path d="M268 336v13M280 331v13M292 328v13M266 340l28-9M266 345l28-9"/></g>'
     x+=f'<g fill="{m("#a9805f")}"><path d="M150 356h52l4 6h-60z"/><path d="M154 362h3v14h-3zM194 362h3v14h-3z"/></g>'
-    x+=hill('M0 374c90-22 200 20 390-4v70H0z',C[3],.12,.3)+grass(0,390,0,110,lt(C[3],.18),13,5,lambda q:376)+grass(0,390,0,60,dkn(C[3],.25),11,9,lambda q:384)
+    x+=hill('M0 370c70 0 90-6 170-4s150 4 220 4v70H0z',C[3],.12,.3)+grass(0,390,0,110,lt(C[3],.18),13,5,lambda q:376)+grass(0,390,0,60,dkn(C[3],.25),11,9,lambda q:384)
     x+=''.join(flor(a,b,c,t,s_,k) for a,b,c,s_,k in [(18,354,'#f7a9bd',.9,1),(36,344,'#f08a7a',1.05,0),(56,360,'#fff',.8,0),(84,350,'#b9a2ee',1.1,2),(108,362,'#f8c95a',.9,1),(136,364,'#fff',1,0),(222,368,'#b9a2ee',1,2),(246,366,'#f08a7a',.9,1),(272,362,'#f7a9bd',1.1,0),(322,356,'#fff',.9,0),(344,346,'#b9a2ee',1.1,2),(366,350,'#f08a7a',1.1,1),(382,356,'#f8c95a',.9,0)])
     if nt: x+=''.join(A('swim',A('tw',glow(a,b,9,'#ffe98a',.95)+f'<circle cx="{a}" cy="{b}" r="1.500" fill="#fffbe0"/>',q,1.4+q*.2),q*1.7,8) for q,(a,b) in enumerate([(110,338),(60,326),(286,340),(212,374),(344,334),(160,370),(30,372)]))
     else: x+=butterfly(110,330,m('#f3a25c'),1)+butterfly(300,346,m('#b79cf0'),4)
@@ -165,8 +165,8 @@ def jezero(t,**_):
     i,d=grad((0,C[2]),(1,C[7])); x+=d+f'<path d="M0 325h390v110H0z" fill="url(#{i})"/><g opacity=".3"><path d="M66 326 158 398l88-72z" fill="{C[0]}"/><path d="M182 326l74 62 84-62z" fill="{C[0]}"/><path d="M130 376l28 22 26-22-14 4-12-8-14 6z" fill="{C[6]}"/></g>'+glit(sx if t!='den' else 232,332,'#fff3cf',.7)+waves(120,340,334,384,14,C[5],.5,8)
     x+=f'<path d="M104 362h62v5h-62z" fill="{m("#8a6449")}"/><path d="M108 358h56l4 5H104z" fill="{m("#b98d68")}"/><path d="M118 358v5M130 358v5M142 358v5M154 358v5M112 367v16M134 367v16M158 367v16" stroke="{m("#6b4a35")}" stroke-width="2"/>'
     x+=leap2(t,192,296,.47,C[5])
-    x+=hill('M0 336c50-14 88-4 118 24 18 20 24 44 24 70H0z',C[3],.14,.24)+''.join(pine(*a) for a in [(-4,340,86,C[4]),(34,342,66,mix(C[4],C[3],.3)),(14,352,104,C[4])])+house2(58,302,.84,t)+grass(4,126,0,46,lt(C[3],.2),10,3,lambda q:352+max(0,q-70)*.35)+''.join(flor(a,b,c,t,.8,k) for a,b,c,k in [(30,362,'#fff',0),(52,366,'#f7a9bd',2),(84,366,'#f8c95a',0),(108,374,'#fff',0)])
-    x+=hill('M322 430c2-54 28-84 78-92v92z',C[3],.14,.24)+''.join(pine(*a) for a in [(392,362,112,C[4]),(366,372,90,C[4]),(344,384,58,mix(C[4],C[3],.3))])
+    x+=hill('M0 330c50 0 88 2 118 30 18 20 24 44 24 70H0z',C[3],.14,.24)+''.join(pine(*a) for a in [(-4,340,86,C[4]),(34,342,66,mix(C[4],C[3],.3)),(14,352,104,C[4])])+house2(58,302,.84,t)+grass(4,126,0,46,lt(C[3],.2),10,3,lambda q:352+max(0,q-70)*.35)+''.join(flor(a,b,c,t,.8,k) for a,b,c,k in [(30,362,'#fff',0),(52,366,'#f7a9bd',2),(84,366,'#f8c95a',0),(108,374,'#fff',0)])
+    x+=hill('M322 430c2-54 24-88 68-88h10v88z',C[3],.14,.24)+''.join(pine(*a) for a in [(392,362,112,C[4]),(366,372,90,C[4]),(344,384,58,mix(C[4],C[3],.3))])
     x+=''.join(A('sway',f'<path d="M{a} 392q-2-20 {b} -{h}" stroke="{m("#7a9a5a")}" stroke-width="2" fill="none"/><path d="M{a+b} {392-h}v-9" stroke="{m("#8a5a3c")}" stroke-width="4" stroke-linecap="round"/>',a*.3,3) for a,b,h in [(312,3,32),(320,-3,40),(328,4,28),(150,3,26),(157,-2,20)])
     if nt or t=='zapad':
         x+=A('tw',glow(118,344,26,'#ffb050',.8),1,.7)+'<path d="M110 350l16 4M126 350l-16 4" stroke="#5a3a28" stroke-width="3" stroke-linecap="round"/>'+A('flap','<path d="M118 334c6 8 8 16 0 17-8-1-6-9 0-17z" fill="#ff9a45"/><path d="M118 341c3 5 4 9 0 9.500-4-.5-3-4.500 0-9.500z" fill="#ffe07a"/>',.3,.8).replace('k-flap','k-sway')
@@ -186,16 +186,16 @@ def utes(t,strip=False,plain=False):
     i,d=grad((0,C[0]),(.35,C[1]),(1,C[2])); m=lambda c:mix(c,*AMB[t]); nt=t=='noc'
     x=d+f'<rect width="390" height="430" fill="url(#{i})"/>'+''.join(A('tw',f'<path d="M{a} -10h{w}l{q} 380h-{w*2.6:.0f}z" fill="{C[6]}" opacity="{C[7]}"/>',k*1.3,4+k*.7) for k,(a,w,q) in enumerate(dict(rano=[(-10,16,150),(20,24,150),(90,40,170),(160,14,160),(200,26,160)],den=[(70,14,-70),(120,26,-60),(200,18,-20),(262,34,30),(340,20,70)],zapad=[(370,18,-170),(330,30,-170),(250,40,-160),(200,12,-130),(160,20,-130)],noc=[(230,34,10),(290,18,30),(180,12,-10)])[t]))
     if not strip: x+=turtle(318,214,.8,lt(C[3],.1))
-    x+=f'<path d="M0 262c40-34 80-12 110-30s70 4 100-8 60 22 90 6 60-12 90 4v196H0z" fill="{C[3]}"/>'
+    x+=f'<path d="M0 250c40 0 80-14 110-30s70 4 100-8 60 22 90 6 60 4 90 4v208H0z" fill="{C[3]}"/>'
     fc=lt(C[3],.09); x+=''.join(fan(a,b,s_,fc,q) for q,(a,b,s_) in enumerate([(30,290,.8),(150,284,.9),(290,282,.9),(370,290,.8)]))+f'<g fill="{fc}"><path d="M76 290c-2-16 4-24 12-24s12 10 10 24zM204 270c20-10 50-8 62 0-4 6-20 4-26 6l2 14h-12l1-14c-8-2-24 0-27-6z"/></g>'
-    x+=hill('M0 316c70-22 120 12 200-4s130-16 190 4v114H0z',C[4],.06,.2)
+    x+=hill('M0 310c70 0 120 6 200 0s130 6 190 6v114H0z',C[4],.06,.2)
     if not strip:
         R=random.Random(6); x+='<g fill="#fff">'+''.join(A('bob',f'<circle cx="{R.uniform(0,390):.0f}" cy="{R.uniform(150,350):.0f}" r="{R.uniform(.7,1.600):.1f}" opacity=".5"/>',q*.5,4+q%5) for q in range(26))+'</g>'
         if nt: x+=''.join(f'<g>{A("bob",jellyfish(a,b,s_,c),q*1.3,4)}</g>' for q,(a,b,s_,c) in enumerate([(318,196,1,'#a9b4ff'),(150,222,.62,'#f0a6dc'),(74,236,.8,'#8fe0e6'),(360,262,.5,'#f0a6dc')]))
         else: x+=A('drift',''.join(minif(a,b,s_,m(c)) for a,b,s_,c in [(150,226,.55,'#f6c667'),(168,218,.5,'#f6c667'),(172,234,.5,'#f6c667'),(190,226,.55,'#f6c667'),(206,218,.45,'#f6c667')]),4,9)+A('drift',''.join(minif(a,b,s_,m(c)) for a,b,s_,c in [(40,222,.8,'#8fdff0'),(74,210,.6,'#f29a8b')]),9,12)
     tw=lambda a,b,k,c:f'<g transform="translate({a} {b}) scale({k})">{"".join(f"<path d=~M{q} 0V-{h}~ stroke=~{m(c)}~ stroke-width=~11~ stroke-linecap=~round~/><path d=~M{q-2.5} -4V-{h-4}~ stroke=~{lt(m(c),.25)}~ stroke-width=~2.5~ stroke-linecap=~round~/><ellipse cx=~{q}~ cy=~-{h+3}~ rx=~4~ ry=~2.600~ fill=~{dkn(m(c),.45)}~/>" for q,h in [(-12,26),(0,40),(12,20)])}</g>'.replace('~','"')
     x+=weed(20,352,62,m('#5fae95'),0)+weed(36,354,44,m('#4f9a7c'),1)+weed(374,352,58,m('#5fae95'),2)+weed(128,350,40,m('#4f9a7c'),1.600)+fan(66,350,1.15,m('#b58be0'),1)+fan(350,350,1.15,m('#f08f74'),2)+tw(324,350,.7,'#f2c25e')+tw(98,346,.62,'#ef8fa0')
-    i,d=grad((0,lt(C[5],.16)),(1,dkn(C[5],.32))); x+=d+f'<path d="M0 352c90-22 160 14 390-8v86H0z" fill="url(#{i})"/><g stroke="{dkn(C[5],.16)}" stroke-width="1.600" fill="none" stroke-linecap="round" opacity=".6"><path d="M14 372q20-7 40 0t40 0M130 384q18-6 36 0t36 0M288 372q16-6 32 0t34 0M60 396q20-7 40 0M250 396q20-7 40 0t30 0"/></g>'
+    i,d=grad((0,lt(C[5],.16)),(1,dkn(C[5],.32))); x+=d+f'<path d="M0 347c50 0 90-5 150-4s190 1 240 1v86H0z" fill="url(#{i})"/><g stroke="{dkn(C[5],.16)}" stroke-width="1.600" fill="none" stroke-linecap="round" opacity=".6"><path d="M14 372q20-7 40 0t40 0M130 384q18-6 36 0t36 0M288 372q16-6 32 0t34 0M60 396q20-7 40 0M250 396q20-7 40 0t30 0"/></g>'
     br=lambda a,b,r,c:f'<ellipse cx="{a}" cy="{b}" rx="{r}" ry="{r*.7:.1f}" fill="{m(c)}"/><path d="M{a-r*.7:.0f} {b}q{r*.35:.1f} -{r*.5:.1f} {r*.7:.1f} 0t{r*.7:.1f} 0M{a-r*.5:.0f} {b-r*.34:.0f}q{r*.25:.1f} -{r*.35:.1f} {r*.5:.1f} 0t{r*.5:.1f} 0" stroke="{dkn(m(c),.22)}" stroke-width="1.700" fill="none" stroke-linecap="round"/>'
     x+=br(30,360,17,'#e08fb0')+br(366,362,15,'#8fc7a6')+shell(108,362,.8,1,t)+shell(150,368,.6,0,t)+shell(60,378,.75,0,t)+shell(330,378,.8,1,t)+star5(84,380,7,m('#f08a5c'),14)+star5(300,384,6,m('#f5c05e'),-10)
     x+=''.join(ell(a,b,r,r*.6,m(c)) for a,b,r,c in [(128,378,5,'#a9a0b0'),(136,380,3.5,'#8d869c'),(312,366,4,'#a9a0b0'),(16,384,5,'#8d869c'),(372,384,4,'#a9a0b0')])
