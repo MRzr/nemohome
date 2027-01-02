@@ -83,10 +83,15 @@ struct TodayView: View {
     @AppStorage(AppFeature.tips.key) private var tipsOn = true
     @AppStorage(AppFeature.weeklyReport.key) private var weeklyOn = true
     @AppStorage(AppFeature.goals.key) private var goalsOn = true
+    @AppStorage(AppFeature.goalSteps.key) private var goalStepsOn = true
+    @AppStorage(AppFeature.goalLookback.key) private var lookbackOn = true
     @AppStorage(AppFeature.cleaner.key) private var cleanerOn = true
     @State private var selected: LocalDate = .today()
     @State private var showSettings = false
     @State private var showSearch = false
+    /// Kept here, not in the cards: a card disappears once its step is done or its note written.
+    @State private var openGoal: Goal? = nil
+    @State private var lookingBack: LookbackSpan? = nil
     @State private var isWide = false
     @State private var hero = HeroState()
     @State private var nemo = NemoTaps()
@@ -138,6 +143,13 @@ struct TodayView: View {
         let dueGoals = goalsOn ? Goals.due(store.visibleGoals, today: store.today) : []
         if !dueGoals.isEmpty {
             Section { GoalsDueCard(goals: dueGoals).cardRow(.single) }
+        }
+        let steps = goalsOn && goalStepsOn ? Goals.stepsForToday(store.visibleGoals, today: store.today) : []
+        if !steps.isEmpty {
+            Section { GoalStepsCard(steps: steps) { openGoal = $0 }.cardRow(.single) }
+        }
+        if goalsOn && lookbackOn, let lookback = store.waitingLookback {
+            Section { LookbackCard(lookback: lookback) { lookingBack = lookback.span }.cardRow(.single) }
         }
         if weeklyOn && store.showsWeeklyReport {
             Section { WeeklyReportCard(report: store.weeklyReport) { store.closeWeeklyReport() }.cardRow(.single) }
@@ -318,6 +330,12 @@ struct TodayView: View {
             }
             .sheet(isPresented: $showSettings) { SettingsView() }
             .sheet(isPresented: $showSearch) { SearchView() }
+            .sheet(item: $openGoal) { goal in
+                NavigationStack { GoalDetailView(goalID: goal.id).closable() }
+            }
+            .sheet(item: $lookingBack) { span in
+                NavigationStack { GoalLookbackView(span: span).closable() }
+            }
             .onChange(of: store.today) { old, new in
                 if selected == old { selected = new }
             }

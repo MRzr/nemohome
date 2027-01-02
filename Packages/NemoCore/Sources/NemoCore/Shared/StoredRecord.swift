@@ -8,7 +8,7 @@ import Foundation
 /// stays in plain Swift and is fully unit-tested.
 public struct StoredRecord: Hashable, Sendable {
     public enum Kind: String, CaseIterable, Sendable {
-        case household, member, room, category, task, occurrence, event, habit, habitCompletion, settings, nudge, shopping, occasion, loyaltyCard, goal, checkup, checkupPerson, healthInfo, checkupRecipients, togetherDate, cleanerTask
+        case household, member, room, category, task, occurrence, event, habit, habitCompletion, settings, nudge, shopping, occasion, loyaltyCard, goal, checkup, checkupPerson, healthInfo, checkupRecipients, togetherDate, cleanerTask, goalExtras, goalReflection
     }
 
     public var id: UUID
@@ -72,7 +72,11 @@ public enum RecordCodec {
         for item in state.shopping { try add(item, item.id, .shopping, true) }
         for o in state.occasions { try add(o, o.id, .occasion, true) }
         for card in state.loyaltyCards { try add(card, card.id, .loyaltyCard, card.isSharedWithHousehold) }
-        for goal in state.goals { try add(goal, goal.id, .goal, goal.shared) }
+        for goal in state.goals {
+            try add(goal.withoutExtras, goal.id, .goal, goal.shared)
+            if let extras = GoalExtras(goal) { try add(extras, goal.id, .goalExtras, goal.shared) }
+        }
+        for r in state.goalReflections { try add(r, r.id, .goalReflection, false) }
         for c in state.checkups { try add(c, c.id, .checkup, true) }
         for p in state.checkupPersons { try add(p, p.id, .checkupPerson, true) }
         for h in state.healthInfos { try add(h, h.id, .healthInfo, false) }
@@ -102,6 +106,7 @@ public enum RecordCodec {
             habits: decode(Habit.self, .habit).sorted { $0.sortIndex < $1.sortIndex },
             habitCompletions: decode(HabitCompletion.self, .habitCompletion)
                 .sorted { ($0.date, $0.slot, $0.id.uuidString) < ($1.date, $1.slot, $1.id.uuidString) })
+        let extras = Dictionary(decode(GoalExtras.self, .goalExtras).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let settings = decode(NotificationSettings.self, .settings).first ?? NotificationSettings()
         let state = NemoState(planner: planner, household: household,
                               members: decode(HouseholdMember.self, .member).sorted {
@@ -118,7 +123,8 @@ public enum RecordCodec {
                               occasions: decode(Occasion.self, .occasion).sorted { ($0.month, $0.day, $0.name) < ($1.month, $1.day, $1.name) },
                               loyaltyCards: decode(LoyaltyCard.self, .loyaltyCard)
                                   .sorted { ($0.sortIndex, $0.addedAt, $0.id.uuidString) < ($1.sortIndex, $1.addedAt, $1.id.uuidString) },
-                              goals: decode(Goal.self, .goal).sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) },
+                              goals: decode(Goal.self, .goal).map { extras[$0.id]?.applied(to: $0) ?? $0 }
+                                  .sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) },
                               checkups: decode(Checkup.self, .checkup).sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) },
                               checkupPersons: decode(CheckupPerson.self, .checkupPerson).sorted { ($0.name, $0.id.uuidString) < ($1.name, $1.id.uuidString) },
                               healthInfos: decode(HealthInfo.self, .healthInfo).sorted { $0.id.uuidString < $1.id.uuidString },
@@ -126,7 +132,9 @@ public enum RecordCodec {
                                   .sorted { $0.id.uuidString < $1.id.uuidString },
                               togetherDates: decode(TogetherDate.self, .togetherDate).ordered,
                               cleanerTasks: decode(CleanerTask.self, .cleanerTask)
-                                  .sorted { ($0.addedAt, $0.id.uuidString) < ($1.addedAt, $1.id.uuidString) })
+                                  .sorted { ($0.addedAt, $0.id.uuidString) < ($1.addedAt, $1.id.uuidString) },
+                              goalReflections: decode(GoalReflection.self, .goalReflection)
+                                  .sorted { ($0.start, $0.horizon.rawValue) < ($1.start, $1.horizon.rawValue) })
         return (state, skipped)
     }
 
@@ -136,7 +144,11 @@ public enum RecordCodec {
         let oldByKey = Dictionary(old.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
         let newKeys = Set(new.map(\.key))
         let upserts = new.filter { oldByKey[$0.key] != $0 }
-        let deletions = old.filter { !newKeys.contains($0.key) }
+        // iCloud may bring a goal's extras before the goal itself: then they wait, not get deleted.
+        let deletions = old.filter { record in
+            !newKeys.contains(record.key)
+                && !(record.kind == .goalExtras && oldByKey["\(StoredRecord.Kind.goal.rawValue)/\(record.id.uuidString)"] == nil)
+        }
         return RecordChanges(upserts: upserts, deletions: deletions)
     }
 }

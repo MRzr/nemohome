@@ -15,6 +15,7 @@ struct GoalsView: View {
     @State private var reviewing: Goal? = nil
     @State private var filter: Goal.Horizon? = nil
     @State private var showFinished = false
+    @AppStorage(AppFeature.goalLookback.key) private var lookbackOn = true
     /// "Statistika | Předsevzetí" like "Členové | Místnosti" in Domov; opens on Statistika (her wish).
     @State private var page: Page = .statistics
 
@@ -42,6 +43,7 @@ struct GoalsView: View {
                         GoalsEmptyState { editing = $0 }
                     } else {
                         GoalsYearHero(goals: goals, today: today)
+                        if lookbackOn { LookbackEntry() }
 
                         let due = Goals.due(goals, today: today)
                         if !due.isEmpty {
@@ -121,6 +123,7 @@ struct GoalsView: View {
                 }
             }
             .navigationDestination(for: UUID.self) { GoalDetailView(goalID: $0) }
+            .navigationDestination(for: LookbackSpan.self) { GoalLookbackView(span: $0) }
             .toolbar {
                 if !(showsStatisticsButton && page == .statistics) {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -231,6 +234,7 @@ private struct HeroChip: View {
 
 /// The goal's tile: colour gradient, icon, ring, pace and a bar of progress vs. time.
 struct GoalCard: View {
+    @AppStorage(AppFeature.goalSplit.key) private var splitOn = true
     let goal: Goal
     let today: LocalDate
 
@@ -256,7 +260,7 @@ struct GoalCard: View {
                 }
                 .frame(width: 48, height: 48)
             }
-            ProgressVsTimeBar(progress: goal.progress, elapsed: goal.elapsed(on: today))
+            ProgressVsTimeBar(progress: goal.progress, elapsed: goal.expected(on: today))
             HStack {
                 Text("\(pace.emoji) \(pace.czech)")
                     .font(.caption.weight(.semibold))
@@ -267,6 +271,10 @@ struct GoalCard: View {
                 Text(goal.progressText)
                     .font(.caption)
                     .opacity(0.9)
+            }
+            if splitOn, !goal.isFinished, let part = goal.split(on: today)?.current {
+                Label("\(part.label.capitalizedFirst): \(part.text(unit: goal.unit))", systemImage: part.isMet ? "checkmark.circle.fill" : "flag.fill")
+                    .font(.caption.weight(.semibold))
             }
             Text(nextLine)
                 .font(.caption2)
@@ -313,7 +321,7 @@ struct ProgressVsTimeBar: View {
             }
         }
         .frame(height: 10)
-        .accessibilityLabel("Hotovo \(Int(progress * 100)) %, uplynulo \(Int(elapsed * 100)) % času")
+        .accessibilityLabel("Hotovo \(Int(progress * 100)) %, podle plánu \(Int(elapsed * 100)) %")
     }
 }
 
@@ -432,6 +440,9 @@ struct GoalDetailView: View {
     @State private var checkingIn: Goal? = nil
     @State private var reviewing: Goal? = nil
     @State private var confirmDelete = false
+    /// The step whose date is being picked.
+    @State private var dating: Goal.Milestone? = nil
+    @AppStorage(AppFeature.goalSplit.key) private var splitOn = true
 
     var body: some View {
         if let goal = store.goals.first(where: { $0.id == goalID }) {
@@ -450,7 +461,7 @@ struct GoalDetailView: View {
                 if !goal.why.isEmpty {
                     Card {
                         HStack(alignment: .top, spacing: 10) {
-                            Image(systemName: "quote.opening").foregroundStyle(goal.color)
+                            Image(systemName: "quote.opening").foregroundStyle(goal.color.readable)
                             Text(goal.why).font(.body.italic())
                         }
                     }
@@ -488,6 +499,10 @@ struct GoalDetailView: View {
                     }
                 }
 
+                if splitOn, !goal.isFinished, let split = goal.split(on: today) {
+                    GoalSplitCard(goal: goal, split: split)
+                }
+
                 if goal.checkIns.count >= 1 {
                     Card {
                         VStack(alignment: .leading, spacing: 10) {
@@ -505,6 +520,7 @@ struct GoalDetailView: View {
                             SectionHeader(title: "Kroky", symbol: "list.bullet", color: goal.color,
                                           trailing: "\(goal.milestones.filter(\.isDone).count)/\(goal.milestones.count)")
                             ForEach(goal.milestones) { milestone in
+                                HStack(spacing: 10) {
                                 Button { toggle(milestone, in: goal) } label: {
                                     HStack(spacing: 10) {
                                         Image(systemName: milestone.isDone ? "checkmark.circle.fill" : "circle")
@@ -514,7 +530,8 @@ struct GoalDetailView: View {
                                         Text(milestone.title)
                                             .strikethrough(milestone.isDone)
                                             .foregroundStyle(milestone.isDone ? .secondary : .primary)
-                                        Spacer()
+                                            .multilineTextAlignment(.leading)
+                                        Spacer(minLength: 0)
                                         if let done = milestone.doneOn {
                                             Text(CzechFormat.shortDate(done)).font(.caption).foregroundStyle(.secondary)
                                         }
@@ -522,6 +539,11 @@ struct GoalDetailView: View {
                                     .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
+                                if !milestone.isDone && !goal.isFinished {
+                                    StepDateButton(due: milestone.dueOn, color: goal.color) { dating = milestone }
+                                }
+                                }
+                                .frame(minHeight: 36)
                                 .disabled(goal.isFinished)
                             }
                         }
@@ -532,19 +554,7 @@ struct GoalDetailView: View {
                     Card {
                         VStack(alignment: .leading, spacing: 10) {
                             SectionHeader(title: "Jak se dařilo", symbol: "heart.text.square.fill", color: goal.color)
-                            let top = goal.feelingCounts.prefix(6)
-                            let most = top.first?.count ?? 1
-                            ForEach(Array(top), id: \.tag) { item in
-                                HStack(spacing: 10) {
-                                    Text(item.tag).font(.subheadline).frame(width: 190, alignment: .leading)
-                                    GeometryReader { geo in
-                                        Capsule().fill(goal.color.gradient)
-                                            .frame(width: max(8, geo.size.width * CGFloat(item.count) / CGFloat(most)))
-                                    }
-                                    .frame(height: 10)
-                                    Text("\(item.count)×").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                                }
-                            }
+                            TagBars(items: goal.feelingCounts.prefix(6).map { .init(tag: $0.tag, count: $0.count) }, color: goal.color)
                         }
                     }
                 }
@@ -570,7 +580,7 @@ struct GoalDetailView: View {
                                         if let entryTags = entry.tags, !entryTags.isEmpty {
                                             Text(entryTags.joined(separator: " · "))
                                                 .font(.caption)
-                                                .foregroundStyle(goal.color)
+                                                .foregroundStyle(goal.color.readable)
                                         }
                                         if !entry.note.isEmpty {
                                             Text(entry.note).font(.caption).foregroundStyle(.secondary)
@@ -598,6 +608,9 @@ struct GoalDetailView: View {
                 Button("Upravit") { editing = goal }
             }
         }
+        .sheet(item: $dating) { step in
+            StepDateSheet(goal: goal, step: step) { setDate($0, of: step, in: goal) }
+        }
         .confirmationDialog("Smazat „\(goal.title)“ i se všemi check-iny?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Smazat", role: .destructive) {
                 store.deleteGoal(goal)
@@ -607,6 +620,13 @@ struct GoalDetailView: View {
         .sheet(item: $editing) { GoalEditor(goal: $0) }
         .sheet(item: $checkingIn) { GoalCheckInSheet(goal: $0) }
         .sheet(item: $reviewing) { GoalReviewSheet(goal: $0) }
+    }
+
+    private func setDate(_ day: LocalDate?, of milestone: Goal.Milestone, in goal: Goal) {
+        var g = goal
+        guard let i = g.milestones.firstIndex(where: { $0.id == milestone.id }) else { return }
+        g.milestones[i].dueOn = day
+        store.saveGoal(g)
     }
 
     private func toggle(_ milestone: Goal.Milestone, in goal: Goal) {
@@ -629,11 +649,11 @@ private struct GoalChart: View {
                 ForEach(Array(points.enumerated()), id: \.offset) { _, point in
                     LineMark(x: .value("Den", point.0.startOfDay()), y: .value("Hodnota", point.1),
                              series: .value("Řada", "Skutečnost"))
-                        .foregroundStyle(goal.color)
+                        .foregroundStyle(goal.color.readable)
                         .interpolationMethod(.monotone)
                         .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
                     PointMark(x: .value("Den", point.0.startOfDay()), y: .value("Hodnota", point.1))
-                        .foregroundStyle(goal.color)
+                        .foregroundStyle(goal.color.readable)
                 }
                 LineMark(x: .value("Den", goal.startsOn.startOfDay()), y: .value("Hodnota", goal.startValue),
                          series: .value("Řada", "Plán"))
@@ -721,7 +741,7 @@ struct GoalCheckInSheet: View {
                                     Button { value += 1 } label: { Image(systemName: "plus.circle.fill") }
                                 }
                                 .font(.largeTitle)
-                                .foregroundStyle(goal.color)
+                                .foregroundStyle(goal.color.readable)
                                 Text("z \(Goal.format(goal.target ?? 0)) \(goal.unit) · minule \(Goal.format(goal.currentValue))")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
@@ -867,7 +887,7 @@ struct GoalReviewSheet: View {
                                     Text("Nemo by řekl").font(.caption).foregroundStyle(.secondary)
                                 }
                                 Image(systemName: outcome == option ? "checkmark.circle.fill" : "circle")
-                                    .foregroundStyle(outcome == option ? goal.color : .secondary)
+                                    .foregroundStyle(outcome == option ? goal.color.readable : .secondary)
                                     .font(.title3)
                             }
                             .padding(14)
@@ -927,6 +947,9 @@ struct GoalEditor: View {
     @State private var nextPeriod = false
     @State private var newStep = ""
     @State private var pickingSymbol = false
+    /// The step whose date is being picked.
+    @State private var dating: Goal.Milestone? = nil
+    @AppStorage(AppFeature.goalSplit.key) private var splitOn = true
     /// Once an icon is picked by hand, the title no longer changes it.
     @State private var chosenByHand = false
 
@@ -1044,7 +1067,12 @@ struct GoalEditor: View {
                     }
                     if goal.measure == .milestones {
                         ForEach($goal.milestones) { $step in
-                            TextField("Krok", text: $step.title)
+                            HStack(spacing: 10) {
+                                TextField("Krok", text: $step.title)
+                                if !step.isDone {
+                                    StepDateButton(due: step.dueOn, color: goal.color) { dating = step }
+                                }
+                            }
                         }
                         .onDelete { goal.milestones.remove(atOffsets: $0) }
                         .onMove { goal.milestones.move(fromOffsets: $0, toOffset: $1) }
@@ -1058,7 +1086,7 @@ struct GoalEditor: View {
                 } header: {
                     Text("Jak měřit")
                 } footer: {
-                    Text(goal.measure.detail)
+                    Text(measureFooter)
                 }
 
                 if store.members.count > 1 {
@@ -1086,6 +1114,11 @@ struct GoalEditor: View {
             }
             .onChange(of: goal.horizon) { _, _ in if isNew { setPeriod() } }
             .onChange(of: nextPeriod) { _, _ in setPeriod() }
+            .sheet(item: $dating) { step in
+                StepDateSheet(goal: goal, step: step) { day in
+                    if let i = goal.milestones.firstIndex(where: { $0.id == step.id }) { goal.milestones[i].dueOn = day }
+                }
+            }
         }
     }
 
@@ -1095,6 +1128,13 @@ struct GoalEditor: View {
         case .milestones: return !goal.milestones.isEmpty || !newStep.trimmingCharacters(in: .whitespaces).isEmpty
         case .feeling: return true
         }
+    }
+
+    private var measureFooter: String {
+        if goal.measure == .milestones { return goal.measure.detail + ". Krok s termínem se ukáže na Dnes." }
+        guard splitOn, let split = goal.split(on: max(store.today, goal.startsOn)) else { return goal.measure.detail }
+        let rest = split.parts.filter { $0.state != .past }.map { Goal.format($0.planned) }.joined(separator: " + ")
+        return "Nemo to rozdělí na \(goal.horizon == .year ? "čtvrtletí" : "měsíce"): \(rest). Když se zpozdíš, zbytek přepočítá."
     }
 
     private var thisLabel: String {
@@ -1177,7 +1217,7 @@ struct GoalsDueCard: View {
                         Spacer()
                         Text(review ? "Vyhodnotit" : "Check-in")
                             .font(.caption.weight(.bold))
-                            .foregroundStyle(goal.color)
+                            .foregroundStyle(goal.color.readable)
                     }
                     .contentShape(Rectangle())
                 }

@@ -26,6 +26,8 @@ final class AppStore {
     /// Birthdays, name days and anniversaries.
     var occasions: [Occasion] = []
     var loyaltyCards: [LoyaltyCard] = []
+    /// Looks back closed on Today without writing anything (this iPhone only).
+    private var closedLookbacks = Set(UserDefaults.standard.stringArray(forKey: "closedGoalLookbacks") ?? [])
     /// Resolutions and long-term goals.
     var goals: [Goal] = []
     /// Preventive check-ups, the extra people they are for (a child) and private health details.
@@ -38,6 +40,8 @@ final class AppStore {
     var togetherDates: [TogetherDate] = []
     /// The separate list for the cleaner; never part of chores or statistics.
     var cleanerTasks: [CleanerTask] = []
+    /// "Co si vzít dál" from the looks back at the goals.
+    var goalReflections: [GoalReflection] = []
     /// Set by a tap on a "you're at the shop" notification: that card is shown full screen.
     var openCardID: UUID?
     /// Set by a tap on a goal's check-in notification: its check-in sheet opens.
@@ -133,6 +137,7 @@ final class AppStore {
         checkupRecipients = state.checkupRecipients
         togetherDates = state.togetherDates
         cleanerTasks = state.cleanerTasks
+        goalReflections = state.goalReflections
 
         // 0.10: telling you when someone else finishes a household chore is on by default.
         if !UserDefaults.standard.bool(forKey: "sharedChangesOn10") {
@@ -204,7 +209,7 @@ final class AppStore {
                   nudges: nudges.filter { $0.isFresh() }, shopping: shopping, occasions: occasions,
                   loyaltyCards: loyaltyCards, goals: goals, checkups: checkups, checkupPersons: checkupPersons,
                   healthInfos: healthInfos, checkupRecipients: checkupRecipients,
-                  togetherDates: togetherDates, cleanerTasks: cleanerTasks)
+                  togetherDates: togetherDates, cleanerTasks: cleanerTasks, goalReflections: goalReflections)
     }
 
     @discardableResult
@@ -305,6 +310,7 @@ final class AppStore {
         checkupRecipients = state.checkupRecipients
         togetherDates = state.togetherDates
         cleanerTasks = state.cleanerTasks
+        goalReflections = state.goalReflections
         // What someone else did in the shared household (arrives through iCloud).
         // (Not when a whole household just arrived after joining: that isn't news, it's everything.)
         if before.household.id == state.household.id {
@@ -420,6 +426,7 @@ final class AppStore {
         checkupRecipients = state.checkupRecipients
         togetherDates = state.togetherDates
         cleanerTasks = state.cleanerTasks
+        goalReflections = state.goalReflections
     }
 
     /// 0.26.11: profiles with the same name (Matěj twice after joining) become one. Everything the
@@ -1509,6 +1516,7 @@ final class AppStore {
     func finishGoal(_ goal: Goal, outcome: Goal.Outcome, continueNext: Bool) {
         guard let i = goals.firstIndex(where: { $0.id == goal.id }) else { return }
         goals[i].outcome = outcome
+        goals[i].finishedOn = today < goals[i].endsOn ? today : nil
         if continueNext {
             var next = goals[i].continued(today: today, keepValue: goals[i].unit.lowercased() == "kč")
             next.createdAt = Date()
@@ -1523,6 +1531,54 @@ final class AppStore {
     func reopenGoal(_ goal: Goal) {
         guard let i = goals.firstIndex(where: { $0.id == goal.id }) else { return }
         goals[i].outcome = nil
+        goals[i].finishedOn = nil
+        save()
+    }
+
+    /// Ticks off a step from Today, with "Zpět".
+    func completeStep(_ stepID: UUID, of goalID: UUID) {
+        setStep(stepID, of: goalID, doneOn: today)
+        successTick += 1
+        guard let goal = goals.first(where: { $0.id == goalID }) else { return }
+        show(goal.pace(on: today) == .achieved ? "🏆 Cíl splněn: \(goal.title)!" : "\(Whimsy.cheer()) Krok hotový") { [weak self] in
+            self?.setStep(stepID, of: goalID, doneOn: nil)
+        }
+    }
+
+    private func setStep(_ stepID: UUID, of goalID: UUID, doneOn day: LocalDate?) {
+        guard let i = goals.firstIndex(where: { $0.id == goalID }),
+              let j = goals[i].milestones.firstIndex(where: { $0.id == stepID }) else { return }
+        goals[i].milestones[j].doneOn = day
+        save()
+    }
+
+    // MARK: - Looking back at the goals
+
+    func goalLookback(_ span: LookbackSpan) -> GoalLookback {
+        GoalLookback.build(visibleGoals, span: span, today: today, memberIDs: myMemberIDs)
+    }
+
+    /// Last month or last year, until something is written there or the card is closed.
+    var waitingLookback: GoalLookback? {
+        GoalLookback.waiting(visibleGoals, reflections: goalReflections, closed: closedLookbacks, today: today,
+                             memberIDs: myMemberIDs)
+    }
+
+    func closeLookback(_ span: LookbackSpan) {
+        closedLookbacks.insert(span.key)
+        UserDefaults.standard.set(closedLookbacks.sorted(), forKey: "closedGoalLookbacks")
+    }
+
+    func reflection(for span: LookbackSpan) -> String {
+        goalReflections.first { $0.span == span }?.text ?? ""
+    }
+
+    /// An empty text removes it.
+    func saveReflection(_ text: String, for span: LookbackSpan) {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text != reflection(for: span) else { return }
+        goalReflections.removeAll { $0.span == span }
+        if !text.isEmpty { goalReflections.append(GoalReflection(span: span, text: text)) }
         save()
     }
 
@@ -1570,15 +1626,14 @@ final class AppStore {
             UserDefaults.standard.set(true, forKey: "checkupTable0253")
             if checkups.isEmpty { fillInFamilyTable(); changed = true }
         }
-        let members = members
+        let active = members.filter { $0.status != .removed }.map(\.id)
         let recipients = checkupRecipients
         let names = checkupReminderNames
         let name: (UUID) -> String? = { names[$0] }
         let synced = Checkups.syncReminders(&checkups, planner: &planner, today: today,
                                             personName: name,
                                             assignees: { id in
-                                                CheckupRecipients.members(for: id, in: recipients,
-                                                                          isMember: members.contains { $0.id == id })
+                                                CheckupRecipients.members(for: id, in: recipients, active: active)
                                             },
                                             actor: me.id)
         return changed || synced
@@ -1620,7 +1675,8 @@ final class AppStore {
 
     /// The NEMO users a person's check-up reminders go to (empty = everyone).
     func checkupRecipientIDs(for personID: UUID) -> [UUID] {
-        CheckupRecipients.members(for: personID, in: checkupRecipients, isMember: members.contains { $0.id == personID })
+        CheckupRecipients.members(for: personID, in: checkupRecipients,
+                                  active: members.filter { $0.status != .removed }.map(\.id))
     }
 
     /// Chooses who gets a person's reminders; open reminders follow right away.

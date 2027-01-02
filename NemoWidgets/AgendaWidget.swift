@@ -101,7 +101,7 @@ struct AgendaWidget: Widget {
 // MARK: - Views
 
 struct AgendaWidgetView: View {
-    @Environment(\.widgetFamily) private var family
+    @Environment(\.shownFamily) private var family
     let entry: AgendaEntry
 
     var body: some View {

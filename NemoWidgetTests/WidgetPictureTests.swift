@@ -64,7 +64,7 @@ final class WidgetPictureTests: XCTestCase {
             .frame(width: size.width, height: size.height)
             .background(LinearGradient(colors: [look.top, look.bottom], startPoint: .top, endPoint: .bottom))
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .environment(\.widgetFamily, family)
+            .environment(\.pictureFamily, family)
             .environment(\.colorScheme, look.scheme)
             .environment(\.locale, Locale(identifier: "cs_CZ"))
         let renderer = ImageRenderer(content: picture)
@@ -72,7 +72,7 @@ final class WidgetPictureTests: XCTestCase {
         guard let image = renderer.uiImage else { return XCTFail("Nothing drawn: \(name)") }
         let attachment = XCTAttachment(image: image)
         attachment.name = name
-        attachment.lifetime = .keepAlways
+        attachment.lifetime = XCTAttachment.Lifetime.keepAlways
         add(attachment)
     }
 }

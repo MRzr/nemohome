@@ -25,7 +25,7 @@ extension View {
 }
 
 private struct WidgetLookModifier: ViewModifier {
-    @Environment(\.widgetFamily) private var family
+    @Environment(\.shownFamily) private var family
     let look: WidgetLook
 
     private var onLockScreen: Bool {
@@ -52,4 +52,20 @@ private struct WidgetLookModifier: ViewModifier {
 extension Font {
     /// The app's heading font (Instrument Serif, listed in the widgets' Info.plist).
     static func widgetSerif(_ size: CGFloat) -> Font { .custom("InstrumentSerif-Regular", size: size) }
+}
+
+/// WidgetKit's `widgetFamily` is read-only, so the tests that draw the widgets set the size through `pictureFamily`.
+private struct PictureFamilyKey: EnvironmentKey {
+    static var defaultValue: WidgetFamily? { nil }
+}
+
+extension EnvironmentValues {
+    /// Set only when a widget is drawn outside WidgetKit.
+    var pictureFamily: WidgetFamily? {
+        get { self[PictureFamilyKey.self] }
+        set { self[PictureFamilyKey.self] = newValue }
+    }
+
+    /// The size the widget is drawn in.
+    var shownFamily: WidgetFamily { pictureFamily ?? widgetFamily }
 }

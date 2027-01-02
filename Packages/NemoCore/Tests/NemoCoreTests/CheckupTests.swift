@@ -4,10 +4,11 @@ import XCTest
 final class CheckupTests: XCTestCase {
     let viki = UUID()
     let matej = UUID()
+    let bara = UUID()
 
     func names(_ id: UUID) -> String? { id == viki ? "Viki" : id == matej ? "Matěj" : nil }
     var recipients: [CheckupRecipients] = []
-    func assignees(_ id: UUID) -> [UUID] { CheckupRecipients.members(for: id, in: recipients, isMember: id == matej) }
+    func assignees(_ id: UUID) -> [UUID] { CheckupRecipients.members(for: id, in: recipients, active: [matej, bara]) }
 
     func hygiene(last: LocalDate = LocalDate(2026, 3, 15), months: Int = 6) -> Checkup {
         Checkup(personID: viki, doctor: "Dentální hygiena", title: "Dentální hygiena", lastDate: last, intervalMonths: months)
@@ -261,8 +262,44 @@ final class CheckupTests: XCTestCase {
         XCTAssertEqual(CheckupFamilyTable.checkups(household: h) { $0 == "matej" ? nil : ids[$0] }.count, 12)
     }
 
+    /// 3/2026 + 6 months: due in 9/2026, overdue from 10/2026.
+    func testOverdueCheckupIsRemindedAgainEveryMonth() throws {
+        var checkups = [hygiene()]
+        var planner = emptyPlanner()
+        func day(_ d: LocalDate) -> Date { d.at(hour: 12, minute: 0) }
+        _ = sync(&checkups, &planner, LocalDate(2026, 8, 15))
+        try planner.complete(planner.undatedOccurrences[0].id, on: LocalDate(2026, 8, 16), by: nil, now: day(LocalDate(2026, 8, 16)))
+        // Still time: quiet.
+        XCTAssertFalse(sync(&checkups, &planner, LocalDate(2026, 9, 30)))
+        // The month has passed without a visit: back, once.
+        XCTAssertTrue(sync(&checkups, &planner, LocalDate(2026, 10, 1)))
+        XCTAssertEqual(planner.undatedOccurrences.count, 1)
+        XCTAssertFalse(sync(&checkups, &planner, LocalDate(2026, 10, 2)))
+        // Deleted: quiet until the next month.
+        try planner.deleteTask(XCTUnwrap(checkups[0].reminderTaskID), now: day(LocalDate(2026, 10, 5)))
+        XCTAssertFalse(sync(&checkups, &planner, LocalDate(2026, 10, 31)))
+        XCTAssertTrue(sync(&checkups, &planner, LocalDate(2026, 11, 1)))
+        XCTAssertEqual(planner.undatedOccurrences.count, 1)
+        // The visit is recorded: the reminder goes away.
+        checkups[0].markDone(on: LocalDate(2026, 11, 10))
+        XCTAssertTrue(sync(&checkups, &planner, LocalDate(2026, 11, 10)))
+        XCTAssertTrue(planner.undatedOccurrences.isEmpty)
+    }
+
+    func testColouredTextIsReadable() {
+        // Yellow, orange, pink, turquoise, blue and the postponed label of both modes.
+        let colors: [Contrast.RGB] = [(1, 0.8, 0), (0.91, 0.64, 0.23), (0.96, 0.71, 0.31), (0.95, 0.55, 0.7), (0.13, 0.71, 0.65), (0.3, 0.6, 0.96)]
+        for c in colors {
+            for dark in [false, true] {
+                let base = dark ? Contrast.darkSurface : Contrast.lightSurface
+                XCTAssertGreaterThanOrEqual(Contrast.ratio(Contrast.readable(c, dark: dark), base), 4.5)
+            }
+        }
+        // What is readable already stays as it is.
+        XCTAssertEqual(Contrast.readable((0.2, 0.1, 0.1), dark: false).r, 0.2)
+    }
+
     func testRecipientsChooseWhoGetsTheReminder() throws {
-        let bara = UUID()
         var checkups = [hygiene()]
         var planner = emptyPlanner()
         // Viki isn't a member: by default everyone.
@@ -283,9 +320,11 @@ final class CheckupTests: XCTestCase {
 
     func testRecipientsDefaults() {
         let m = UUID()
-        XCTAssertEqual(CheckupRecipients.members(for: m, in: [], isMember: true), [m])
-        XCTAssertEqual(CheckupRecipients.members(for: m, in: [], isMember: false), [])
-        XCTAssertEqual(CheckupRecipients.members(for: m, in: [CheckupRecipients(id: m, memberIDs: [])], isMember: true), [])
+        XCTAssertEqual(CheckupRecipients.members(for: m, in: [], active: [m]), [m])
+        XCTAssertEqual(CheckupRecipients.members(for: m, in: [], active: []), [])
+        XCTAssertEqual(CheckupRecipients.members(for: m, in: [CheckupRecipients(id: m, memberIDs: [])], active: [m]), [])
+        // Someone who left the household: everyone gets it, not nobody.
+        XCTAssertEqual(CheckupRecipients.members(for: viki, in: [CheckupRecipients(id: viki, memberIDs: [m])], active: [bara]), [])
     }
 
     func testSeededChildIsTheSameOnEveryPhone() {

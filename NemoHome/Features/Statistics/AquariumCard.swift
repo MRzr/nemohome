@@ -29,7 +29,7 @@ struct AquariumCard: View {
                 Label(moodText(state, night: night),
                       systemImage: night ? "moon.stars.fill" : (state.health >= 0.45 ? "sparkles" : "drop.degreesign"))
                     .font(.subheadline)
-                    .foregroundStyle(state.health >= 0.45 ? Theme.sea : Color(hex: "#7A8B3C"))
+                    .foregroundStyle(state.health >= 0.45 ? Theme.sea.readable : Color(hex: "#7A8B3C").readable)
                 AquariumTank(state: state)
                     .frame(height: 230)
                     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))

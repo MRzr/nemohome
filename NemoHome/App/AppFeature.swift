@@ -5,7 +5,7 @@ import NemoCore
 /// Parts of the app each person can switch off in Settings › Funkce (on this iPhone only).
 /// Every new feature gets its own switch here.
 enum AppFeature: String, CaseIterable, Identifiable {
-    case shopping, shoppingSale, shopWidget, listImport, cloudDictation, loyaltyCards, goals, occasions, together, cleaner, checkups, challenges, aquarium, shakeAquarium, weeklyReport, tips, autoBackup
+    case shopping, shoppingSale, shopWidget, listImport, cloudDictation, loyaltyCards, goals, goalSplit, goalSteps, goalLookback, occasions, together, cleaner, checkups, challenges, aquarium, shakeAquarium, weeklyReport, tips, autoBackup
 
     var id: String { rawValue }
     /// The UserDefaults key, for @AppStorage.
@@ -20,6 +20,9 @@ enum AppFeature: String, CaseIterable, Identifiable {
         case .cloudDictation: return "Diktování přes Claude"
         case .loyaltyCards: return "Věrnostní karty"
         case .goals: return "Cíle a předsevzetí"
+        case .goalSplit: return "Rozdělení cíle na části"
+        case .goalSteps: return "Kroky cílů na Dnes"
+        case .goalLookback: return "Ohlédnutí za měsícem a rokem"
         case .occasions: return "Narozeniny a výročí"
         case .together: return "Dny spolu"
         case .cleaner: return "Pro uklízečku"
@@ -42,6 +45,9 @@ enum AppFeature: String, CaseIterable, Identifiable {
         case .cloudDictation: return "waveform.badge.magnifyingglass"
         case .loyaltyCards: return "wallet.pass.fill"
         case .goals: return "target"
+        case .goalSplit: return "chart.pie.fill"
+        case .goalSteps: return "flag.fill"
+        case .goalLookback: return "binoculars.fill"
         case .occasions: return "gift.fill"
         case .together: return "heart.fill"
         case .cleaner: return "bubbles.and.sparkles.fill"
@@ -64,6 +70,9 @@ enum AppFeature: String, CaseIterable, Identifiable {
         case .cloudDictation: return "Nadiktovaný nákup upraví Claude v cloudu a u neznámých položek odhadne oddělení a ikonku (když iPhone nemá Apple Intelligence). Potřebuje API klíč níže."
         case .loyaltyCards: return "Karty a upozornění u obchodu. Bez nákupního seznamu mají vlastní záložku."
         case .goals: return "Záložka Cíle, check-in na Dnes a jeho připomenutí."
+        case .goalSplit: return "Roční číslo rozdělí Nemo na čtvrtletí, čtvrtletní na měsíce. Co se nestihne, rozpočítá do zbytku."
+        case .goalSteps: return "Nejbližší krok s termínem se ukáže na Dnes."
+        case .goalLookback: return "Co vyšlo, co nejčastěji bránilo a co si vzít dál. V Cílech a na začátku měsíce i na Dnes."
         case .occasions: return "Karta na Dnes, seznam v Domově a připomenutí."
         case .together: return "Kolik dní jste spolu a kolik v manželství. V Další a jako widget na ploše i zamčené obrazovce."
         case .cleaner: return "Samostatný seznam na Dnes pod úkoly doma, který jde jedním klepnutím zkopírovat. Do statistik se nepočítá."

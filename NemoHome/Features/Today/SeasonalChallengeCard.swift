@@ -14,7 +14,7 @@ struct SeasonalChallengeCard: View {
             HStack(spacing: 8) {
                 Text(challenge.emoji).font(.title2)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Sezónní výzva").font(.caption.weight(.semibold)).foregroundStyle(Theme.brand)
+                    Text("Sezónní výzva").font(.caption.weight(.semibold)).foregroundStyle(Theme.brand.readable)
                     Text(challenge.title).font(.headline)
                 }
             }
@@ -46,7 +46,7 @@ struct SeasonalChallengeCard: View {
                     }
                     .font(.caption.weight(.medium))
                     .buttonStyle(.plain)
-                    .foregroundStyle(Theme.brand)
+                    .foregroundStyle(Theme.brand.readable)
                 }
             }
             HStack {

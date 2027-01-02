@@ -132,11 +132,15 @@ public struct Goal: Identifiable, Codable, Hashable, Sendable {
         public var id: UUID
         public var title: String
         public var doneOn: LocalDate?
+        /// Optional date to have it done by; the nearest one shows on Today.
+        /// Stored apart from the goal, see `GoalExtras`.
+        public var dueOn: LocalDate?
 
-        public init(id: UUID = UUID(), title: String, doneOn: LocalDate? = nil) {
+        public init(id: UUID = UUID(), title: String, doneOn: LocalDate? = nil, dueOn: LocalDate? = nil) {
             self.id = id
             self.title = title
             self.doneOn = doneOn
+            self.dueOn = dueOn
         }
 
         public var isDone: Bool { doneOn != nil }
@@ -216,6 +220,9 @@ public struct Goal: Identifiable, Codable, Hashable, Sendable {
     public var createdAt: Date
     /// Set at the final review; a goal with an outcome is finished.
     public var outcome: Outcome?
+    /// The day of the final review when it came before `endsOn` (else the goal counts as finished
+    /// on `endsOn`). Stored apart from the goal, see `GoalExtras`.
+    public var finishedOn: LocalDate?
 
     public init(id: UUID = UUID(), title: String, symbol: String = "target", colorHex: String = "#F28C38",
                 why: String = "", horizon: Horizon = .year, startsOn: LocalDate, endsOn: LocalDate,
@@ -281,6 +288,15 @@ public struct Goal: Identifiable, Codable, Hashable, Sendable {
         return min(1, max(0, Double(done) / Double(total)))
     }
 
+    /// 0…1: where the goal should be by `day`. Time passed, except for steps with dates: those
+    /// are expected only once their own date is over.
+    public func expected(on day: LocalDate) -> Double {
+        guard measure == .milestones, milestones.contains(where: { $0.dueOn != nil }) else { return elapsed(on: day) }
+        let even = elapsed(on: day)
+        let sum = milestones.map { step in step.dueOn.map { $0 < day ? 1 : 0 } ?? even }.reduce(0, +)
+        return sum / Double(milestones.count)
+    }
+
     public func pace(on day: LocalDate) -> Pace {
         if let outcome { return outcome == .missed ? .missed : .achieved }
         if measure != .feeling && progress >= 1 { return .achieved }
@@ -289,7 +305,7 @@ public struct Goal: Identifiable, Codable, Hashable, Sendable {
             guard let mood = lastCheckIn?.mood else { return .notStarted }
             return mood >= 5 ? .ahead : (mood >= 3 ? .onTrack : .behind)
         }
-        let difference = progress - elapsed(on: day)
+        let difference = progress - expected(on: day)
         if difference >= 0.1 { return .ahead }
         if difference <= -0.15 { return .behind }
         return .onTrack
