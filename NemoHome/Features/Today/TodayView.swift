@@ -283,7 +283,7 @@ struct TodayView: View {
                         if sceneIsCard {
                             SeaBackground()
                         } else {
-                            HeroBackdrop(hero: hero, nemo: nemo, name: store.me.displayName)
+                            HeroBackdrop(hero: hero, nemo: nemo, name: store.me.displayName, today: store.today)
                         }
                     }
                 }
@@ -327,8 +327,9 @@ struct TodayView: View {
     /// The navigation bar lies on the scene (upright iPhone, near the top).
     private var overScene: Bool { heroVisible && !sceneIsCard }
 
-    /// Only the greeting ever lies on the scene, and only in its empty sky; smaller text is always
-    /// on a plain background, so it can be read in every place and at every time of day.
+    /// Only the greeting lies right on the scene, and only in its empty sky. The date and the line
+    /// of the day under it have a glass plate of their own, so they can be read in every place and
+    /// at every time of day.
     @ViewBuilder private var header: some View {
         let name = store.me.displayName
         if sceneIsCard {
@@ -339,7 +340,7 @@ struct TodayView: View {
                     .minimumScaleFactor(0.6)
                     .foregroundStyle(Theme.text)
                     .accessibilityAddTraits(.isHeader)
-                dayLine(.leading)
+                DayLine(today: store.today)
                     .padding(.bottom, 12)
                 SceneView(environment: Look.shared.environment, time: Look.shared.time, pokes: nemo.pokes, isSick: nemo.isSick,
                           framing: .card)
@@ -362,33 +363,15 @@ struct TodayView: View {
                     .contentShape(Rectangle())
                     .onTapGesture { nemo.tap() }
                     .accessibilityElement()
-                    .accessibilityLabel("\(HeroGreeting.hello) \(name)")
+                    .accessibilityLabel("\(HeroGreeting.hello) \(name). \(CzechFormat.weekdayAndDate(store.today)). \(DayLine.line(for: store.today))")
                     .accessibilityAddTraits(.isHeader)
                 countsCard {
-                    VStack(spacing: 10) {
-                        dayLine(.center)
-                        counts
-                    }
+                    counts
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top in hero.settle(countsTop: top) }
             }
             .nemoFeedback(nemo)
         }
-    }
-
-    /// "Sobota 2. ledna" and the line of the day.
-    private func dayLine(_ alignment: HorizontalAlignment) -> some View {
-        let today = store.today
-        let dayNumber = today.year * 400 + today.month * 31 + today.day
-        return VStack(alignment: alignment, spacing: 2) {
-            Text(CzechFormat.weekdayAndDate(today))
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Theme.text)
-            Text(Whimsy.lineOfTheDay(dayNumber))
-                .font(.subheadline)
-                .foregroundStyle(Theme.muted)
-        }
-        .multilineTextAlignment(alignment == .center ? .center : .leading)
     }
 
     private func countsCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
@@ -660,6 +643,7 @@ private struct HeroBackdrop: View {
     let hero: HeroState
     let nemo: NemoTaps
     let name: String
+    let today: LocalDate
 
     var body: some View {
         let look = Look.shared
@@ -693,16 +677,44 @@ private struct HeroBackdrop: View {
                     // From the very top of the screen, under the navigation bar.
                     .offset(y: -top - max(0, hero.offset))
                 // In the sky, beside the buttons of the navigation bar.
-                HeroGreeting(name: name)
-                    .foregroundStyle(look.sceneText)
-                    .shadow(color: shade.opacity(0.4), radius: 5, y: 1)
-                    .frame(maxWidth: max(120, area.size.width - 150), alignment: .leading)
-                    .padding(.leading, 20)
-                    .offset(y: -50 - hero.offset)
+                VStack(alignment: .leading, spacing: 2) {
+                    HeroGreeting(name: name)
+                        .foregroundStyle(look.sceneText)
+                        .shadow(color: shade.opacity(0.4), radius: 5, y: 1)
+                        .frame(maxWidth: max(120, area.size.width - 150), alignment: .leading)
+                    DayLine(today: today)
+                        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .glass(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous), solid: 0.88)
+                        .frame(maxWidth: max(120, area.size.width - 40), alignment: .leading)
+                }
+                .padding(.leading, 20)
+                .offset(y: -50 - hero.offset)
             }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// "Sobota 2. ledna" and the line of the day.
+private struct DayLine: View {
+    let today: LocalDate
+
+    static func line(for today: LocalDate) -> String {
+        Whimsy.lineOfTheDay(today.year * 400 + today.month * 31 + today.day)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(CzechFormat.weekdayAndDate(today))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.text)
+            Text(Self.line(for: today))
+                .font(.subheadline)
+                .foregroundStyle(Theme.muted)
+        }
     }
 }
 
