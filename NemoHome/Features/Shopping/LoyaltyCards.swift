@@ -264,6 +264,7 @@ struct LoyaltyCardDetail: View {
                 }
             }
         }
+        .clockOverPage(needsDarkText: card.needsDarkText(lightenedBy: 0.2))
         // Full brightness so the scanner at the till reads it; back to normal afterwards.
         .onAppear {
             savedBrightness = UIScreen.main.brightness
@@ -386,6 +387,7 @@ struct LoyaltyCardAdder: View {
             }
             .sheet(item: $draft, onDismiss: { dismiss() }) { LoyaltyCardEditor(card: $0, isNew: true) }
         }
+        .refreshesClock()
     }
 
     private func read(_ image: UIImage) async {

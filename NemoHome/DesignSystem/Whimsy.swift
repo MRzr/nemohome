@@ -57,6 +57,7 @@ struct SeaBackground: View {
         .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+        .refreshesClock()
     }
 
     private func bubbleLayer(time: Double) -> some View {
