@@ -312,7 +312,13 @@ struct TodayView: View {
                         let visible = offset < hero.height - 120
                         if visible != heroVisible { heroVisible = visible }
                     }
-                    .background { HeroBackdrop(hero: hero, nemo: nemo) }
+                    .background {
+                        if sceneIsCard {
+                            SeaBackground()
+                        } else {
+                            HeroBackdrop(hero: hero, nemo: nemo, name: store.me.displayName)
+                        }
+                    }
                 }
             }
             .tracksWideLayout($isWide)
@@ -347,83 +353,99 @@ struct TodayView: View {
 
     // MARK: - Header
 
-    /// The navigation bar lies on the scene (upright, near the top).
-    private var overScene: Bool { heroVisible && !isWide }
+    /// On its side and on iPad the scene is a card under the greeting; on an upright iPhone it
+    /// reaches the edges of the screen behind the list (`HeroBackdrop`).
+    private var sceneIsCard: Bool { isWide || UIDevice.current.userInterfaceIdiom == .pad }
 
-    /// The greeting over the scene and the day's counts. Upright the scene itself is behind the
-    /// list (`HeroBackdrop`) so it reaches the edges of the screen; on its side it is a card.
-    private var header: some View {
-        let isPad = UIDevice.current.userInterfaceIdiom == .pad
-        let height: CGFloat = isWide ? 210 : (isPad ? 400 : 282)
-        return VStack(spacing: 0) {
-            greeting
-                .padding(.horizontal, isWide ? 18 : 4)
-                .padding(.top, isWide ? 16 : 2)
-                .frame(maxWidth: .infinity, minHeight: height, alignment: .topLeading)
-                .contentShape(Rectangle())
-                .onTapGesture { nemo.tap() }
-                .sensoryFeedback(.impact(flexibility: .soft), trigger: nemo.pokes)
-                .sensoryFeedback(.error, trigger: nemo.isSick) { _, sick in sick }
-            counts
-                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top in hero.settle(countsTop: top) }
-        }
-        .background {
-            if isWide {
+    /// The navigation bar lies on the scene (upright iPhone, near the top).
+    private var overScene: Bool { heroVisible && !sceneIsCard }
+
+    /// Only the greeting ever lies on the scene, and only in its empty sky; smaller text is always
+    /// on a plain background, so it can be read in every place and at every time of day.
+    @ViewBuilder private var header: some View {
+        let name = store.me.displayName
+        if sceneIsCard {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("\(HeroGreeting.hello) \(name)")
+                    .font(.serif(36, relativeTo: .largeTitle))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .foregroundStyle(Theme.text)
+                    .accessibilityAddTraits(.isHeader)
+                dayLine(.leading)
+                    .padding(.bottom, 12)
                 SceneView(environment: Look.shared.environment, time: Look.shared.time, pokes: nemo.pokes, isSick: nemo.isSick)
+                    .frame(height: UIDevice.current.userInterfaceIdiom == .pad ? 340 : 190)
                     .clipShape(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
-                    .padding(.bottom, 24)
+                    .contentShape(Rectangle())
+                    .onTapGesture { nemo.tap() }
+                countsCard {
+                    counts
+                }
+                .padding(.top, -24)
             }
+            .nemoFeedback(nemo)
+        } else {
+            VStack(spacing: 0) {
+                // The scene and the greeting show through from behind the list.
+                Color.clear
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 282)
+                    .contentShape(Rectangle())
+                    .onTapGesture { nemo.tap() }
+                    .accessibilityElement()
+                    .accessibilityLabel("\(HeroGreeting.hello) \(name)")
+                    .accessibilityAddTraits(.isHeader)
+                countsCard {
+                    VStack(spacing: 10) {
+                        dayLine(.center)
+                        counts
+                    }
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top in hero.settle(countsTop: top) }
+            }
+            .nemoFeedback(nemo)
         }
     }
 
-    private var greeting: some View {
-        let look = Look.shared
+    /// "Sobota 2. ledna" and the line of the day.
+    private func dayLine(_ alignment: HorizontalAlignment) -> some View {
         let today = store.today
         let dayNumber = today.year * 400 + today.month * 31 + today.day
-        let shade: Color = look.sceneNeedsDarkText ? .white : Color(hex: "#141A3C")
-        return VStack(alignment: .leading, spacing: 8) {
-            Text(greetingTitle)
-                .font(.serif(isWide ? 34 : 46, relativeTo: .largeTitle))
-                .lineLimit(2)
-                .minimumScaleFactor(0.6)
-                .accessibilityAddTraits(.isHeader)
-            Text("\(CzechFormat.weekdayAndDate(today))\n\(Whimsy.lineOfTheDay(dayNumber))")
+        return VStack(alignment: alignment, spacing: 2) {
+            Text(CzechFormat.weekdayAndDate(today))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.text)
+            Text(Whimsy.lineOfTheDay(dayNumber))
                 .font(.subheadline)
+                .foregroundStyle(Theme.muted)
         }
-        .foregroundStyle(look.sceneText)
-        .shadow(color: shade.opacity(0.35), radius: 5, y: 1)
-        .frame(maxWidth: 280, alignment: .leading)
+        .multilineTextAlignment(alignment == .center ? .center : .leading)
     }
 
-    private var greetingTitle: String {
-        let name = store.me.displayName
-        switch Look.shared.time {
-        case .rano: return "Dobré ráno,\n\(name)"
-        case .den: return "Ahoj,\n\(name)"
-        case .zapad, .noc: return "Dobrý večer,\n\(name)"
-        }
+    private func countsCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        content()
+            .padding(.horizontal, 14)
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 34, style: .continuous))
+            .shadow(color: .black.opacity(0.14), radius: 12, y: 6)
     }
 
-    private var counts: some View {
+    @ViewBuilder private var counts: some View {
         let left = todayCounts
-        return Group {
-            if left.habits + left.home + left.personal == 0 {
-                Text("Dnes už tě nic nečeká. Užij si den! 🎉")
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.text)
-                    .frame(maxWidth: .infinity)
-            } else {
-                HStack(spacing: 0) {
-                    count(left.habits, Czech.plural(left.habits, "návyk", "návyky", "návyků"), .habits)
-                    count(left.home, Czech.plural(left.home, "úkol doma", "úkoly doma", "úkolů doma"), .home)
-                    count(left.personal, Czech.plural(left.personal, "připomínka", "připomínky", "připomínek"), .personal)
-                }
+        if left.habits + left.home + left.personal == 0 {
+            Text("Dnes už tě nic nečeká. Užij si den! 🎉")
+                .font(.subheadline)
+                .foregroundStyle(Theme.text)
+                .frame(maxWidth: .infinity)
+        } else {
+            HStack(spacing: 0) {
+                count(left.habits, Czech.plural(left.habits, "návyk", "návyky", "návyků"), .habits)
+                count(left.home, Czech.plural(left.home, "úkol doma", "úkoly doma", "úkolů doma"), .home)
+                count(left.personal, Czech.plural(left.personal, "připomínka", "připomínky", "připomínek"), .personal)
             }
         }
-        .padding(.horizontal, 14)
-        .frame(minHeight: HeroState.countsHeight)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 40, style: .continuous))
-        .shadow(color: .black.opacity(0.14), radius: 12, y: 6)
     }
 
     private func count(_ number: Int, _ word: String, _ section: TodaySection) -> some View {
@@ -655,7 +677,6 @@ struct SearchView: View {
 @MainActor
 @Observable
 final class HeroState {
-    static let countsHeight: CGFloat = 80
     var offset: CGFloat = 0
     /// From the top of the screen to a little below the top of the counts.
     private(set) var height: CGFloat = 450
@@ -663,7 +684,7 @@ final class HeroState {
     /// The counts lie over the scene's bottom edge; measured while the list rests at the top.
     func settle(countsTop: CGFloat) {
         guard abs(offset) < 1, countsTop > 100 else { return }
-        let new = countsTop + Self.countsHeight * 0.7
+        let new = countsTop + 56
         if abs(new - height) > 0.5 { height = new }
     }
 }
@@ -671,11 +692,13 @@ final class HeroState {
 private struct HeroBackdrop: View {
     let hero: HeroState
     let nemo: NemoTaps
+    let name: String
 
     var body: some View {
         let look = Look.shared
         // Scrolls away with the list; pulling the list down stretches the sky.
         let stretch = max(0, -hero.offset)
+        let shade: Color = look.sceneNeedsDarkText ? .white : Color(hex: "#141A3C")
         ZStack(alignment: .top) {
             SeaBackground()
             GeometryReader { area in
@@ -689,12 +712,61 @@ private struct HeroBackdrop: View {
                             }
                         }
                     }
+                    .overlay(alignment: .top) {
+                        // Bright skies with white text are a little darker behind the greeting.
+                        if !look.sceneNeedsDarkText {
+                            VStack(spacing: 0) {
+                                shade.opacity(0.32).frame(height: top + 50 + stretch)
+                                LinearGradient(colors: [shade.opacity(0.32), shade.opacity(0)], startPoint: .top, endPoint: .bottom)
+                                    .frame(height: 80)
+                            }
+                        }
+                    }
                     .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 40, bottomTrailingRadius: 40, style: .continuous))
                     // From the very top of the screen, under the navigation bar.
                     .offset(y: -top - max(0, hero.offset))
+                // In the sky, beside the buttons of the navigation bar.
+                HeroGreeting(name: name)
+                    .foregroundStyle(look.sceneText)
+                    .shadow(color: shade.opacity(0.4), radius: 5, y: 1)
+                    .frame(maxWidth: max(120, area.size.width - 150), alignment: .leading)
+                    .padding(.leading, 20)
+                    .offset(y: -50 - hero.offset)
             }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// "Dobré ráno, / Barbora" in two tight lines.
+private struct HeroGreeting: View {
+    let name: String
+
+    static var hello: String {
+        switch Look.shared.time {
+        case .rano: return "Dobré ráno,"
+        case .den: return "Ahoj,"
+        case .zapad, .noc: return "Dobrý večer,"
+        }
+    }
+
+    var body: some View {
+        // The font's own line spacing is too loose for a heading.
+        VStack(alignment: .leading, spacing: -15) {
+            Text(Self.hello)
+            Text(name)
+        }
+        .font(.serif(46, relativeTo: .largeTitle))
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+}
+
+private extension View {
+    func nemoFeedback(_ nemo: NemoTaps) -> some View {
+        sensoryFeedback(.impact(flexibility: .soft), trigger: nemo.pokes)
+            .sensoryFeedback(.error, trigger: nemo.isSick) { _, sick in sick }
     }
 }

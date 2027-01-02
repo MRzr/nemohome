@@ -109,7 +109,7 @@ final class SceneUIView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        // Fills the whole view; whatever doesn't fit is cut from the sky.
+        // Fills the whole view; whatever doesn't fit is cut from the sky (Nemo is near the bottom).
         let scale = max(bounds.width / SceneFile.size.width, bounds.height / SceneFile.size.height)
         guard scale > 0 else { return }
         CATransaction.begin()
@@ -323,8 +323,11 @@ private struct SceneHeader: ViewModifier {
                     .background {
                         SceneStrip(environment: look.environment, time: look.time)
                             .overlay {
-                                LinearGradient(colors: [shade.opacity(0.5), shade.opacity(0)],
-                                               startPoint: .leading, endPoint: UnitPoint(x: 0.6, y: 0.5))
+                                // Strong enough for the title over flowers, corals and the cottage.
+                                LinearGradient(stops: [.init(color: shade.opacity(0.7), location: 0),
+                                                       .init(color: shade.opacity(0.62), location: 0.35),
+                                                       .init(color: shade.opacity(0), location: 0.75)],
+                                               startPoint: .leading, endPoint: .trailing)
                             }
                             .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: low ? 20 : 34,
                                                               bottomTrailingRadius: low ? 20 : 34, style: .continuous))
