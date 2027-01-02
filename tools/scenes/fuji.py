@@ -84,7 +84,26 @@ def leap(t,x,y,s,w):
     e=lambda rx,ry,d:S.A('rip',f'<ellipse cx="{cx:.0f}" cy="{wy:.0f}" rx="{rx*s:.0f}" ry="{ry*s:.0f}"/>',d)
     drops=''.join(f'<circle cx="{cx+a*s:.0f}" cy="{wy-b*s:.0f}" r="{r}"/>' for a,b,r in [(-74,30,2),(-62,54,1.5),(70,34,2),(58,62,1.6),(84,14,1.5),(-88,12,1.4),(-50,74,1.2),(76,58,1.2)])
     crown=f'<path d="M-52 3c-6-22-16-32-28-38 2 20 2 30 12 38zM-36 4c-4-16-8-26-16-34 6 4 20 14 26 32zM44 3c4-24 16-36 28-42 0 18-2 32-12 42zM30 4c2-18 8-28 16-36 2 12 0 24-4 36z" opacity=".92"/><path d="M-58 0q29-12 56-2t52 2q-50 16-108 0z" opacity=".92"/>'
-    return f'<clipPath id="{c}"><path d="M0 0h390v{wy:.1f}H0z"/></clipPath><g fill="none" stroke="{w}" stroke-width="1.800" opacity=".8">{e(96,16,0)}{e(96,16,1.7)}{e(96,16,3.3)}</g><g clip-path="url(#{c})">'+P(f'<g transform="translate({x} {y}) scale({s}) rotate(38 100 62)">{S.fish(t)}</g>',5.6,[(0,'translate(44px,74px) rotate(22deg)'),(6,'translate(42px,62px) rotate(22deg)'),(20,'translate(26px,2px) rotate(12deg)'),(34,'translate(8px,-34px) rotate(-10deg)'),(44,'translate(-6px,-40px) rotate(-32deg)'),(56,'translate(-22px,-26px) rotate(-56deg)'),(72,'translate(-42px,28px) rotate(-84deg)'),(82,'translate(-50px,76px) rotate(-92deg)'),(100,'translate(-50px,90px) rotate(-92deg)')],1.9)+f'</g>'+''.join(f'<g transform="translate({a} 0)">'+P(f'<g fill="{w}"><g transform="translate({cx:.1f} {wy:.1f}) scale({s*b})">{crown}</g>{drops}</g>',5.6,fr,1.9,'ease-out','50% 100%')+'</g>' for a,b,fr in [(30,.8,[(0,'scale(.3)',0),(4,'scale(.4)',0),(12,'scale(1.1)',1),(24,'scale(1.15,.7)',.7),(34,'scale(1.3,.2)',0),(100,'scale(.3)',0)]),(-44,1,[(0,'scale(.3)',0),(68,'scale(.3)',0),(77,'scale(1.15,1.25)',1),(88,'scale(1.25,.8)',.8),(99,'scale(1.4,.2)',0),(100,'scale(.3)',0)])])
+    return f'<clipPath id="{c}"><path d="M0 0h390v{wy:.1f}H0z"/></clipPath><g fill="none" stroke="{w}" stroke-width="1.800" opacity=".8">{e(96,16,0)}{e(96,16,1.7)}{e(96,16,3.3)}</g><g clip-path="url(#{c})">'+P(f'<g transform="translate({x} {y}) scale({s}) rotate(38 100 62)">{S.fish(t)}</g>',5.6,[(0,'translate(44px,74px) rotate(22deg)'),(6,'translate(42px,62px) rotate(22deg)'),(20,'translate(26px,18px) rotate(12deg)'),(34,'translate(8px,-8px) rotate(-10deg)'),(44,'translate(-6px,-13px) rotate(-32deg)'),(56,'translate(-22px,-3px) rotate(-56deg)'),(72,'translate(-42px,36px) rotate(-84deg)'),(82,'translate(-50px,76px) rotate(-92deg)'),(100,'translate(-50px,90px) rotate(-92deg)')],1.9)+f'</g>'+''.join(f'<g transform="translate({a} 0)">'+P(f'<g fill="{w}"><g transform="translate({cx:.1f} {wy:.1f}) scale({s*b})">{crown}</g>{drops}</g>',5.6,fr,1.9,'ease-out','50% 100%')+'</g>' for a,b,fr in [(30,.8,[(0,'scale(.3)',0),(4,'scale(.4)',0),(12,'scale(1.1)',1),(24,'scale(1.15,.7)',.7),(34,'scale(1.3,.2)',0),(100,'scale(.3)',0)]),(-44,1,[(0,'scale(.3)',0),(68,'scale(.3)',0),(77,'scale(1.15,1.25)',1),(88,'scale(1.25,.8)',.8),(99,'scale(1.4,.2)',0),(100,'scale(.3)',0)])])
+def koinobori(x,y,s,t):
+    """Stožár s kapry ve větru."""
+    m=m_(t); k=m('#5d3f35'); o=f'<path d="M0 2V-112" stroke="{k}" stroke-width="2.600" stroke-linecap="round"/><circle cy="-114" r="3.400" fill="{m("#f4d27a")}"/>'
+    for i,(Y,w,c,d) in enumerate([(-104,52,'#33415f','#dfe6f2'),(-83,46,'#d9503f','#ffe3d6'),(-64,38,'#3f86b8','#e2f2fb')]):
+        a,b=m(c),m(d)
+        o+=f'<g transform="translate(1 {Y})">'+wob(f'<path d="M0-6C{w*.3:.0f}-9 {w*.6:.0f}-7 {w*.82:.0f}-4L{w}-9 {w*.93:.0f} 0 {w} 9 {w*.82:.0f} 4C{w*.6:.0f} 7 {w*.3:.0f} 9 0 6z" fill="{a}"/><path d="M{w*.16:.0f}-7.500q5 7.500 0 15l-5-.5v-14z" fill="{b}"/><g fill="none" stroke="{b}" stroke-width="1.500" opacity=".85">'+''.join(f'<path d="M{w*q:.0f}-5q4 5 0 10"/>' for q in (.34,.48,.62,.75))+f'</g><circle cx="5" cy="-1.500" r="2.600" fill="#fff"/><circle cx="5" cy="-1.500" r="1.300" fill="#241c2a"/>',7,2.6,i*.7,'0 50%')+'</g>'
+    return f'<g transform="translate({x} {y}) scale({s})">{o}</g>'
+def islet(x,y,s,t):
+    """Ostrůvek s pokroucenou borovicí a kamennou lucernou."""
+    m=m_(t); lit=t in('zapad','noc'); k,g,st=m('#5d4038'),m('#4f8a63'),m('#a9a59c')
+    pads=[(-25,-34,15,6),(-6,-46,17,7),(15,-37,14,6),(-12,-58,12,5)]
+    o=f'<path d="M-44 3C-38-8-20-13-2-12 16-15 36-9 44 3z" fill="{m("#8d8a86")}"/><path d="M-34-4C-22-15 14-17 32-5 14-9-14-9-34-4z" fill="{m("#7fae6c")}"/><path d="M-50 5h28M-10 7h44" stroke="#fff" stroke-width="1.600" opacity=".55" stroke-linecap="round"/>'
+    o+=wob(f'<path d="M-10-8C-2-20-18-26-10-40-8-46-11-52-12-56M-12-26C-18-30-22-31-26-33M-11-34C-2-32 8-34 14-36" stroke="{k}" stroke-width="4" fill="none" stroke-linecap="round"/>'+''.join(f'<ellipse cx="{a}" cy="{b}" rx="{w}" ry="{h}" fill="{g}"/><ellipse cx="{a-2}" cy="{b-2}" rx="{w*.7:.0f}" ry="{h*.5:.0f}" fill="{S.lt(g,.18)}"/>' for a,b,w,h in pads),1,6,1,'50% 100%')
+    o+=(S.glow(24,-22,24,'#ffcf70',.8) if lit else '')+f'<path d="M19-8h10v-3h-3v-8h-4v8h-3zM18-19h12v-2h-12zM20-21h8v-7h-8zM15-28h18l-7-6h-4z" fill="{st}"/><path d="M22-21h4v-6h-4z" fill="{"#ffd777" if lit else m("#6b675f")}"/><circle cx="24" cy="-35" r="2" fill="{st}"/>'
+    return f'<g transform="translate({x} {y}) scale({s})">{o}</g>'
+def picnic(x,y,s,t):
+    """Lavice pod velkým červeným slunečníkem."""
+    m=m_(t); r=m('#cf4436')
+    return f'<g transform="translate({x} {y}) scale({s})"><path d="M0 0V-58" stroke="{m("#5d3f35")}" stroke-width="2.400"/><g transform="translate(-15 -10)">{lady(t,"#e08aa6",umb=False)}</g><g transform="translate(15 -10)">{lady(t,"#4f8f7c",umb=False)}</g><path d="M-30-12h60v5h-60z" fill="{r}"/><path d="M-25-7h3v9h-3zM22-7h3v9h-3z" fill="{m("#5d3f35")}"/><path d="M-46-42C-34-62-12-66 0-66S34-62 46-42C30-47-30-47-46-42z" fill="{r}"/><path d="M0-66C-8-60-15-52-17-45M0-66C8-60 15-52 17-45M0-66v20" stroke="#fff" stroke-width="1" opacity=".4" fill="none"/><path d="M-46-42C-30-47 30-47 46-42" stroke="{m("#f4d27a")}" stroke-width="1.600" fill="none"/></g>'
 def fudzi(t,**_):
     m=m_(t); nt=t=='noc'; lit=t in('zapad','noc')
     far,mid,wa,wb,ga,gb,mist=dict(rano=('#b9bcd2','#a8bfae','#ecd9d0','#9fb6c8','#86b07c','#6a9a6a','#fff'),den=('#b4c6e2','#a3c2bd','#b9dbec','#4f9ec0','#86b46f','#68a05c','#fff'),zapad=('#8e6898','#85608a','#f2aa8c','#8f5585','#74637c','#564a6e','#ffd6c4'),noc=('#3a4588','#33407c','#4456a4','#1e2a68','#2b3b70','#1e2c58','#8fa0e0'))[t]
@@ -99,15 +118,15 @@ def fudzi(t,**_):
     dots=[q for q in range(-392,790,7)]; cc=[S.mix(m(q),far,.28 if nt else .2) for q in ('#eda3bb','#f6c3d0','#fbdbe3','#cdb6e2')]
     x+=''.join(S.ell(round(q+R.uniform(-3,3)),round(270+R.uniform(-3,2),1),round(R.uniform(3,6.5),1),round(R.uniform(2.6,5),1),R.choice(cc)) for q in dots if R.random()<.8)
     x+=''.join(f'<path d="M{a-9} 272q5-1 7-6h8q2 5 7 6l-3 1v3h-16v-3z" fill="{S.mix(m("#5d5060"),far,.25)}"/>'+(f'<path d="M{a-3} 273h3v2.500h-3z" fill="#ffd777"/>' if lit else '') for a in (44,92,176,206,300,-70,-190,-300,480,560,690))
-    x+=pagoda(354,275,.66,t)+once(pagoda(-238,275,.56,t))
+    x+=pagoda(354,275,.66,t)
     i,d=S.grad((0,wa),(1,wb)); x+=d+f'<rect x="-400" y="276" width="1200" height="164" fill="url(#{i})"/>'
     body=dict(rano='#a4a6cc',den='#8f9ed2',zapad='#7a5694',noc='#3b4484')[t]
     x+=once(f'<path d="M{fx-196} 277C{fx-96} 292 {fx-46} 318 {fx-12} 346h24c34-28 84-54 184-69z" fill="{body}" opacity=".26"/><path d="M{fx-50} 318l38 28h24l38-28-16 5-9-8-12 7-13-8-12 8-12-7-10 8z" fill="#fff" opacity="{.28 if not nt else .14}"/>')
     x+=f'<g fill="{mist}" opacity="{.34 if not nt else .1}"><rect x="-400" y="276" width="1200" height="5"/><rect x="-400" y="276" width="1200" height="11" opacity=".5"/></g>'
     x+=S.glit(sx-20,290,'#fff3cf',.6)+swell(286,372,'#fff',.6 if not nt else .32,34,31,2.2)
     x+=once(cross(f'<g transform="translate(0 302) scale(.72)"><path d="M-28-2C-18 1 18 1 30-5 24 9-16 12-28-2z" fill="{m("#4f382f")}"/><path d="M-12-3v-9h20v9" fill="none" stroke="{m("#4f382f")}" stroke-width="2"/><path d="M-16-11q14-10 28 0z" fill="{m("#8a6a4a")}"/><g transform="translate(20 -4) scale(.62)">{lady(t,"#4a5f8f",umb=False)}</g><path d="M28-22 34 12" stroke="{m("#6b4030")}" stroke-width="1.300"/><path d="M-36 9h22M-2 12h34" stroke="#fff" stroke-width="1.500" opacity=".5" stroke-linecap="round"/>{lantern(-19,-8,.5,0,lit)}</g>',96,31,wob=1.2))
-    x+=torii(136,322,.86,t)+f'<g stroke="{m("#cf4f3c")}" stroke-width="2.400" opacity=".36" stroke-linecap="round">'+S.A('shim','<path d="M113 328h11M147 328h11M116 334h8M147 334h8M108 340h56"/>',1,3)+'</g>'+once(torii(-130,318,.7,t))
-    x+=f'<g transform="translate(286 318) scale(.66)">{L.duckfam(t)}</g>'+once(f'<g transform="translate(540 330) scale(.7)">{L.duckfam(t)}</g>')
+    x+=torii(136,322,.86,t)+f'<g stroke="{m("#cf4f3c")}" stroke-width="2.400" opacity=".36" stroke-linecap="round">'+S.A('shim','<path d="M113 328h11M147 328h11M116 334h8M147 334h8M108 340h56"/>',1,3)+'</g>'+once(islet(-130,322,.9,t))
+    x+=f'<g transform="translate(286 318) scale(.66)">{L.duckfam(t)}</g>'+once(f'<g transform="translate(540 326)">{L.sboat(.62,t,"#c9584a")}</g>')
     x+=once(leap(t,172,290,.44,m('#ffffff')))
     # břehy: voda uprostřed a mezi kopci po stranách
     def gauss(q,c,w): return math.exp(-((q-c)/w)**2)
@@ -115,10 +134,10 @@ def fudzi(t,**_):
     x+=land(bank,ga)+S.grass(-390,112,0,70,S.lt(ga,.2),8,2,bank)+S.grass(268,784,0,70,S.lt(ga,.2),8,3,bank)
     tr=[(58,350,92,1,0),(20,362,70,4,1),(300,354,70,6,1),(364,352,96,3,0),(-62,352,88,5,0),(-210,352,92,7,0),(-262,362,68,8,1),(-330,354,90,9,0),(450,354,92,10,0),(618,354,90,11,0),(668,364,66,12,1),(728,352,90,2,0)]
     x+=''.join(once(sakura(a,b,h,t,k*.8,sd,bool(li))) for k,(a,b,h,sd,li) in enumerate(tr))
-    x+=teahouse(322,377,.66,t)+once(teahouse(-292,378,.62,t))+once(teahouse(694,378,.62,t))
+    x+=teahouse(322,377,.66,t)+once(koinobori(-292,382,.95,t))+once(picnic(690,380,.9,t))
     x+=f'<g transform="translate(86 378)">{L.deer(.5,t)}</g><g transform="translate(42 384) scale(-1 1)">{L.deer(.36,t)}</g>'+crane(112,354,.5,t,2)+crane(122,358,.42,t,6)
     x+=f'<g transform="translate(276 380) scale(.72)">{lady(t,"#7c6bb5","#7c6bb5",umb=False)}</g><g transform="translate(286 381) scale(.74)">{lady(t,"#46618f",umb=False)}</g>'
-    x+=f'<g transform="translate(432 382)">{L.deer(.5,t)}</g><g transform="translate(-82 382)">{L.deer(.5,t)}</g>'
+    x+=f'<g transform="translate(432 384)">{L.cat(.6,t)}</g><g transform="translate(-82 382)">{L.deer(.5,t)}</g>'
     # most
     r,dk=m('#b9533d'),m('#7d3026'); X0,X1=116,266; arc=lambda q:380-24*math.sin(math.pi*(q-X0)/(X1-X0))
     d=lambda o:' '.join(f'{q} {arc(q)+o:.1f}' for q in range(X0,X1+1,6)); back=' '.join(f'{q} {arc(q)+8:.1f}' for q in range(X1,X0-1,-6))

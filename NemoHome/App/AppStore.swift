@@ -633,6 +633,8 @@ final class AppStore {
     }
 
     func postpone(_ occ: TaskOccurrence, to date: LocalDate) {
+        // Already there: nothing to move, so no message and no "Zpět" either.
+        guard occ.isUndated || occ.effectiveDate != date else { return }
         perform("Přesunuto na \(CzechFormat.relative(date, today: today).lowercased())") {
             try $0.postpone(occ.id, to: date, by: me.id)
         }

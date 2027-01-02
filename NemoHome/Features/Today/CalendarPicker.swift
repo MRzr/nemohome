@@ -139,6 +139,8 @@ struct CalendarPicker: View {
 
     private func move(_ items: [String], to day: LocalDate) -> Bool {
         var moved = false
+        // Only forward: something put on a past day would jump straight back to today.
+        guard day >= store.today else { return false }
         for item in items {
             guard let id = UUID(uuidString: item), let occ = store.planner.occurrence(id), occ.isOpen else { continue }
             store.postpone(occ, to: day)

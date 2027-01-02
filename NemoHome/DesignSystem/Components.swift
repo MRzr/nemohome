@@ -114,13 +114,15 @@ struct ToastView: View {
 struct DatePickSheet: View {
     let title: String
     let initial: LocalDate
+    /// Earlier days can't be picked.
+    let earliest: LocalDate
     let onPick: (LocalDate) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var date = Date()
 
     var body: some View {
         NavigationStack {
-            DatePicker(title, selection: $date, displayedComponents: .date)
+            DatePicker(title, selection: $date, in: earliest.startOfDay()..., displayedComponents: .date)
                 .datePickerStyle(.graphical)
                 .environment(\.locale, CzechFormat.locale)
                 .padding()

@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import NemoCore
+import os
 
 /// A scene prepared by tools/scenes: one picture with all the pieces, and a JSON that says where
 /// each piece goes and how it moves. Coordinates are the drawing's own 390 × 430 points.
@@ -51,22 +52,38 @@ final class LoadedScene: @unchecked Sendable {
 actor SceneLoader {
     static let shared = SceneLoader()
     private var kept: [String: LoadedScene] = [:]
+    private var loading: [String: Task<LoadedScene?, Never>] = [:]
+    static let log = Logger(subsystem: "cz.nemohome.app", category: "scene")
 
-    func scene(_ name: String) -> LoadedScene? {
+    /// Several scenes are read at once, each only one time however many tabs ask for it.
+    func scene(_ name: String) async -> LoadedScene? {
         if let scene = kept[name] { return scene }
-        guard let file = SceneFile.load(name),
-              let path = Bundle.main.path(forResource: "scene-" + name, ofType: "webp"),
-              let picture = UIImage(contentsOfFile: path),
-              let image = (picture.preparingForDisplay() ?? picture).cgImage else { return nil }
-        let scene = LoadedScene(file: file, image: image)
+        if let task = loading[name] { return await task.value }
+        let task = Task.detached(priority: .userInitiated) { Self.read(name) }
+        loading[name] = task
+        let scene = await task.value
+        loading[name] = nil
+        guard let scene else { return nil }
         kept = kept.filter { Self.base($0.key) == Self.base(name) }
         kept[name] = scene
         return scene
     }
 
+    private static func read(_ name: String) -> LoadedScene? {
+        let start = ContinuousClock.now
+        guard let file = SceneFile.load(name),
+              let path = Bundle.main.path(forResource: "scene-" + name, ofType: "webp"),
+              let picture = UIImage(contentsOfFile: path),
+              let image = (picture.preparingForDisplay() ?? picture).cgImage else { return nil }
+        log.notice("\(name, privacy: .public) read in \(String(describing: ContinuousClock.now - start), privacy: .public)")
+        return LoadedScene(file: file, image: image)
+    }
+
     /// The landscape left and right of the scene, drawn for screens wider than the scene itself.
-    func sides(_ name: String) -> (left: LoadedScene, right: LoadedScene)? {
-        guard let left = scene(name + "-l"), let right = scene(name + "-r") else { return nil }
+    func sides(_ name: String) async -> (left: LoadedScene, right: LoadedScene)? {
+        async let first = scene(name + "-l")
+        async let second = scene(name + "-r")
+        guard let left = await first, let right = await second else { return nil }
         return (left, right)
     }
 
@@ -224,10 +241,12 @@ final class SceneUIView: UIView {
         loading?.cancel()
         loadingSides?.cancel()
         loadingSides = nil
-        loading = Task { [weak self] in
+        let asked = ContinuousClock.now
+        loading = Task(priority: .userInitiated) { [weak self] in
             let loaded = await SceneLoader.shared.scene(name)
             var sides: (left: LoadedScene, right: LoadedScene)?
-            if let parts = self?.parts, parts.count > 1 { sides = await SceneLoader.shared.sides(name) }
+            // The first scene is drawn as soon as its middle is ready; a change of scene waits for all of it.
+            if let self, self.scene != nil, self.parts.count > 1 { sides = await SceneLoader.shared.sides(name) }
             guard !Task.isCancelled, let self, self.shown == name, let loaded else { return }
             let fade = CATransition()
             fade.type = .fade
@@ -237,6 +256,7 @@ final class SceneUIView: UIView {
             self.sides = sides
             self.rebuild()
             self.loadSidesIfNeeded()
+            SceneLoader.log.notice("\(name, privacy: .public) drawn after \(String(describing: ContinuousClock.now - asked), privacy: .public)")
         }
     }
 
