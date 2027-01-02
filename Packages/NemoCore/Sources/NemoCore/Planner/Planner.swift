@@ -55,6 +55,10 @@ public struct Planner: Codable, Sendable {
     @discardableResult
     public mutating func addTask(_ task: TaskItem, date: LocalDate?, lastDone: LocalDate? = nil, actor: UUID?,
                                  now: Date = Date(), today: LocalDate = .today()) -> TaskOccurrence? {
+        defer {
+            // Taking turns starts with the first time still to be done.
+            if task.isRotating, let i = tasks.firstIndex(where: { $0.id == task.id }) { anchorRotation(at: i, startingWith: nil) }
+        }
         var task = task
         // A one-off reminder without a date: kept open with no day, never overdue.
         if date == nil && task.recurrence == nil {
@@ -261,7 +265,16 @@ public struct Planner: Codable, Sendable {
     public mutating func updateTask(_ updated: TaskItem, today: LocalDate, by actor: UUID?, now: Date = Date()) throws {
         let i = try index(ofTask: updated.id)
         let old = tasks[i]
+        let turn = currentTurn(of: updated.id)
         tasks[i] = updated
+        defer {
+            if old.rotation != updated.rotation {
+                anchorRotation(at: i, startingWith: nil)
+            } else if old.recurrence != updated.recurrence {
+                // A new rule could read the history differently: whoever is up now stays up.
+                anchorRotation(at: i, startingWith: turn)
+            }
+        }
         guard old.recurrence != updated.recurrence else { return }
 
         // Drop untouched open occurrences and plan the next one on the new rule.

@@ -19,12 +19,18 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
-### Verze 0.34.2 – Čitelný text všude
+### Verze 0.35.1 – Čitelný text všude
 
 - Šedé popisky, názvy oddílů, vysvětlivky a nápovědy v polích mají `Theme.muted` místo systémové šedé, která na barevných stránkách nestačila (3,0 : 1). Teď mají všude aspoň 4,5 : 1. Nové texty: `Theme.muted`, `NemoSection`, `Theme.hint`, ne `.secondary`.
 - Text na barevné ploše (karty cílů, štítky, tlačítka) je bílý, nebo na světlých barvách tmavý: `Color.filled` a `Color.onFilled`. Tlačítka po přejetí řádku a sezónní výzva: `Color.underWhite`.
 - Hodiny a baterie nahoře jsou nad tmavou scénou bílé (`clockOverScene`).
 - Lupa na Dnes zůstává po odscrollování v barvě stránky.
+
+### Verze 0.35.0 – Střídání domácích úkolů
+
+- U úkolu pro víc lidí jde zapnout „Střídat se“. Úkol častější než týdně má celý týden (od pondělí) jeden člověk, ostatní se předávají po splnění (`ChoreRotation`).
+- Pořadí se posune, jen když úkol udělal ten, kdo byl na řadě. Přeskočení, odložení ani pomoc druhého ho neposunou. Na dovolené zastupuje další v pořadí.
+- Kdo je na řadě, se nikam neukládá: každý iPhone si to spočítá ze společné historie. Nastavení střídání je ve vlastním záznamu (`choreRotation`), schéma CloudKitu se nemění. Starší verze ukáže úkol jako společný.
 
 ### Verze 0.34.1 – Loga obchodů na věrnostních kartách
 

@@ -42,6 +42,11 @@ struct TaskActions: ViewModifier {
             Button { store.postponeToTomorrow(occurrence) } label: { Label("Odložit na zítra", systemImage: "sunrise") }
             Button { pickingDate = true } label: { Label("Odložit na datum…", systemImage: "calendar") }
             Button { store.skip(occurrence) } label: { Label("Přeskočit", systemImage: "forward.end") }
+            if let next = store.member(store.planner.nextInTurn(of: occurrence.taskID)) {
+                Button { store.passTurn(occurrence.taskID) } label: {
+                    Label("Na řadu dát: \(next.displayName)", systemImage: "arrow.triangle.2.circlepath")
+                }
+            }
         } else {
             Button { store.reopen(occurrence) } label: { Label("Vrátit mezi otevřené", systemImage: "arrow.uturn.backward") }
             Button { noteText = occurrence.note; addingNote = true } label: { Label("Poznámka ke splnění", systemImage: "note.text") }
@@ -103,6 +108,9 @@ struct TaskChips {
         } else if let category = store.category(task?.categoryID), !compact {
             chips.append(Chip(text: category.name, color: Color(hex: category.colorHex)))
         }
+        if task?.isRotating == true && occurrence.isOpen && !compact {
+            chips.append(Chip(text: "Střídáte se", symbol: "arrow.triangle.2.circlepath", color: Theme.home))
+        }
         if occurrence.wasPostponed && occurrence.isOpen {
             chips.append(Chip(text: compact ? "" : "Odloženo", symbol: "arrow.turn.up.right", color: Theme.postponed))
         }
@@ -116,11 +124,11 @@ struct TaskChips {
 /// Avatars of everyone responsible for a task.
 struct AssigneeAvatars: View {
     @Environment(AppStore.self) private var store
-    let task: TaskItem?
+    let memberIDs: [UUID]
     var size: CGFloat = 20
 
     var body: some View {
-        let members = (task?.assigneeIDs ?? []).compactMap { store.member($0) }
+        let members = memberIDs.compactMap { store.member($0) }
         // Overlapping, each on a solid disc with a light ring, so two people read as two.
         HStack(spacing: -size * 0.35) {
             ForEach(Array(members.enumerated()), id: \.element.id) { index, member in
@@ -168,7 +176,7 @@ struct TaskRow: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     // Avatars sit at the end of the row, so a title without labels stays centred.
-                    AssigneeAvatars(task: task)
+                    AssigneeAvatars(memberIDs: store.assigneeIDs(for: occurrence))
                 }
             }
         }
