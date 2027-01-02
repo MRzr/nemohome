@@ -19,6 +19,13 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.34.0 – Předsevzetí: rozdělení, termíny, ohlédnutí
+
+- Roční číselný cíl se sám rozdělí na čtvrtletí, čtvrtletní na měsíce (`GoalSplit`). Nic se neukládá; co se nestihlo, se rozpočítá do zbytku, kdo je napřed, má zbytek lehčí.
+- Kroky cíle můžou mít termín. Na Dnes je nejbližší krok, který jde rovnou odškrtnout. Tempo cíle s termíny se řídí jimi, ne jen uplynulým časem.
+- Ohlédnutí za měsícem a rokem (`GoalLookback`): co vyšlo, co nejčastěji bránilo, co si vzít dál. Na Dnes se nabídne prvních 10 dní měsíce, za rok celý leden.
+- Termíny kroků jsou ve vlastním záznamu (`goalExtras`), aby je starší verze aplikace u sdíleného cíle nesmazala. Schéma CloudKitu se nemění.
+
 ### Verze 0.33.4 – Oprava testů widgetů
 
 - Testy, které kreslí widgety, nastavují velikost přes `pictureFamily` (`widgetFamily` je jen pro čtení). V aplikaci se nic nemění.
