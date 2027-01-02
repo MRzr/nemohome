@@ -85,6 +85,7 @@ struct MoreView: View {
             .nemoListStyle(rowHeight: 8)
             .listSectionSpacing(14)
             .buttonStyle(.plain)
+            .drivesSceneHeader()
             .sceneHeader("Další")
             .navigationDestination(item: $open) { destination in
                 switch destination {

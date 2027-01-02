@@ -19,20 +19,18 @@ struct HabitsView: View {
                 if isWide && !habits.isEmpty {
                     // Landscape: morning habits on the left, evening ones on the right.
                     HStack(alignment: .top, spacing: 24) {
-                        List {
+                        NemoList(background: false) {
                             Section("Ráno") { rows(habits.filter { $0.timing != .evening }, movable: false) }
                         }
                         .contentMargins(.bottom, 90, for: .scrollContent)
-                        .nemoListStyle(background: false)
-                        List {
+                        NemoList(background: false) {
                             Section("Večer") { rows(habits.filter { $0.timing != .morning }, movable: false) }
                         }
                         .contentMargins(.bottom, 90, for: .scrollContent)
-                        .nemoListStyle(background: false)
                     }
                     .background(SeaBackground())
                 } else {
-                    List {
+                    NemoList {
                         if habits.isEmpty {
                             ContentUnavailableView {
                                 Label("Zatím žádné návyky", systemImage: "leaf")
@@ -45,7 +43,6 @@ struct HabitsView: View {
                         rows(habits, movable: true)
                     }
                     .contentMargins(.bottom, 90, for: .scrollContent)
-                    .nemoListStyle()
                 }
             }
             .tracksWideLayout($isWide)

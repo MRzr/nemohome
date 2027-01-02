@@ -44,7 +44,7 @@ struct CheckupsView: View {
         let all = Checkups.sorted(store.checkups)
         let shown = all.filter { filter == nil || $0.personID == filter }
         let person = filter.flatMap { id in people.first { $0.id == id } }
-        List {
+        NemoList {
             Section {
                 PersonFilterBar(people: people, selection: $filter) {
                     editingPerson = CheckupPerson(name: "")
@@ -139,7 +139,6 @@ struct CheckupsView: View {
                 }
             }
         }
-        .nemoListStyle()
         .navigationTitle("Preventivní prohlídky")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -229,8 +228,8 @@ private struct RecipientsPicker: View {
                             Text(member.id == store.me.id ? "Já" : member.displayName).font(.subheadline.weight(.semibold))
                         }
                         .padding(.horizontal, 11).padding(.vertical, 6)
-                        .foregroundStyle(on ? Color.white : Color.primary)
-                        .background(on ? AnyShapeStyle(Theme.brand.gradient) : AnyShapeStyle(Theme.subtle), in: Capsule())
+                        .foregroundStyle(on ? Theme.onSelected : Theme.text)
+                        .background(on ? AnyShapeStyle(Theme.selected) : AnyShapeStyle(Theme.subtle), in: Capsule())
                     }
                     .buttonStyle(.plain)
                 }
@@ -278,8 +277,8 @@ private struct PersonFilterBar: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
-            .foregroundStyle(selected ? Color.white : Color.primary)
-            .glass(selected ? AnyShapeStyle(Theme.brand.gradient) : AnyShapeStyle(Theme.card), in: Capsule(), solid: selected ? 1 : 0.82)
+            .foregroundStyle(selected ? Theme.onSelected : Theme.text)
+            .glass(selected ? AnyShapeStyle(Theme.selected) : AnyShapeStyle(Theme.card), in: Capsule(), solid: selected ? 1 : 0.82)
         }
         .buttonStyle(.plain)
     }
@@ -398,7 +397,7 @@ struct CheckupForm: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            NemoForm {
                 Section("Osoba") {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
@@ -410,8 +409,8 @@ struct CheckupForm: View {
                                         Text(person.displayName).font(.subheadline.weight(.semibold))
                                     }
                                     .padding(.horizontal, 11).padding(.vertical, 6)
-                                    .foregroundStyle(on ? Color.white : Color.primary)
-                                    .background(on ? AnyShapeStyle(Theme.brand.gradient) : AnyShapeStyle(Theme.subtle), in: Capsule())
+                                    .foregroundStyle(on ? Theme.onSelected : Theme.text)
+                                    .background(on ? AnyShapeStyle(Theme.selected) : AnyShapeStyle(Theme.subtle), in: Capsule())
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -533,8 +532,8 @@ private struct SuggestionChips: View {
                         Text(item)
                             .font(.caption.weight(.medium))
                             .padding(.horizontal, 9).padding(.vertical, 5)
-                            .foregroundStyle(on ? Color.white : Theme.brand)
-                            .background(on ? AnyShapeStyle(Theme.brand) : AnyShapeStyle(Theme.brand.opacity(0.12)), in: Capsule())
+                            .foregroundStyle(on ? Theme.onSelected : Theme.accent)
+                            .background(on ? AnyShapeStyle(Theme.selected) : AnyShapeStyle(Theme.brand.opacity(0.12)), in: Capsule())
                     }
                     .buttonStyle(.plain)
                 }
@@ -553,7 +552,7 @@ struct CheckupDoneSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            NemoForm {
                 MonthYearPicker(title: "Kdy proběhla", date: $date, latestYear: LocalDate.today().year)
                 let next = date.adding(months: checkup.intervalMonths)
                 Label("Další termín \(Checkups.monthText(next))", systemImage: "calendar.badge.clock")
@@ -593,7 +592,7 @@ struct CheckupPersonForm: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            NemoForm {
                 Section {
                     TextField("Jméno, např. Viki", text: $person.name).font(.title3)
                 }
@@ -708,7 +707,7 @@ struct HealthInfoForm: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            NemoForm {
                 Section {
                     Picker("Krevní skupina", selection: $info.bloodType) {
                         Text("Nevím").tag("")

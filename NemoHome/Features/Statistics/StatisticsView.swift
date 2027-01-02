@@ -16,6 +16,8 @@ struct StatisticsView: View {
 /// The statistics page without its own navigation, so it can also sit in a tab of Cíle
 /// (iPhone: "Předsevzetí | Statistika", like "Členové | Místnosti" in Domov).
 struct StatisticsContent: View {
+    /// On a page with the scene at the top (Cíle).
+    var onScene = false
     @Environment(AppStore.self) private var store
     @State private var isWide = false
     @State private var period = 30
@@ -31,6 +33,7 @@ struct StatisticsContent: View {
                     // (her wish), then habits and home.
                     HStack(alignment: .top, spacing: 24) {
                         ScrollView { overview(start: start, today: today, aquarium: false).padding().padding(.bottom, 80) }
+                            .drivesSceneHeader()
                             .containerRelativeFrame(.horizontal) { width, _ in width * 0.4 }
                         ScrollView {
                             VStack(spacing: 16) {
@@ -41,6 +44,7 @@ struct StatisticsContent: View {
                             .padding()
                             .padding(.bottom, 80)
                         }
+                        .drivesSceneHeader()
                     }
                 } else {
                     ScrollView {
@@ -54,24 +58,11 @@ struct StatisticsContent: View {
                         .padding()
                         .padding(.bottom, 80)
                     }
+                    .drivesSceneHeader()
                 }
             }
             .tracksWideLayout($isWide)
             .background(SeaBackground())
-            // Month by default; week and year are switched at the bottom (her wish).
-            .safeAreaInset(edge: .bottom) {
-                Picker("Období", selection: $period) {
-                    Text("Týden").tag(7)
-                    Text("Měsíc").tag(30)
-                    Text("Rok").tag(365)
-                }
-                .pickerStyle(.segmented)
-                .padding(6)
-                .background(.ultraThinMaterial, in: Capsule())
-                .frame(maxWidth: 360)
-                .padding(.horizontal)
-                .padding(.bottom, 8)
-            }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     ShareLink(item: CSVFile(text: CSVExport.history(planner: store.planner, rooms: store.rooms,
@@ -80,6 +71,7 @@ struct StatisticsContent: View {
                         Image(systemName: "square.and.arrow.up")
                     }
                     .accessibilityLabel("Exportovat historii")
+                    .tint(onScene ? Look.shared.sceneText : Theme.accent)
                 }
             }
     }
@@ -89,6 +81,13 @@ extension StatisticsContent {
     /// The summary, the weekly report and shells.
     @ViewBuilder fileprivate func overview(start: LocalDate, today: LocalDate, aquarium: Bool = true) -> some View {
         VStack(spacing: 16) {
+            // Month by default. Right above the numbers it changes: as a floating bar it lay over them.
+            Picker("Období", selection: $period) {
+                Text("Týden").tag(7)
+                Text("Měsíc").tag(30)
+                Text("Rok").tag(365)
+            }
+            .pickerStyle(.segmented)
             SummaryCard(start: start, today: today, period: period)
             if aquarium && aquariumOn { AquariumCard() }
             if weeklyOn {

@@ -9,7 +9,7 @@ struct OccasionsView: View {
 
     var body: some View {
         let list = Occasions.sorted(store.occasions, today: store.today)
-        List {
+        NemoList {
             if list.isEmpty {
                 VStack(spacing: 6) {
                     Text("🎂").font(.system(size: 44))
@@ -93,7 +93,7 @@ struct OccasionForm: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            NemoForm {
                 Section {
                     Picker("Druh", selection: $occasion.kind) {
                         ForEach(Occasion.Kind.allCases, id: \.self) { Text("\($0.emoji) \($0.czech)").tag($0) }

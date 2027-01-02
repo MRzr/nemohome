@@ -1,7 +1,11 @@
 import SwiftUI
+import WidgetKit
+import NemoCore
 
 /// Nastavení › Vzhled › Prostředí: where Nemo lives. The time of day changes by itself.
 struct SceneSettingsView: View {
+    @AppStorage(DayTime.sunKey, store: .shared) private var bySun = true
+
     var body: some View {
         let look = Look.shared
         ScrollView {
@@ -29,10 +33,17 @@ struct SceneSettingsView: View {
                             .frame(maxWidth: .infinity)
                         }
                     }
-                    Text("Ráno od 5, den od 10, západ slunce od 18 a noc od 21 hodin.")
+                    Toggle("Podle skutečného slunce", isOn: $bySun)
+                        .foregroundStyle(Theme.text)
+                        .padding(.top, 14)
+                        .onChange(of: bySun) { _, _ in
+                            Look.shared.refresh()
+                            WidgetCenter.shared.reloadAllTimelines()
+                        }
+                    Text(times)
                         .font(.footnote)
                         .foregroundStyle(Theme.muted)
-                        .padding(.top, 12)
+                        .padding(.top, 8)
                 }
             }
             .padding()
@@ -42,6 +53,14 @@ struct SceneSettingsView: View {
         .navigationTitle("Prostředí")
         .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.selection, trigger: look.environment)
+    }
+
+    /// "Dnes ráno od 7:29, den od 10:00, …". Reads `bySun`, so it changes with the switch.
+    private var times: String {
+        let now = Date()
+        func at(_ time: DayTime) -> String { DayTime.begins(time, on: now).formatted }
+        return (bySun ? "Dnes" : "Každý den") + " ráno od \(at(.rano)), den od \(at(.den)), západ slunce od \(at(.zapad)) a noc od \(at(.noc))."
+            + (bySun ? " Počítá se z data, poloha není potřeba." : "")
     }
 
     private func tile(_ place: SceneEnvironment, isOn: Bool, time: DayTime) -> some View {

@@ -62,7 +62,7 @@ struct SeasonalChoreSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            NemoForm {
                 Section {
                     HStack(spacing: 12) {
                         Image(systemName: chore.symbol)

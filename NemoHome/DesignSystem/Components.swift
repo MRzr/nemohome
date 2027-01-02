@@ -241,6 +241,31 @@ extension View {
     }
 }
 
+/// The app's List: cards in the colours of the time of day on the sea, rows with room to breathe.
+/// Every page that isn't built from `cardRow` uses it, so subpages look like the tabs.
+struct NemoList<Content: View>: View {
+    /// False when several lists share one background (landscape columns).
+    var background = true
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        List { Group { content }.listRowBackground(Theme.card) }
+            .nemoListStyle(background: background, rowHeight: 52)
+            .listSectionSpacing(18)
+    }
+}
+
+/// The same for forms.
+struct NemoForm<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        Form { Group { content }.listRowBackground(Theme.card) }
+            .nemoListStyle(rowHeight: 52)
+            .listSectionSpacing(18)
+    }
+}
+
 // MARK: - Cards made of list rows
 
 /// One card drawn by several list rows, so swiping and dragging keep working: a title row on top,

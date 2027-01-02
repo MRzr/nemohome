@@ -32,17 +32,9 @@ struct GoalsView: View {
         let horizons = Goal.Horizon.allCases.filter { h in active.contains { $0.horizon == h } }
         let finished = Goals.finished(goals)
         NavigationStack {
-            VStack(spacing: 0) {
-            if showsStatisticsButton {
-                Picker("Zobrazení", selection: $page) {
-                    ForEach(Page.allCases) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
-                .padding(.bottom, 8)
-            }
+            Group {
             if showsStatisticsButton && page == .statistics {
-                StatisticsContent()
+                StatisticsContent(onScene: true)
             } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
@@ -116,10 +108,18 @@ struct GoalsView: View {
                 .padding()
                 .padding(.bottom, 80)
             }
+            .drivesSceneHeader()
             }
             }
             .background(SeaBackground())
-            .sceneHeader(showsStatisticsButton && page == .statistics ? "Statistika" : "Cíle")
+            .sceneHeader(showsStatisticsButton && page == .statistics ? "Statistika" : "Cíle") {
+                if showsStatisticsButton {
+                    Picker("Zobrazení", selection: $page) {
+                        ForEach(Page.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                }
+            }
             .navigationDestination(for: UUID.self) { GoalDetailView(goalID: $0) }
             .toolbar {
                 if !(showsStatisticsButton && page == .statistics) {
@@ -934,7 +934,7 @@ struct GoalEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            NemoForm {
                 if isNew {
                     Section("Nápady") {
                         ScrollView(.horizontal, showsIndicators: false) {

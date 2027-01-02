@@ -134,9 +134,9 @@ struct HouseholdSharingSection: View {
     private func status(of participant: CKShare.Participant) -> String {
         if participant.role == .owner { return "Správce" }
         switch participant.acceptanceStatus {
-        case .accepted: return "Připojen(a)"
+        case .accepted: return "Připojeno"
         case .pending: return "Čeká na přijetí"
-        case .removed: return "Odebrán(a)"
+        case .removed: return "Odebráno"
         default: return "–"
         }
     }
@@ -234,7 +234,7 @@ struct WhoAmIView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            NemoList {
                 Section {
                     ForEach(store.activeMembers) { member in
                         Button {

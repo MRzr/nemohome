@@ -4,7 +4,7 @@ import AppIntents
 import NemoCore
 
 struct AgendaEntry: TimelineEntry {
-    let date: Date
+    var date: Date
     let day: LocalDate
     let items: [AgendaItem]
     /// Open items per kind, for the header and the small sizes.
@@ -29,7 +29,7 @@ struct AgendaProvider: AppIntentTimelineProvider {
     }
 
     func timeline(for configuration: AgendaConfigIntent, in context: Context) async -> Timeline<AgendaEntry> {
-        let now: AgendaEntry
+        var now: AgendaEntry
         if let state = WidgetData.load() {
             now = entry(for: configuration, state: state)
         } else {
@@ -37,7 +37,13 @@ struct AgendaProvider: AppIntentTimelineProvider {
         }
         // Refresh after midnight so the widget moves to the new day; the app reloads it on every change.
         let midnight = LocalDate.today().adding(days: 1).startOfDay().addingTimeInterval(60)
-        return Timeline(entries: [now], policy: .after(midnight))
+        // The same content again whenever the colours change during the day.
+        var entries = [now]
+        for change in DayTime.changes(after: now.date) where change < midnight {
+            now.date = change
+            entries.append(now)
+        }
+        return Timeline(entries: entries, policy: .after(midnight))
     }
 
     private func problemEntry(_ configuration: AgendaConfigIntent) -> AgendaEntry {
@@ -83,7 +89,7 @@ struct AgendaWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "NemoAgenda", intent: AgendaConfigIntent.self, provider: AgendaProvider()) { entry in
             AgendaWidgetView(entry: entry)
-                .containerBackground(.fill.tertiary, for: .widget)
+                .widgetLook(entry.date)
         }
         .configurationDisplayName("Dnešní přehled")
         .description("Návyky, úkoly doma a připomínky na dnešek. Můžeš vybrat obsah, řazení i osobu.")
@@ -154,10 +160,10 @@ struct AgendaWidgetView: View {
 
     private var smallView: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(CzechFormat.shortDate(entry.day)).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            Text(CzechFormat.shortDate(entry.day)).font(.widgetSerif(24))
             if entry.openTotal == 0 {
                 Spacer()
-                Text("Vše hotovo 🎉").font(.headline)
+                Text("Vše hotovo 🎉").font(.widgetSerif(22))
                 Spacer()
             } else {
                 Text("Dnes tě čeká").font(.caption).foregroundStyle(.secondary)
@@ -219,7 +225,7 @@ struct AgendaWidgetView: View {
         let shownCount = columnItems.reduce(0) { $0 + $1.count }
         return VStack(alignment: .leading, spacing: 5) {
             HStack {
-                Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text(title).font(.widgetSerif(family == .systemMedium ? 20 : 24)).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer()
                 Text(entry.openTotal == 0 ? "hotovo" : "zbývá \(entry.openTotal)")
                     .font(.caption).foregroundStyle(.secondary)

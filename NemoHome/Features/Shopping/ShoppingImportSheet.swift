@@ -47,7 +47,7 @@ struct ShoppingImportSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            NemoList {
                 if text.isEmpty || showsText {
                     Section {
                         PasteButton(payloadType: String.self) { strings in

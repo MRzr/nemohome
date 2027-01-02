@@ -82,7 +82,8 @@ public struct WeeklyReport: Hashable, Sendable {
             tip = "Návyky šly ztuha. Vyber si na příští týden jeden a soustřeď se jen na něj."
         } else if householdSplit.count > 1, let top = householdSplit.first, let low = householdSplit.last,
                   top.count >= max(3, low.count * 2) {
-            tip = "Doma toho tento týden udělal(a) víc \(top.name). Zkuste příště použít „⚖️ Spravedlivě“."
+            let did = members.first { $0.displayName == top.name }?.past("udělal") ?? "udělal"
+            tip = "Doma toho tento týden \(did) víc \(top.name). Zkuste příště použít „⚖️ Spravedlivě“."
         } else if done.isEmpty && checkIns == 0 {
             tip = "Tento týden byl klidný. Začni zítra jednou malou věcí. 🐠"
         } else {

@@ -18,7 +18,7 @@ struct HabitFormView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            NemoForm {
                 if let typeSwitch { TypeSwitchSection(kind: typeSwitch) }
                 Section {
                     HStack(spacing: 12) {

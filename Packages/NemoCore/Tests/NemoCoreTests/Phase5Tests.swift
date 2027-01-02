@@ -61,7 +61,7 @@ final class Phase5Tests: XCTestCase {
         settings.sharedChanges = true
         let news = HouseholdNews.items(old: old, new: state(newPlanner), me: me, settings: settings)
         XCTAssertEqual(news.map(\.title), ["✅ Vynést koš", "📌 Nový úkol pro tebe"])
-        XCTAssertEqual(news.last?.body, "Vysát (přidal(a) Matěj)")
+        XCTAssertEqual(news.last?.body, "Vysát (přidal Matěj)")
         // My own completion is no news for me.
         XCTAssertTrue(HouseholdNews.items(old: old, new: state(newPlanner), me: partner, settings: settings)
             .allSatisfy { !$0.title.hasPrefix("✅") })

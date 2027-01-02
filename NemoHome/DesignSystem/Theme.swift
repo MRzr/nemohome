@@ -25,6 +25,9 @@ enum Theme {
     static let postponed = Color.dynamic(light: 0xE8A23A, dark: 0xF5B54F)
     static let done = Color.dynamic(light: 0x2EA86B, dark: 0x4ADE80)
 
+    /// Text on the coloured shopping tiles: white was too faint on most of them.
+    static let onTile = Color(hex: "#20242E")
+
     static let subtle = Color(uiColor: .tertiarySystemFill)
 
     static func color(for kind: TaskItem.Kind) -> Color {

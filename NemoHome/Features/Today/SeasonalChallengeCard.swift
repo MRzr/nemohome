@@ -27,7 +27,7 @@ struct SeasonalChallengeCard: View {
                     HStack(spacing: -7) {
                         ForEach(joined) { member in MemberAvatar(member: member, size: 22) }
                     }
-                    Text(Czech.list(joined.map(\.displayName)) + (joined.count == 1 ? " už výzvu přijal(a). Přidáš se?" : " už výzvu přijali. Přidáš se?"))
+                    Text(Czech.list(joined.map(\.displayName)) + (joined.count == 1 ? " už výzvu \(joined[0].past("přijal")). Přidáš se?" : " už výzvu přijali. Přidáš se?"))
                         .font(.footnote.weight(.medium))
                 }
             }

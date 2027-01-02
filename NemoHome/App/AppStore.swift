@@ -50,6 +50,8 @@ final class AppStore {
     var successTick = 0
 
     private var undoSnapshot: Planner?
+    /// What "Zpět" does for changes outside the planner (the shopping list).
+    private var undoAction: (() -> Void)?
     /// Tasks that left the cleaner's list by copying it, while the toast still offers "Zpět".
     private var copiedCleanerTasks: [CleanerTask] = []
     /// The database (Core Data). Nil only if it couldn't be opened; then the JSON file is used.
@@ -438,22 +440,19 @@ final class AppStore {
         }
     }
 
-    func resetToSampleData() {
-        let sample = SampleData.make(today: today)
-        planner = sample.planner
-        household = sample.household
-        members = sample.members
-        rooms = sample.rooms
-        categories = sample.categories
-        save()
-        show("Ukázková data obnovena", undo: false)
-    }
-
     // MARK: - Toast + undo
 
     private func show(_ message: String, undo: Bool = true) {
         copiedCleanerTasks = []
+        undoAction = nil
         toast = Toast(message: message, canUndo: undo && undoSnapshot != nil)
+    }
+
+    /// A toast whose "Zpět" runs `undo`.
+    private func show(_ message: String, undo: @escaping () -> Void) {
+        copiedCleanerTasks = []
+        undoAction = undo
+        toast = Toast(message: message, canUndo: true)
     }
 
     /// Runs a planner change with an undo snapshot and saves.
@@ -477,6 +476,12 @@ final class AppStore {
             copiedCleanerTasks = []
             toast = nil
             save()
+            return
+        }
+        if let undoAction {
+            self.undoAction = nil
+            toast = nil
+            undoAction()
             return
         }
         guard let snapshot = undoSnapshot else { return }
@@ -530,8 +535,6 @@ final class AppStore {
     }
 
     // MARK: - Today
-
-    var summary: DailySummary { DailySummary.build(planner: planner, today: today, memberID: me.id) }
 
     var overdue: [TaskOccurrence] { planner.overdueOccurrences(today: today) }
 
@@ -1095,7 +1098,7 @@ final class AppStore {
             show("Domácnost už není sdílená. Tvoje data zůstávají.", undo: false)
         } else {
             database.leaveJoinedHousehold(share)
-            show("Odešla/odešel jsi ze sdílené domácnosti", undo: false)
+            show("Sdílenou domácnost už nevidíš. Členem můžeš být zase přes novou pozvánku.", undo: false)
         }
     }
 
@@ -1123,12 +1126,12 @@ final class AppStore {
         return v
     }
 
-    func startVacation(from start: LocalDate, to end: LocalDate, movesHomeTasks: Bool) {
-        let v = Vacation(start: max(start, today), end: end, movesHomeTasks: movesHomeTasks)
+    func startVacation(from start: LocalDate, to end: LocalDate, movesHomeTasks: Bool, onlyMine: Bool = false) {
+        let v = Vacation(start: max(start, today), end: end, movesHomeTasks: movesHomeTasks, onlyMine: onlyMine)
         notificationSettings.vacation = v
         var moved = 0
         perform(nil) { moved = $0.startVacation(v, actor: me.id) }
-        let chores = moved > 0 ? " Domácí úkoly (\(moved)) počkají do \(CzechFormat.shortDate(v.returnDay))." : ""
+        let chores = moved > 0 ? " \(onlyMine ? "Tvoje domácí úkoly" : "Domácí úkoly") (\(moved)) počkají do \(CzechFormat.shortDate(v.returnDay))." : ""
         show("🏖️ Hezkou dovolenou! Návyky jsou v klidu.\(chores)", undo: false)
     }
 
@@ -1240,7 +1243,23 @@ final class AppStore {
     }
 
     func markBought(_ item: ShoppingItem) {
+        guard let before = shopping.first(where: { $0.id == item.id }), before.isOnList else { return }
         ShoppingList.markBought(item.id, in: &shopping)
+        save()
+        show("Koupeno: \(before.name)") { [weak self] in self?.restoreShoppingItem(before) }
+    }
+
+    /// "Sundat ze seznamu": not needed after all, so it isn't counted as bought.
+    func takeOffList(_ item: ShoppingItem) {
+        guard let before = shopping.first(where: { $0.id == item.id }), before.isOnList else { return }
+        ShoppingList.takeOff(item.id, in: &shopping)
+        save()
+        show("Sundáno ze seznamu: \(before.name)") { [weak self] in self?.restoreShoppingItem(before) }
+    }
+
+    /// "Zpět" after a tap by mistake: the item with its amount and sale flag, exactly as it was.
+    private func restoreShoppingItem(_ item: ShoppingItem) {
+        ShoppingList.restore(item, in: &shopping)
         save()
     }
 
@@ -1277,8 +1296,12 @@ final class AppStore {
     /// Deleting a built-in thing hides it from the catalogue (it would come back otherwise);
     /// the household's own things are removed.
     func deleteShoppingItem(_ item: ShoppingItem) {
+        let before = shopping.first { $0.id == item.id }
         ShoppingList.hide(name: item.name, emoji: item.emoji, category: item.category, in: &shopping)
         save()
+        if let before {
+            show("Smazáno z nabídky: \(before.name)") { [weak self] in self?.restoreShoppingItem(before) }
+        }
     }
 
     /// A catalogue tile nobody has used yet: "Smazat" hides it for the whole household.
@@ -1700,7 +1723,7 @@ final class AppStore {
     func sendFish(_ mood: FishNudge.Mood, to member: HouseholdMember) {
         nudges.append(FishNudge(from: me.id, to: member.id, mood: mood))
         if save() {
-            show("\(mood.emoji) Rybička letí za \(member.displayName)", undo: false)
+            show("\(mood.emoji) Rybička letí za \(member.nameInstrumental)", undo: false)
             successTick += 1
         }
     }
@@ -1715,12 +1738,38 @@ final class AppStore {
 
     // MARK: - Search
 
-    func search(_ text: String) -> [TaskItem] {
-        let query = text.trimmingCharacters(in: .whitespaces)
-        guard !query.isEmpty else { return [] }
-        return planner.activeTasks.filter {
-            $0.title.localizedStandardContains(query) || $0.notes.localizedStandardContains(query)
-                || (room($0.roomID)?.name.localizedStandardContains(query) ?? false)
+    /// What the search on Dnes found, by kind. Kinds whose feature is switched off are left out.
+    struct SearchResults {
+        var tasks: [TaskItem] = []
+        var habits: [Habit] = []
+        var shopping: [GroceryCatalog.Entry] = []
+        var goals: [Goal] = []
+        var cards: [LoyaltyCard] = []
+        var occasions: [Occasion] = []
+        var checkups: [Checkup] = []
+
+        var isEmpty: Bool {
+            tasks.isEmpty && habits.isEmpty && shopping.isEmpty && goals.isEmpty && cards.isEmpty
+                && occasions.isEmpty && checkups.isEmpty
         }
+    }
+
+    func search(_ text: String) -> SearchResults {
+        let query = text.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { return SearchResults() }
+        func matches(_ texts: String?...) -> Bool { texts.contains { $0?.localizedStandardContains(query) == true } }
+        var found = SearchResults()
+        found.tasks = planner.activeTasks.filter { matches($0.title, $0.notes, room($0.roomID)?.name) }
+        found.habits = activeHabits.filter { matches($0.name) }
+        if AppFeature.shopping.isOn {
+            found.shopping = GroceryCatalog.suggestions(for: query, known: shopping, limit: 8)
+        }
+        if AppFeature.goals.isOn { found.goals = visibleGoals.filter { matches($0.title, $0.why) } }
+        if AppFeature.loyaltyCards.isOn { found.cards = visibleLoyaltyCards.filter { matches($0.name) } }
+        if AppFeature.occasions.isOn { found.occasions = occasions.filter { matches($0.name, $0.kind.czech, $0.giftIdea) } }
+        if AppFeature.checkups.isOn {
+            found.checkups = Checkups.sorted(checkups).filter { matches($0.title, $0.note, checkupPerson($0.personID)?.name) }
+        }
+        return found
     }
 }

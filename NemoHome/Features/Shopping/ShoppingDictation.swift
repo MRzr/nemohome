@@ -191,7 +191,7 @@ struct ShoppingDictationSheet: View {
                 }
 
                 if !things.isEmpty {
-                    List {
+                    NemoList(background: false) {
                         ForEach(Array(things.enumerated()), id: \.offset) { _, thing in
                             HStack {
                                 Text(GroceryCatalog.guess(thing.name).emoji)

@@ -8,7 +8,7 @@ struct TogetherView: View {
     @State private var editing: TogetherDate.Kind?
 
     var body: some View {
-        List {
+        NemoList {
             if store.togetherDates.isEmpty {
                 VStack(spacing: 6) {
                     Text("❤️").font(.system(size: 44))
@@ -50,7 +50,6 @@ struct TogetherView: View {
                 Text("Data vidí celá domácnost. Na plochu nebo zamčenou obrazovku si můžeš přidat widget NEMO „Dny spolu“.")
             }
         }
-        .nemoListStyle()
         .navigationTitle("Dny spolu")
         .sheet(item: $editing) { kind in
             TogetherDateForm(kind: kind, current: store.togetherDates.first(kind)?.date)
@@ -109,7 +108,7 @@ private struct TogetherDateForm: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            NemoForm {
                 // Wheels: the year is often many years back.
                 DatePicker(kind.czech, selection: $date, in: ...Date(), displayedComponents: .date)
                     .datePickerStyle(.wheel)

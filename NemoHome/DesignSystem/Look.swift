@@ -17,62 +17,6 @@ enum SceneEnvironment: String, CaseIterable, Identifiable {
     }
 }
 
-/// The time of day the scene and the app's colours follow.
-enum DayTime: String, CaseIterable, Identifiable {
-    case rano, den, zapad, noc
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .rano: return "Ráno"
-        case .den: return "Den"
-        case .zapad: return "Západ"
-        case .noc: return "Noc"
-        }
-    }
-
-    /// Morning 5–10, day 10–18, sunset 18–21, night 21–5 (the greeting changes at the same hours).
-    static func at(hour: Int) -> DayTime {
-        switch hour {
-        case 5..<10: return .rano
-        case 10..<18: return .den
-        case 18..<21: return .zapad
-        default: return .noc
-        }
-    }
-}
-
-/// Surface colours for one time of day.
-struct LookPalette {
-    let top, bottom, card, inset, line, text, muted, accent, selected, onSelected, peach, ink, warm, sky: UInt32
-
-    static let morning = LookPalette(
-        top: 0xCFE2C5, bottom: 0xE6EEDA, card: 0xFBF8EC, inset: 0xEEF0DC, line: 0xB9C8A8, text: 0x22332A, muted: 0x56685B,
-        accent: 0x3A6A48, selected: 0x1F3527, onSelected: 0xF6F8EA, peach: 0xF2C9A4, ink: 0x22302A, warm: 0x8F4F26,
-        sky: 0xBFD9DC)
-    static let day = LookPalette(
-        top: 0xF0D8C8, bottom: 0xF8E9DC, card: 0xFEF7EE, inset: 0xF7E9DC, line: 0xDCC2AF, text: 0x35231E, muted: 0x775F55,
-        accent: 0x6D4534, selected: 0x38241F, onSelected: 0xFDF2E8, peach: 0xF0B98F, ink: 0x2E1F1B, warm: 0x984A24,
-        sky: 0x5FA9CF)
-    static let sunset = LookPalette(
-        top: 0xEFD0DD, bottom: 0xF8E6EA, card: 0xFEF4F6, inset: 0xF8E4EA, line: 0xDFB9C7, text: 0x3A1E2B, muted: 0x7C5A69,
-        accent: 0xA0365F, selected: 0x43202E, onSelected: 0xFDEEF2, peach: 0xF3BD98, ink: 0x331B26, warm: 0x98432F,
-        sky: 0x7A4F8F)
-    static let night = LookPalette(
-        top: 0x121016, bottom: 0x16131D, card: 0x2B2833, inset: 0x1D1B26, line: 0x49465B, text: 0xF3EEEA, muted: 0xAAA4B4,
-        accent: 0xA3ABF0, selected: 0xF3EEEA, onSelected: 0x1A1824, peach: 0xDBA67C, ink: 0x231B1C, warm: 0xE2AE86,
-        sky: 0x1C2558)
-
-    static func of(_ time: DayTime) -> LookPalette {
-        switch time {
-        case .rano: return .morning
-        case .den: return .day
-        case .zapad: return .sunset
-        case .noc: return .night
-        }
-    }
-}
-
 /// The current place and time of day. Views read it through `Theme`, so they repaint by themselves
 /// when the time of day or the chosen place changes.
 @Observable
@@ -86,13 +30,13 @@ final class Look: @unchecked Sendable {
     }
 
     private init() {
-        time = DayTime.at(hour: Calendar.current.component(.hour, from: Date()))
+        time = DayTime.at(Date())
         environment = UserDefaults.standard.string(forKey: Self.environmentKey).flatMap { SceneEnvironment(rawValue: $0) } ?? .utes
     }
 
     /// Called when the app opens and every minute while it is open.
     @MainActor func refresh(now: Date = Date()) {
-        let current = DayTime.at(hour: Calendar.current.component(.hour, from: now))
+        let current = DayTime.at(now)
         guard current != time else { return }
         withAnimation(.easeInOut(duration: 0.6)) { time = current }
         Self.applyControlAppearance()

@@ -42,8 +42,10 @@ struct ShoppingProvider: AppIntentTimelineProvider {
     func timeline(for configuration: ShoppingConfigIntent, in context: Context) async -> Timeline<ShoppingEntry> {
         let items = WidgetData.load()?.shopping ?? []
         // The app reloads the widget on every change; this is only a fallback.
-        return Timeline(entries: [ShoppingEntry(date: Date(), aisles: ShoppingList.aisles(items), mode: configuration.mode)],
-                        policy: .after(Date().addingTimeInterval(3600)))
+        let now = Date(), aisles = ShoppingList.aisles(items), end = now.addingTimeInterval(3600)
+        let dates = [now] + DayTime.changes(after: now).filter { $0 < end }
+        return Timeline(entries: dates.map { ShoppingEntry(date: $0, aisles: aisles, mode: configuration.mode) },
+                        policy: .after(end))
     }
 
     private func sample(_ mode: ShoppingWidgetMode) -> ShoppingEntry {
@@ -59,7 +61,7 @@ struct ShoppingWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "NemoShopping", intent: ShoppingConfigIntent.self, provider: ShoppingProvider()) { entry in
             ShoppingWidgetView(entry: entry)
-                .containerBackground(.fill.tertiary, for: .widget)
+                .widgetLook(entry.date)
         }
         .configurationDisplayName("Nákupní seznam")
         .description("Odškrtávej nakoupené přímo z plochy, nebo sleduj, kolik čeho je potřeba.")
@@ -74,9 +76,10 @@ struct ShoppingWidgetView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("🛒 Nákup").font(.caption.bold())
+                let small = family == .accessoryRectangular
+                Text(small ? "🛒 Nákup" : "Nákup").font(small ? .caption.bold() : .widgetSerif(22))
                 Spacer()
-                Text("\(entry.total)").font(.caption.bold()).foregroundStyle(.secondary)
+                Text("\(entry.total)").font(small ? .caption.bold() : .widgetSerif(22)).foregroundStyle(.secondary)
             }
             if entry.total == 0 {
                 Spacer()

@@ -288,7 +288,7 @@ struct TodayView: View {
                         if sceneIsCard {
                             SeaBackground()
                         } else {
-                            HeroBackdrop(hero: hero, nemo: nemo, name: store.me.displayName, today: store.today)
+                            HeroBackdrop(hero: hero, nemo: nemo, name: store.me.addressed, today: store.today)
                         }
                     }
                 }
@@ -306,7 +306,7 @@ struct TodayView: View {
                         .accessibilityHidden(overScene)
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    AddItemButton()
+                    AddItemButton(date: selected > store.today ? selected : nil)
                     Button { showSearch = true } label: { Image(systemName: "magnifyingglass") }
                         .tint(overScene ? Look.shared.sceneText : Theme.accent)
                         .accessibilityLabel("Hledat")
@@ -337,7 +337,7 @@ struct TodayView: View {
     /// of the day under it have a glass plate of their own, so they can be read in every place and
     /// at every time of day.
     @ViewBuilder private var header: some View {
-        let name = store.me.displayName
+        let name = store.me.addressed
         if sceneIsCard {
             VStack(alignment: .leading, spacing: 0) {
                 Text("\(HeroGreeting.hello) \(name)")
@@ -545,7 +545,7 @@ struct TodayView: View {
         case .habit(let h, _): return h.timing == .evening ? 20 * 60 : 6 * 60
         case .task(let occ):
             if occ.isOverdue(today: store.today) { return -1 }
-            if let t = occ.overrideTime ?? store.task(for: occ)?.dueTime { return t.hour * 60 + t.minute }
+            if !occ.isUndated, let t = occ.overrideTime ?? store.task(for: occ)?.dueTime { return t.hour * 60 + t.minute }
             return occ.isUndated ? 13 * 60 : 12 * 60
         case .projected: return 12 * 60 + 1
         }
@@ -582,46 +582,133 @@ struct TodayView: View {
     }
 }
 
-/// Finds tasks across reminders and household chores.
+/// Finds things across the whole app: tasks, habits, shopping, goals, cards, occasions and check-ups.
 struct SearchView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
+    @State private var habit: Habit?
+    @State private var occasion: Occasion?
+    @State private var checkup: Checkup?
+    @State private var card: LoyaltyCard?
 
     var body: some View {
         NavigationStack {
-            List {
-                let results = store.search(query)
-                if !query.isEmpty && results.isEmpty {
+            let found = store.search(query)
+            NemoList {
+                if query.trimmingCharacters(in: .whitespaces).isEmpty {
+                    Text("Hledá se v úkolech, návycích, nákupu, cílech, kartách, narozeninách i prohlídkách.")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.muted)
+                } else if found.isEmpty {
                     ContentUnavailableView.search(text: query)
                 }
-                ForEach(results) { task in
-                    NavigationLink {
-                        TaskDetailView(taskID: task.id)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(task.title)
-                            HStack(spacing: 6) {
-                                if let room = store.room(task.roomID) {
-                                    Chip(text: room.name, symbol: room.symbolName, color: Color(hex: room.colorHex))
+                if !found.tasks.isEmpty {
+                    Section("Úkoly a připomínky") { ForEach(found.tasks) { task in taskRow(task) } }
+                }
+                if !found.habits.isEmpty {
+                    Section("Návyky") {
+                        ForEach(found.habits) { item in
+                            Button { habit = item } label: { HabitListRow(habit: item) }
+                        }
+                    }
+                }
+                if !found.shopping.isEmpty {
+                    Section("Nákup") { ForEach(found.shopping, id: \.self) { entry in shoppingRow(entry) } }
+                }
+                if !found.goals.isEmpty {
+                    Section("Cíle") {
+                        ForEach(found.goals) { goal in
+                            NavigationLink { GoalDetailView(goalID: goal.id) } label: {
+                                HStack(spacing: 12) {
+                                    GoalIconBadge(symbol: goal.symbol, colorHex: goal.colorHex, size: 32)
+                                    Text(goal.title)
                                 }
-                                if let last = store.planner.lastCompletion(of: task.id) {
-                                    Chip(text: "Naposledy " + CzechFormat.ago(last.effectiveDate, today: store.today))
-                                }
-                                if let next = store.planner.nextOpenOccurrence(of: task.id), !next.isUndated {
-                                    Chip(text: CzechFormat.relative(next.effectiveDate, today: store.today), symbol: "calendar")
+                            }
+                        }
+                    }
+                }
+                if !found.cards.isEmpty {
+                    Section("Věrnostní karty") {
+                        ForEach(found.cards) { item in
+                            Button { card = item } label: {
+                                Label(item.name, systemImage: "wallet.pass.fill").contentShape(Rectangle())
+                            }
+                        }
+                    }
+                }
+                if !found.occasions.isEmpty {
+                    Section("Narozeniny a výročí") {
+                        ForEach(found.occasions) { item in
+                            Button { occasion = item } label: { OccasionRow(occasion: item) }
+                        }
+                    }
+                }
+                if !found.checkups.isEmpty {
+                    Section("Preventivní prohlídky") {
+                        ForEach(found.checkups) { item in
+                            Button { checkup = item } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    if let person = store.checkupPerson(item.personID) {
+                                        Text("\(person.emoji) \(person.name)").font(.caption).foregroundStyle(Theme.muted)
+                                    }
+                                    CheckupRow(checkup: item)
                                 }
                             }
                         }
                     }
                 }
             }
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Např. pračka")
+            .buttonStyle(.plain)
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Např. pračka, mléko, zubař")
             .navigationTitle("Hledat")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Hotovo") { dismiss() } }
             }
+            .sheet(item: $habit) { HabitFormView(existing: $0) }
+            .sheet(item: $occasion) { OccasionForm(occasion: $0) }
+            .sheet(item: $checkup) { CheckupForm(checkup: $0) }
+            .fullScreenCover(item: $card) { LoyaltyCardDetail(card: $0) }
+        }
+    }
+
+    private func taskRow(_ task: TaskItem) -> some View {
+        NavigationLink {
+            TaskDetailView(taskID: task.id)
+        } label: {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(task.title)
+                HStack(spacing: 6) {
+                    if let room = store.room(task.roomID) {
+                        Chip(text: room.name, symbol: room.symbolName, color: Color(hex: room.colorHex))
+                    }
+                    if let last = store.planner.lastCompletion(of: task.id) {
+                        Chip(text: "Naposledy " + CzechFormat.ago(last.effectiveDate, today: store.today))
+                    }
+                    if let next = store.planner.nextOpenOccurrence(of: task.id), !next.isUndated {
+                        Chip(text: CzechFormat.relative(max(next.effectiveDate, store.today), today: store.today), symbol: "calendar")
+                    }
+                }
+            }
+        }
+    }
+
+    /// Tap = on the list; what is already there only says so.
+    private func shoppingRow(_ entry: GroceryCatalog.Entry) -> some View {
+        let onList = store.shopping.contains { $0.isOnList && $0.key == ShoppingItem.key(entry.name) }
+        return Button {
+            if !onList { withAnimation { store.addToShopping(entry) } }
+        } label: {
+            HStack(spacing: 12) {
+                Text(entry.emoji).font(.title3)
+                Text(entry.name)
+                Spacer()
+                Text(onList ? "Na seznamu" : "Přidat").font(.subheadline).foregroundStyle(onList ? Theme.muted : Theme.accent)
+                Image(systemName: onList ? "checkmark.circle.fill" : "plus.circle.fill")
+                    .foregroundStyle(onList ? Theme.done : Theme.accent)
+            }
+            .contentShape(Rectangle())
         }
     }
 }
@@ -729,10 +816,11 @@ private struct HeroGreeting: View {
     let name: String
 
     static var hello: String {
-        switch Look.shared.time {
-        case .rano: return "Dobré ráno,"
-        case .den: return "Ahoj,"
-        case .zapad, .noc: return "Dobrý večer,"
+        // By the clock, not by the light: in January it is dark at seven in the morning too.
+        switch Calendar.current.component(.hour, from: Date()) {
+        case 4..<10: return "Dobré ráno,"
+        case 10..<18: return "Ahoj,"
+        default: return "Dobrý večer,"
         }
     }
 

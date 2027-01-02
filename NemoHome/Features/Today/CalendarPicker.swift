@@ -1,7 +1,8 @@
 import SwiftUI
 import NemoCore
 
-/// Week (default) or month calendar shown on the Today tab. Tapping a day selects it;
+/// The calendar on Today: one low row with the seven days of the week, so the day's list starts sooner.
+/// The arrow at its end opens the rest (other weeks, the whole month). Tapping a day selects it;
 /// open tasks can be dragged from the list onto a day to move them.
 struct CalendarPicker: View {
     enum Mode: String, CaseIterable, Identifiable {
@@ -14,60 +15,99 @@ struct CalendarPicker: View {
     @Binding var selected: LocalDate
     @AppStorage("calendarMode") private var mode: Mode = .week
     @State private var anchor: LocalDate = .today()
+    @State private var isOpen = false
+
+    /// Closed, it is always one week.
+    private var shownMode: Mode { isOpen ? mode : .week }
 
     var body: some View {
         let days = visibleDays
         let info = DayInfo.build(store: store, days: days)
         VStack(spacing: 10) {
-            HStack(spacing: 4) {
-                Text(title).font(.serif(26)).foregroundStyle(Theme.text)
-                Spacer()
-                Button { step(-1) } label: { Image(systemName: "chevron.left").frame(width: 40, height: 40) }
-                    .accessibilityLabel("Předchozí")
-                Button { step(1) } label: { Image(systemName: "chevron.right").frame(width: 40, height: 40) }
-                    .accessibilityLabel("Další")
+            if isOpen { heading }
+            HStack(spacing: 6) {
+                week(days, info: info)
+                if !isOpen { toggle }
             }
-            .buttonStyle(.borderless)
+            if isOpen {
+                HStack {
+                    Picker("Zobrazení", selection: $mode.animation(.snappy)) {
+                        ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(maxWidth: 180)
+                    Spacer()
+                    if selected != store.today || !days.contains(store.today) { backToToday }
+                    toggle
+                }
+            } else if !days.contains(store.today) {
+                backToToday
+            }
+        }
+        .onChange(of: selected) { _, day in
+            if !visibleDays.contains(day) { anchor = day }
+        }
+    }
 
+    private var heading: some View {
+        HStack(spacing: 4) {
+            Text(title).font(.serif(26)).foregroundStyle(Theme.text)
+            Spacer()
+            Button { step(-1) } label: { Image(systemName: "chevron.left").frame(width: 40, height: 40) }
+                .accessibilityLabel("Předchozí")
+            Button { step(1) } label: { Image(systemName: "chevron.right").frame(width: 40, height: 40) }
+                .accessibilityLabel("Další")
+        }
+        .buttonStyle(.borderless)
+    }
+
+    private func week(_ days: [LocalDate], info: [LocalDate: DayInfo]) -> some View {
+        VStack(spacing: 4) {
             HStack(spacing: 0) {
                 ForEach(Weekday.allCases, id: \.self) { w in
                     Text(w.shortCzech).font(.caption2).foregroundStyle(.secondary).frame(maxWidth: .infinity)
                 }
             }
-
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 7), spacing: 4) {
                 ForEach(days, id: \.self) { day in
                     DayCell(day: day, info: info[day] ?? DayInfo(),
-                            inMonth: mode == .week || day.month == anchor.month,
+                            inMonth: shownMode == .week || day.month == anchor.month,
                             isToday: day == store.today, isSelected: day == selected)
                         .onTapGesture { withAnimation(.snappy) { selected = day } }
                         .dropDestination(for: String.self) { items, _ in move(items, to: day) }
                 }
             }
+        }
+    }
 
-            HStack {
-                Picker("Zobrazení", selection: $mode.animation(.snappy)) {
-                    ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .frame(maxWidth: 180)
-                Spacer()
-                if selected != store.today || !visibleDays.contains(store.today) {
-                    Button("Dnes") {
-                        withAnimation(.snappy) {
-                            anchor = store.today
-                            selected = store.today
-                        }
-                    }
-                    .buttonStyle(.borderless)
-                    .font(.subheadline.weight(.semibold))
-                }
+    private var backToToday: some View {
+        Button("Dnes") {
+            withAnimation(.snappy) {
+                anchor = store.today
+                selected = store.today
             }
         }
-        .padding(.vertical, 4)
-        .onChange(of: selected) { _, day in
-            if !visibleDays.contains(day) { anchor = day }
+        .buttonStyle(.borderless)
+        .font(.subheadline.weight(.semibold))
+    }
+
+    private var toggle: some View {
+        Button {
+            withAnimation(.snappy) {
+                // Closing must not hide the chosen day.
+                if isOpen { anchor = selected }
+                isOpen.toggle()
+            }
+        } label: {
+            Image(systemName: "chevron.down")
+                .font(.footnote.weight(.bold))
+                .rotationEffect(.degrees(isOpen ? 180 : 0))
+                .foregroundStyle(Theme.accent)
+                .frame(width: 34, height: 40)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(isOpen ? "Zmenšit kalendář na jeden týden" : "Otevřít celý kalendář")
     }
 
     private var title: String {
@@ -80,7 +120,7 @@ struct CalendarPicker: View {
     }
 
     private var visibleDays: [LocalDate] {
-        switch mode {
+        switch shownMode {
         case .week:
             return anchor.startOfWeek.through(anchor.startOfWeek.adding(days: 6))
         case .month:
