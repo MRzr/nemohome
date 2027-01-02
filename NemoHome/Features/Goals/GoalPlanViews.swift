@@ -121,6 +121,7 @@ struct StepDateSheet: View {
             }
             .onAppear { date = (step.dueOn ?? min(last, max(first, store.today.adding(days: 7)))).startOfDay() }
         }
+        .refreshesClock()
         .presentationDetents([.medium, .large])
     }
 }

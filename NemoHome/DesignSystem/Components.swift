@@ -136,6 +136,7 @@ struct DatePickSheet: View {
                     }
                 }
         }
+        .refreshesClock()
         .presentationDetents([.medium, .large])
         .onAppear { date = initial.startOfDay() }
     }

@@ -92,5 +92,6 @@ struct GoalSymbolPicker: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Zavřít") { dismiss() } }
             }
         }
+        .refreshesClock()
     }
 }

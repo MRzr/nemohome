@@ -19,6 +19,10 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.36.1 – Hodiny nad otevřenou stránkou
+
+- Na otevřeném Duu zůstávaly hodiny a Wi-Fi bílé i nad světlou stránkou otevřenou přes celý displej. Teď se barva řídí tím, co je pod nimi: každá stránka s `SeaBackground` to ohlásí a věrnostní karta má barvu podle sebe (`clockOverPage`).
+
 ### Verze 0.36.0 – Sakury pod Fudži
 
 - Páté prostředí v Nastavení › Prostředí: Fudži se sněhem, torii v jezeře, sakury, obloukový most, pagoda, čajovna, jeleni, jeřábi a loďka. Má čtyři denní doby i krajinu do stran. Nemo vyskakuje z jezera za mostem. Zdroj `tools/scenes/fuji.py`.
