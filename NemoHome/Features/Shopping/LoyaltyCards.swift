@@ -69,7 +69,7 @@ struct LoyaltyCardsSection: View {
                                   trailing: cards.isEmpty ? nil : "\(cards.count)")
                     Image(systemName: "chevron.down")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                         .rotationEffect(.degrees(open ? 0 : -90))
                 }
                 .contentShape(Rectangle())
@@ -239,7 +239,7 @@ struct LoyaltyCardDetail: View {
                                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         } else {
                             Text("Ke kartě chybí kód i fotka. Přidej je v úpravách.")
-                                .font(.subheadline).foregroundStyle(.secondary)
+                                .font(.subheadline).foregroundStyle(Theme.muted)
                         }
                         if let code = card.code {
                             Text(code).font(.title3.monospaced().weight(.semibold)).foregroundStyle(.black)
@@ -340,17 +340,19 @@ struct LoyaltyCardAdder: View {
                     .foregroundStyle(Theme.brand.gradient)
                     .padding(.top, 24)
                 Text("Vyfoť přední stranu karty s čárovým kódem. NEMO kód i obchod přečte přímo v telefonu.")
-                    .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .font(.subheadline).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
                     .padding(.horizontal)
                 if reading {
-                    HStack(spacing: 10) { ProgressView(); Text("Čtu kartu… 🔍").foregroundStyle(.secondary) }
+                    HStack(spacing: 10) { ProgressView(); Text("Čtu kartu… 🔍").foregroundStyle(Theme.muted) }
                 }
                 VStack(spacing: 10) {
                     if UIImagePickerController.isSourceTypeAvailable(.camera) {
                         Button { showCamera = true } label: {
                             Label("Vyfotit kartu", systemImage: "camera.fill").frame(maxWidth: .infinity)
+                                .foregroundStyle(Theme.accent.onFilled)
                         }
                         .buttonStyle(.borderedProminent)
+                        .tint(Theme.accent.filled)
                     }
                     PhotosPicker(selection: $pickerItem, matching: .images) {
                         Label("Vybrat z galerie", systemImage: "photo.on.rectangle").frame(maxWidth: .infinity)
@@ -533,8 +535,8 @@ struct LoyaltyCardEditor: View {
                     }
                     .listRowBackground(Color.clear)
                 }
-                Section("Karta") {
-                    TextField("Obchod (např. Albert)", text: $card.name)
+                NemoSection("Karta") {
+                    TextField("Obchod (např. Albert)", text: $card.name, prompt: Theme.hint("Obchod (např. Albert)"))
                         .onChange(of: card.name) { _, name in
                             guard isNew, let shop = LoyaltyStores.store(named: name) else { return }
                             card.colorHex = shop.colorHex
@@ -558,7 +560,7 @@ struct LoyaltyCardEditor: View {
                     }
                 }
                 Section {
-                    TextField("Číslo karty", text: Binding(get: { card.code ?? "" }, set: { card.code = $0 }))
+                    TextField("Číslo karty", text: Binding(get: { card.code ?? "" }, set: { card.code = $0 }), prompt: Theme.hint("Číslo karty"))
                         .keyboardType(.asciiCapable)
                         .font(.body.monospaced())
                     Picker("Typ kódu", selection: Binding(get: { card.symbology ?? .other }, set: { card.symbology = $0 })) {
@@ -575,9 +577,9 @@ struct LoyaltyCardEditor: View {
                             .font(.footnote).foregroundStyle(Theme.postponed.readable)
                     }
                 } header: {
-                    Text("Kód")
+                    Text("Kód").foregroundStyle(Theme.muted)
                 } footer: {
-                    Text(card.code == nil ? "Kód se načte z fotky. Jde ho i opsat." : "Kód se ukáže velký a jasný pro čtečku u pokladny.")
+                    Text(card.code == nil ? "Kód se načte z fotky. Jde ho i opsat." : "Kód se ukáže velký a jasný pro čtečku u pokladny.").foregroundStyle(Theme.muted)
                 }
                 Section {
                     if card.canDrawCode {
@@ -591,9 +593,9 @@ struct LoyaltyCardEditor: View {
                         Label("Načíst kód z fotky v galerii", systemImage: "barcode.viewfinder")
                     }
                 } header: {
-                    Text("Náhled kódu")
+                    Text("Náhled kódu").foregroundStyle(Theme.muted)
                 } footer: {
-                    Text("Kód se ukazuje překreslený digitálně, aby ho čtečka přečetla co nejlépe.")
+                    Text("Kód se ukazuje překreslený digitálně, aby ho čtečka přečetla co nejlépe.").foregroundStyle(Theme.muted)
                 }
                 Section {
                     ForEach(card.places ?? []) { place in
@@ -608,16 +610,16 @@ struct LoyaltyCardEditor: View {
                     }
                     .disabled(card.name.trimmingCharacters(in: .whitespaces).isEmpty)
                 } header: {
-                    Text("Připomenout u obchodu")
+                    Text("Připomenout u obchodu").foregroundStyle(Theme.muted)
                 } footer: {
-                    Text("Když přijdeš k vybrané pobočce, NEMO se zeptá, jestli nechceš použít tuhle kartu. Poloha se zjišťuje jen v telefonu.")
+                    Text("Když přijdeš k vybrané pobočce, NEMO se zeptá, jestli nechceš použít tuhle kartu. Poloha se zjišťuje jen v telefonu.").foregroundStyle(Theme.muted)
                 }
                 if card.addedBy == nil || card.addedBy == store.me.id {
                     Section {
                         Toggle("Sdílet s domácností", isOn: Binding(get: { card.isSharedWithHousehold },
                                                                      set: { card.shared = $0 ? nil : false }))
                     } footer: {
-                        Text(card.isSharedWithHousehold ? "Kartu uvidí všichni v domácnosti." : "Kartu uvidíš jen ty.")
+                        Text(card.isSharedWithHousehold ? "Kartu uvidí všichni v domácnosti." : "Kartu uvidíš jen ty.").foregroundStyle(Theme.muted)
                     }
                 }
             }
@@ -675,13 +677,13 @@ struct NearbyStoresPicker: View {
             NemoList {
                 switch phase {
                 case .loading:
-                    HStack(spacing: 10) { ProgressView(); Text("Hledám pobočky v okolí…").foregroundStyle(.secondary) }
+                    HStack(spacing: 10) { ProgressView(); Text("Hledám pobočky v okolí…").foregroundStyle(Theme.muted) }
                 case .noLocation:
                     Text("Bez přístupu k poloze pobočky nenajdu. Povol polohu v Nastavení › NEMO home › Poloha › Při používání.")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .font(.subheadline).foregroundStyle(Theme.muted)
                 case .ready:
                     if found.isEmpty {
-                        Text("Poblíž jsem nenašel žádnou pobočku „\(query)“.").foregroundStyle(.secondary)
+                        Text("Poblíž jsem nenašel žádnou pobočku „\(query)“.").foregroundStyle(Theme.muted)
                     }
                     ForEach(found) { place in
                         Button { toggle(place) } label: {
@@ -691,13 +693,13 @@ struct NearbyStoresPicker: View {
                                     if let here {
                                         Text(distanceText(place.distance(toLatitude: here.coordinate.latitude,
                                                                          longitude: here.coordinate.longitude)))
-                                            .font(.caption).foregroundStyle(.secondary)
+                                            .font(.caption).foregroundStyle(Theme.muted)
                                     }
                                 }
                                 Spacer()
                                 Image(systemName: isChosen(place) ? "checkmark.circle.fill" : "circle")
                                     .font(.title3)
-                                    .foregroundStyle(isChosen(place) ? Theme.brand : .secondary)
+                                    .foregroundStyle(isChosen(place) ? Theme.brand : Theme.muted)
                             }
                         }
                     }
@@ -714,7 +716,7 @@ struct NearbyStoresPicker: View {
                     }
                 }
                 if !chosen.isEmpty {
-                    Section("Vybrané") {
+                    NemoSection("Vybrané") {
                         ForEach(chosen) { place in Label(place.name, systemImage: "mappin.circle.fill") }
                             .onDelete { chosen.remove(atOffsets: $0) }
                     }

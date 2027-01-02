@@ -27,7 +27,7 @@ struct TaskDetailView: View {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(task.title).font(.title2.bold())
-                    if !task.notes.isEmpty { Text(task.notes).foregroundStyle(.secondary) }
+                    if !task.notes.isEmpty { Text(task.notes).foregroundStyle(Theme.muted) }
                     HStack(spacing: 6) {
                         if let room = store.room(task.roomID) {
                             Chip(text: room.name, symbol: room.symbolName, color: Color(hex: room.colorHex))
@@ -42,32 +42,33 @@ struct TaskDetailView: View {
                 }
             }
 
-            Section("Plán") {
-                LabeledContent("Opakování", value: task.recurrence.map { task.kind == .home ? ChoreInterval(rule: $0).czech : $0.czechDescription } ?? "Jednorázově")
+            NemoSection("Plán") {
+                LabeledContent("Opakování") { Text(task.recurrence.map { task.kind == .home ? ChoreInterval(rule: $0).czech : $0.czechDescription } ?? "Jednorázově").foregroundStyle(Theme.muted) }
                 if let next {
                     LabeledContent("Další termín") {
                         // Whatever was left undone moves to today by itself; nothing is late.
                         Text(next.isUndated ? "Bez termínu"
                              : CzechFormat.relative(max(next.effectiveDate, store.today), today: store.today))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.muted)
                     }
                     if next.wasPostponed || next.isOverdue(today: store.today) {
-                        LabeledContent("Původně", value: CzechFormat.shortDate(next.scheduledDate))
+                        LabeledContent("Původně") { Text(CzechFormat.shortDate(next.scheduledDate)).foregroundStyle(Theme.muted) }
                     }
                 }
-                if let time = task.dueTime, next?.isUndated != true { LabeledContent("Čas", value: time.formatted) }
+                if let time = task.dueTime, next?.isUndated != true { LabeledContent("Čas") { Text(time.formatted).foregroundStyle(Theme.muted) } }
                 let assignees = task.assigneeIDs.compactMap { store.member($0) }
                 if let order = task.rotationOrder {
                     if let up = store.member(store.planner.currentTurn(of: taskID)) {
                         LabeledContent("Na řadě je") {
                             HStack {
                                 MemberAvatar(member: up, size: 22)
-                                Text(up.displayName)
+                                Text(up.displayName).foregroundStyle(Theme.muted)
                             }
                         }
                     }
-                    LabeledContent("Střídáte se",
-                                   value: order.compactMap { store.member($0)?.displayName }.joined(separator: ", "))
+                    LabeledContent("Střídáte se") {
+                        Text(order.compactMap { store.member($0)?.displayName }.joined(separator: ", ")).foregroundStyle(Theme.muted)
+                    }
                     if let following = store.member(store.planner.nextInTurn(of: taskID)) {
                         Button { store.passTurn(taskID) } label: {
                             Label("Na řadu dát: \(following.displayName)", systemImage: "arrow.triangle.2.circlepath")
@@ -81,11 +82,11 @@ struct TaskDetailView: View {
                         }
                     }
                 } else if task.isShared {
-                    LabeledContent("Má na starosti", value: "Kdokoli")
+                    LabeledContent("Má na starosti") { Text("Kdokoli").foregroundStyle(Theme.muted) }
                 }
                 if let last {
                     LabeledContent("Naposledy splněno") {
-                        Text(lastText(last))
+                        Text(lastText(last)).foregroundStyle(Theme.muted)
                     }
                 }
             }
@@ -94,14 +95,14 @@ struct TaskDetailView: View {
                 Section {
                     TaskRow(occurrence: next, showDate: true, showIcon: false)
                 } header: {
-                    Text("Aktuální výskyt")
+                    Text("Aktuální výskyt").foregroundStyle(Theme.muted)
                 } footer: {
-                    Text("Odložení změní jen tento výskyt. Přeskočení ho nezapočítá jako splněný a další termín zůstane podle plánu.")
+                    Text("Odložení změní jen tento výskyt. Přeskočení ho nezapočítá jako splněný a další termín zůstane podle plánu.").foregroundStyle(Theme.muted)
                 }
             }
 
-            Section("Historie provedení") {
-                if history.isEmpty { Text("Zatím žádná").foregroundStyle(.secondary) }
+            NemoSection("Historie provedení") {
+                if history.isEmpty { Text("Zatím žádná").foregroundStyle(Theme.muted) }
                 ForEach(history) { occ in
                     HStack(alignment: .firstTextBaseline) {
                         Image(systemName: occ.status == .done ? "checkmark.circle.fill" : "forward.end.circle.fill")
@@ -113,7 +114,7 @@ struct TaskDetailView: View {
                                 if let who = store.member(occ.closedBy) { Text("· \(who.displayName)") }
                                 if occ.wasPostponed { Text("· odloženo \(occ.postponeCount)×") }
                             }
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(Theme.muted)
                             if !occ.note.isEmpty { Text(occ.note).font(.caption).italic() }
                         }
                         Spacer()
@@ -125,13 +126,13 @@ struct TaskDetailView: View {
                 }
             }
 
-            Section("Změny") {
+            NemoSection("Změny") {
                 ForEach(events.prefix(20)) { e in
                     HStack {
                         Text(eventText(e)).font(.subheadline)
                         Spacer()
                         Text(e.timestamp.formatted(.dateTime.day().month().hour().minute().locale(CzechFormat.locale)))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(Theme.muted)
                     }
                 }
             }
@@ -197,7 +198,7 @@ struct TrashView: View {
                             Text(task.title)
                             if let deleted = task.deletedAt {
                                 Text("Smazáno " + deleted.formatted(.dateTime.day().month().locale(CzechFormat.locale)))
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(.caption).foregroundStyle(Theme.muted)
                             }
                         }
                         Spacer()
@@ -225,7 +226,7 @@ struct TrashView: View {
             }
             .safeAreaInset(edge: .bottom) {
                 Text("Smazané úkoly se po 30 dnech odstraní natrvalo.")
-                    .font(.footnote).foregroundStyle(.secondary).padding()
+                    .font(.footnote).foregroundStyle(Theme.muted).padding()
             }
         }
     }

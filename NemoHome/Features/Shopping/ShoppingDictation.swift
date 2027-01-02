@@ -165,11 +165,11 @@ struct ShoppingDictationSheet: View {
                 Text(dictation.isListening ? "Poslouchám… třeba „chci koupit tuňáka, rýži a 2 mléka“"
                                            : "Klepni na mikrofon a řekni, co potřebuješ.")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
                     .multilineTextAlignment(.center)
 
                 if let problem = dictation.problem {
-                    Text(problem).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
+                    Text(problem).font(.footnote).foregroundStyle(Theme.overdue.readable).multilineTextAlignment(.center)
                 }
 
                 if ShoppingAIParser.isAvailable && !dictation.transcript.isEmpty {
@@ -187,7 +187,7 @@ struct ShoppingDictationSheet: View {
                         }
                     }
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
                 }
 
                 if !things.isEmpty {
@@ -197,7 +197,7 @@ struct ShoppingDictationSheet: View {
                                 Text(GroceryCatalog.guess(thing.name).emoji)
                                 Text(thing.name.prefix(1).uppercased() + thing.name.dropFirst())
                                 Spacer()
-                                if !thing.note.isEmpty { Text(thing.note).foregroundStyle(.secondary) }
+                                if !thing.note.isEmpty { Text(thing.note).foregroundStyle(Theme.muted) }
                             }
                         }
                     }

@@ -106,7 +106,7 @@ struct ShoppingView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 Image(systemName: "cart.badge.plus").foregroundStyle(Theme.brand)
-                TextField("Potřebuji… (poznámka za čárkou)", text: $text)
+                TextField("Potřebuji… (poznámka za čárkou)", text: $text, prompt: Theme.hint("Potřebuji… (poznámka za čárkou)"))
                     .focused($typing)
                     .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
                     .submitLabel(.done)
@@ -163,7 +163,7 @@ struct ShoppingView: View {
             VStack(spacing: 6) {
                 Text("🛒").font(.system(size: 44))
                 Text("Seznam je prázdný").font(.headline)
-                Text("Napiš, co potřebuješ, nebo klepni na něco níž.").font(.subheadline).foregroundStyle(.secondary)
+                Text("Napiš, co potřebuješ, nebo klepni na něco níž.").font(.subheadline).foregroundStyle(Theme.muted)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 18)
@@ -173,7 +173,7 @@ struct ShoppingView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("\(aisle.category.emoji)  \(aisle.category.czech)")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.muted)
                         LazyVGrid(columns: columns, spacing: 10) {
                             ForEach(aisle.items) { item in
                                 ShoppingTile(emoji: item.emoji, name: item.name, note: item.note,
@@ -204,10 +204,10 @@ struct ShoppingView: View {
                         Spacer()
                         Text(recentOpen ? "Skrýt" : "Ukázat \(recent.count)")
                             .font(.footnote.weight(.medium))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.muted)
                         Image(systemName: "chevron.down")
                             .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.muted)
                             .rotationEffect(.degrees(recentOpen ? 0 : -90))
                     }
                     .contentShape(Rectangle())
@@ -256,7 +256,7 @@ struct ShoppingView: View {
                                     Image(systemName: "plus").font(.system(size: 26, weight: .semibold))
                                     Text("Vlastní").font(.footnote.weight(.semibold))
                                 }
-                                .foregroundStyle(Color(hex: category.colorHex))
+                                .foregroundStyle(Color(hex: category.colorHex).readable)
                                 .frame(maxWidth: .infinity, minHeight: 100)
                                 .background {
                                     RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -278,7 +278,7 @@ struct ShoppingView: View {
             let hidden = ShoppingList.hidden(store.shopping)
             if !hidden.isEmpty {
                 Menu {
-                    Section("Vrátit do nabídky") {
+                    NemoSection("Vrátit do nabídky") {
                         ForEach(hidden) { item in
                             Button("\(item.emoji) \(item.name)") { withAnimation { store.unhide(item) } }
                         }
@@ -286,7 +286,7 @@ struct ShoppingView: View {
                 } label: {
                     Label("Smazané položky (\(hidden.count))", systemImage: "arrow.uturn.backward")
                         .font(.footnote.weight(.medium))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                 }
                 .padding(.horizontal, 4)
             }
@@ -359,7 +359,7 @@ struct ShoppingTile: View {
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
                 if !note.isEmpty {
-                    Text(note).font(.caption2).lineLimit(1).opacity(0.85)
+                    Text(note).font(.caption2).lineLimit(1)
                 }
             }
             .foregroundStyle(isOnList ? Theme.onTile : .primary)
@@ -371,7 +371,7 @@ struct ShoppingTile: View {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .strokeBorder(color.opacity(isOnList ? 0 : 0.35), lineWidth: 1.5)
             }
-            .opacity(isBought ? 0.55 : 1)
+            .opacity(isBought ? 0.75 : 1)
             .saturation(isBought ? 0.2 : 1)
             .overlay(alignment: .topTrailing) {
                 if waitsForSale {
@@ -410,20 +410,20 @@ struct ShoppingItemEditor: View {
     var body: some View {
         NavigationStack {
             NemoForm {
-                Section("Název") {
-                    TextField("Název", text: $item.name).font(.title3)
+                NemoSection("Název") {
+                    TextField("Název", text: $item.name, prompt: Theme.hint("Název")).font(.title3)
                 }
                 if saleOn {
                     Section {
                         Toggle("Až bude ve slevě", isOn: $item.waitsForSale)
                     } footer: {
-                        Text("Nespěchá to. Koupit, jen když bude za dobrou cenu.")
+                        Text("Nespěchá to. Koupit, jen když bude za dobrou cenu.").foregroundStyle(Theme.muted)
                     }
                 }
-                Section("Ikonka") {
+                NemoSection("Ikonka") {
                     EmojiField(emoji: $item.emoji, color: Color(hex: item.category.colorHex))
                 }
-                Section("Množství a poznámka") {
+                NemoSection("Množství a poznámka") {
                     HStack(spacing: 12) {
                         Button { item.note = ShoppingQuantity.step(item.note, by: -1) } label: {
                             Image(systemName: "minus.circle.fill").font(.title2)
@@ -436,7 +436,7 @@ struct ShoppingItemEditor: View {
                         .accessibilityLabel("Více")
                     }
                     .buttonStyle(.borderless)
-                    .foregroundStyle(Theme.brand)
+                    .foregroundStyle(Theme.brand.readable)
                     .frame(maxWidth: .infinity)
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
@@ -449,16 +449,16 @@ struct ShoppingItemEditor: View {
                             }
                         }
                     }
-                    TextField("např. 2×, bez laktózy", text: $item.note)
+                    TextField("např. 2×, bez laktózy", text: $item.note, prompt: Theme.hint("např. 2×, bez laktózy"))
                 }
                 if isNew {
                     Section {
                         Toggle("Dát rovnou na seznam", isOn: $item.isOnList)
                     } footer: {
-                        Text("Vlastní položka zůstane v katalogu ve své kategorii.")
+                        Text("Vlastní položka zůstane v katalogu ve své kategorii.").foregroundStyle(Theme.muted)
                     }
                 }
-                Section("Kategorie") {
+                NemoSection("Kategorie") {
                     Picker("Kategorie", selection: $item.category) {
                         ForEach(GroceryCategory.allCases) { Text("\($0.emoji) \($0.czech)").tag($0) }
                     }

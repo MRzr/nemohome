@@ -101,6 +101,7 @@ private struct SceneHeader<Accessory: View>: ViewModifier {
             }
             .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
             .toolbarColorScheme(look.sceneNeedsDarkText ? .light : .dark, for: .navigationBar)
+            .clockOverScene()
     }
 }
 

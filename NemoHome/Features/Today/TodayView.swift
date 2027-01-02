@@ -92,6 +92,8 @@ struct TodayView: View {
     /// Kept here, not in the cards: a card disappears once its step is done or its note written.
     @State private var openGoal: Goal? = nil
     @State private var lookingBack: LookbackSpan? = nil
+    /// Said outright once the scene is gone: with nothing set the bar stayed in the scene's colours.
+    @Environment(\.colorScheme) private var scheme
     @State private var isWide = false
     @State private var hero = HeroState()
     @State private var nemo = NemoTaps()
@@ -318,10 +320,11 @@ struct TodayView: View {
                 }
             }
             .tracksWideLayout($isWide)
+            .clockOverScene(overScene)
             .navigationTitle("Dnes")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackgroundVisibility(overScene ? .hidden : .automatic, for: .navigationBar)
-            .toolbarColorScheme(overScene ? (Look.shared.sceneNeedsDarkText ? .light : .dark) : nil, for: .navigationBar)
+            .toolbarColorScheme(overScene ? (Look.shared.sceneNeedsDarkText ? .light : .dark) : scheme, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     Text("Dnes")
@@ -638,20 +641,20 @@ struct SearchView: View {
                     ContentUnavailableView.search(text: query)
                 }
                 if !found.tasks.isEmpty {
-                    Section("Úkoly a připomínky") { ForEach(found.tasks) { task in taskRow(task) } }
+                    NemoSection("Úkoly a připomínky") { ForEach(found.tasks) { task in taskRow(task) } }
                 }
                 if !found.habits.isEmpty {
-                    Section("Návyky") {
+                    NemoSection("Návyky") {
                         ForEach(found.habits) { item in
                             Button { habit = item } label: { HabitListRow(habit: item) }
                         }
                     }
                 }
                 if !found.shopping.isEmpty {
-                    Section("Nákup") { ForEach(found.shopping, id: \.self) { entry in shoppingRow(entry) } }
+                    NemoSection("Nákup") { ForEach(found.shopping, id: \.self) { entry in shoppingRow(entry) } }
                 }
                 if !found.goals.isEmpty {
-                    Section("Cíle") {
+                    NemoSection("Cíle") {
                         ForEach(found.goals) { goal in
                             NavigationLink { GoalDetailView(goalID: goal.id) } label: {
                                 HStack(spacing: 12) {
@@ -663,7 +666,7 @@ struct SearchView: View {
                     }
                 }
                 if !found.cards.isEmpty {
-                    Section("Věrnostní karty") {
+                    NemoSection("Věrnostní karty") {
                         ForEach(found.cards) { item in
                             Button { card = item } label: {
                                 HStack(spacing: 12) {
@@ -676,14 +679,14 @@ struct SearchView: View {
                     }
                 }
                 if !found.occasions.isEmpty {
-                    Section("Narozeniny a výročí") {
+                    NemoSection("Narozeniny a výročí") {
                         ForEach(found.occasions) { item in
                             Button { occasion = item } label: { OccasionRow(occasion: item) }
                         }
                     }
                 }
                 if !found.checkups.isEmpty {
-                    Section("Preventivní prohlídky") {
+                    NemoSection("Preventivní prohlídky") {
                         ForEach(found.checkups) { item in
                             Button { checkup = item } label: {
                                 VStack(alignment: .leading, spacing: 4) {

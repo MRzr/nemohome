@@ -103,7 +103,7 @@ struct FeaturesSettingsView: View {
                     FeatureToggle(feature: feature)
                 }
             } footer: {
-                Text("Vypnutá funkce zmizí jen v tomto iPhonu. Data zůstávají uložená, po zapnutí je najdeš zase na svém místě.")
+                Text("Vypnutá funkce zmizí jen v tomto iPhonu. Data zůstávají uložená, po zapnutí je najdeš zase na svém místě.").foregroundStyle(Theme.muted)
             }
             ShopWidgetLocationSection()
             Section {
@@ -111,13 +111,13 @@ struct FeaturesSettingsView: View {
                     ClaudeKeySettingsView()
                 } label: {
                     LabeledContent {
-                        Text(ClaudeKey.masked == nil ? "Nenastaveno" : "Klíč uložen")
+                        Text(ClaudeKey.masked == nil ? "Nenastaveno" : "Klíč uložen").foregroundStyle(Theme.muted)
                     } label: {
                         Label("Claude (AI v cloudu)", systemImage: "key.fill")
                     }
                 }
             } footer: {
-                Text("Pro diktování nákupu na iPhonu bez Apple Intelligence.")
+                Text("Pro diktování nákupu na iPhonu bez Apple Intelligence.").foregroundStyle(Theme.muted)
             }
         }
         .navigationTitle("Funkce")
@@ -139,7 +139,7 @@ private struct FeatureToggle: View {
             Label {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(feature.title)
-                    Text(feature.detail).font(.caption).foregroundStyle(.secondary)
+                    Text(feature.detail).font(.caption).foregroundStyle(Theme.muted)
                 }
             } icon: {
                 Image(systemName: feature.symbol)
@@ -164,9 +164,9 @@ private struct ShopWidgetLocationSection: View {
             Section {
                 LabeledContent("Poloha") {
                     Text(status == .authorizedAlways ? "Vždy ✓" : status == .authorizedWhenInUse ? "Jen při používání" : "Nepovolena")
-                        .foregroundStyle(status == .authorizedAlways ? Theme.done : Theme.overdue)
+                        .foregroundStyle(status == .authorizedAlways ? Theme.done.readable : Theme.overdue.readable)
                 }
-                LabeledContent("Hlídané obchody", value: "\(min(shopCount, 20))")
+                LabeledContent("Hlídané obchody") { Text("\(min(shopCount, 20))").foregroundStyle(Theme.muted) }
                 if status != .authorizedAlways {
                     Button { LoyaltyReminders.shared.requestAlways() } label: {
                         Label("Povolit polohu Vždy", systemImage: "location.fill")
@@ -178,9 +178,9 @@ private struct ShopWidgetLocationSection: View {
                     }
                 }
             } header: {
-                Text("Nákup na zamčené obrazovce")
+                Text("Nákup na zamčené obrazovce").foregroundStyle(Theme.muted)
             } footer: {
-                Text("Přidej widget NEMO „Nákup v obchodě“ na zamčenou obrazovku. Ukáže seznam, jen když jsi v obchodě, a po odchodu (nejpozději za 2 hodiny) zase zmizí. Obchody jsou pobočky vybrané u věrnostních karet. Když iPhone nenabídne Vždy, zvol v Nastavení › NEMO home › Poloha „Vždy“.")
+                Text("Přidej widget NEMO „Nákup v obchodě“ na zamčenou obrazovku. Ukáže seznam, jen když jsi v obchodě, a po odchodu (nejpozději za 2 hodiny) zase zmizí. Obchody jsou pobočky vybrané u věrnostních karet. Když iPhone nenabídne Vždy, zvol v Nastavení › NEMO home › Poloha „Vždy“.").foregroundStyle(Theme.muted)
             }
             .onReceive(NotificationCenter.default.publisher(for: .nemoLocationAuthorizationChanged)) { _ in
                 status = LoyaltyReminders.shared.authorizationStatus

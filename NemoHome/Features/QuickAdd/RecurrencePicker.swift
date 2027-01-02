@@ -170,7 +170,7 @@ struct RecurrenceSection: View {
         }
         Text(draft.rule.czechDescription)
             .font(.footnote)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Theme.muted)
     }
 
     private var intervalText: String {
@@ -197,7 +197,7 @@ struct WeekdayPicker: View {
                         .font(.subheadline.weight(on ? .semibold : .regular))
                         .frame(maxWidth: .infinity, minHeight: 34)
                         .background(on ? Theme.brand.opacity(0.2) : Theme.subtle, in: RoundedRectangle(cornerRadius: 8))
-                        .foregroundStyle(on ? Theme.brand : .primary)
+                        .foregroundStyle(on ? Theme.brand.readable : Theme.text)
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(on ? .isSelected : [])

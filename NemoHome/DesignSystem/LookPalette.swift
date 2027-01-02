@@ -58,15 +58,15 @@ struct LookPalette {
     let top, bottom, card, inset, line, text, muted, accent, selected, onSelected, peach, ink, warm, sky: UInt32
 
     static let morning = LookPalette(
-        top: 0xCFE2C5, bottom: 0xE6EEDA, card: 0xFBF8EC, inset: 0xEEF0DC, line: 0xB9C8A8, text: 0x22332A, muted: 0x56685B,
+        top: 0xCFE2C5, bottom: 0xE6EEDA, card: 0xFBF8EC, inset: 0xEEF0DC, line: 0xB9C8A8, text: 0x22332A, muted: 0x516256,
         accent: 0x3A6A48, selected: 0x1F3527, onSelected: 0xF6F8EA, peach: 0xF2C9A4, ink: 0x22302A, warm: 0x8F4F26,
         sky: 0xBFD9DC)
     static let day = LookPalette(
-        top: 0xF0D8C8, bottom: 0xF8E9DC, card: 0xFEF7EE, inset: 0xF7E9DC, line: 0xDCC2AF, text: 0x35231E, muted: 0x775F55,
+        top: 0xF0D8C8, bottom: 0xF8E9DC, card: 0xFEF7EE, inset: 0xF7E9DC, line: 0xDCC2AF, text: 0x35231E, muted: 0x705A50,
         accent: 0x6D4534, selected: 0x38241F, onSelected: 0xFDF2E8, peach: 0xF0B98F, ink: 0x2E1F1B, warm: 0x984A24,
         sky: 0x5FA9CF)
     static let sunset = LookPalette(
-        top: 0xEFD0DD, bottom: 0xF8E6EA, card: 0xFEF4F6, inset: 0xF8E4EA, line: 0xDFB9C7, text: 0x3A1E2B, muted: 0x7C5A69,
+        top: 0xEFD0DD, bottom: 0xF8E6EA, card: 0xFEF4F6, inset: 0xF8E4EA, line: 0xDFB9C7, text: 0x3A1E2B, muted: 0x725361,
         accent: 0xA0365F, selected: 0x43202E, onSelected: 0xFDEEF2, peach: 0xF3BD98, ink: 0x331B26, warm: 0x98432F,
         sky: 0x7A4F8F)
     static let night = LookPalette(

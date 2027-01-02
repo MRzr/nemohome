@@ -15,7 +15,7 @@ struct GoalSplitCard: View {
                               symbol: "chart.pie.fill", color: goal.color)
                 ForEach(split.parts) { part in row(part) }
                 if let note {
-                    Text(note).font(.caption).foregroundStyle(.secondary)
+                    Text(note).font(.caption).foregroundStyle(Theme.muted)
                 }
             }
         }
@@ -32,13 +32,13 @@ struct GoalSplitCard: View {
                 }
                 Spacer(minLength: 8)
                 if part.state != .past && abs(part.planned - part.original) > 0.0001 {
-                    Text(Goal.format(part.original)).font(.caption).strikethrough().foregroundStyle(.secondary)
+                    Text(Goal.format(part.original)).font(.caption).strikethrough().foregroundStyle(Theme.muted)
                         .accessibilityLabel("původně \(Goal.format(part.original))")
                 }
                 Text(part.text(unit: goal.unit))
                     .font(.subheadline.weight(isCurrent ? .semibold : .regular).monospacedDigit())
             }
-            .foregroundStyle(isCurrent ? .primary : .secondary)
+            .foregroundStyle(isCurrent ? Theme.text : Theme.muted)
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule().fill(goal.color.opacity(0.16))
@@ -76,7 +76,7 @@ struct StepDateButton: View {
             if let due {
                 Chip(text: CzechFormat.relative(due, today: store.today), symbol: "calendar", color: color)
             } else {
-                Image(systemName: "calendar.badge.plus").foregroundStyle(.secondary)
+                Image(systemName: "calendar.badge.plus").foregroundStyle(Theme.muted)
             }
         }
         .frame(minWidth: 36, minHeight: 32)
@@ -150,7 +150,7 @@ struct GoalStepsCard: View {
                         HStack(spacing: 8) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(item.step.title).foregroundStyle(.primary).multilineTextAlignment(.leading)
-                                Text(item.goal.title).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                Text(item.goal.title).font(.caption).foregroundStyle(Theme.muted).lineLimit(1)
                             }
                             Spacer(minLength: 0)
                             // No red and no "po termínu": just when it was meant to be.
@@ -183,7 +183,7 @@ struct TagBars: View {
                         .frame(width: max(8, geo.size.width * CGFloat(item.count) / CGFloat(most)))
                 }
                 .frame(height: 10)
-                Text("\(item.count)×").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                Text("\(item.count)×").font(.caption.monospacedDigit()).foregroundStyle(Theme.muted)
             }
             .accessibilityElement(children: .combine)
         }
@@ -220,7 +220,7 @@ struct LookbackCard: View {
                         Text("Co si vzít dál?").fontWeight(.semibold).foregroundStyle(Theme.text)
                     }
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
                     .multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
@@ -246,10 +246,10 @@ struct LookbackEntry: View {
                     Text(waiting?.span.heading ?? "Ohlédnutí za měsícem a rokem")
                         .font(.subheadline.weight(.semibold))
                     ForEach(carried) { note in
-                        Text("Beru si dál: \(note.text)").font(.caption).foregroundStyle(.secondary).lineLimit(3)
+                        Text("Beru si dál: \(note.text)").font(.caption).foregroundStyle(Theme.muted).lineLimit(3)
                     }
                     if carried.isEmpty {
-                        Text("Co vyšlo, co bránilo a co si vzít dál").font(.caption).foregroundStyle(.secondary)
+                        Text("Co vyšlo, co bránilo a co si vzít dál").font(.caption).foregroundStyle(Theme.muted)
                     }
                 }
                 .multilineTextAlignment(.leading)
@@ -343,7 +343,7 @@ struct GoalLookbackView: View {
             Spacer()
             VStack(spacing: 0) {
                 Text(span.title).font(.serif(28)).foregroundStyle(Theme.text)
-                if isRunning { Text("zatím").font(.caption).foregroundStyle(.secondary) }
+                if isRunning { Text("zatím").font(.caption).foregroundStyle(Theme.muted) }
             }
             Spacer()
             Button { show(span.next) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }
@@ -362,7 +362,7 @@ struct GoalLookbackView: View {
                         GoalIconBadge(symbol: item.goal.symbol, colorHex: item.goal.colorHex, size: 32)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(item.goal.title).font(.subheadline.weight(.semibold))
-                            ForEach(item.lines, id: \.self) { Text($0).font(.caption).foregroundStyle(.secondary) }
+                            ForEach(item.lines, id: \.self) { Text($0).font(.caption).foregroundStyle(Theme.muted) }
                         }
                     }
                 }
@@ -389,7 +389,7 @@ struct GoalLookbackView: View {
                         Text(tip).font(.subheadline)
                     }
                 }
-                TextField("Třeba: číst každou neděli ráno", text: $text, axis: .vertical)
+                TextField("Třeba: číst každou neděli ráno", text: $text, prompt: Theme.hint("Třeba: číst každou neděli ráno"), axis: .vertical)
                     .lineLimit(2...6)
                     .focused($writing)
                     .padding(12)
@@ -397,7 +397,7 @@ struct GoalLookbackView: View {
                 HStack {
                     Text(span.horizon == .year ? "Uvidíš to celý příští rok nahoře v Cílech."
                                                : "Uvidíš to celý další měsíc nahoře v Cílech.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(Theme.muted)
                     Spacer(minLength: 8)
                     if writing {
                         Button("Uložit") { store.saveReflection(text, for: span); writing = false }.bold()

@@ -286,6 +286,21 @@ final class CheckupTests: XCTestCase {
         XCTAssertTrue(planner.undatedOccurrences.isEmpty)
     }
 
+    func testTextOnColouredSurfacesIsReadable() {
+        let white: Contrast.RGB = (1, 1, 1), ink: Contrast.RGB = (0x20 / 255, 0x24 / 255, 0x2E / 255)
+        for r in stride(from: 0.0, through: 1, by: 0.1) {
+            for g in stride(from: 0.0, through: 1, by: 0.1) {
+                for b in stride(from: 0.0, through: 1, by: 0.1) {
+                    let fill = Contrast.filled((r, g, b))
+                    XCTAssertGreaterThanOrEqual(Contrast.ratio(fill.surface, fill.darkText ? ink : white), 4.5, "\(r) \(g) \(b)")
+                    XCTAssertGreaterThanOrEqual(Contrast.ratio(Contrast.underWhite((r, g, b)), white), 4.5)
+                }
+            }
+        }
+        // Yellow keeps its colour and gets dark text.
+        XCTAssertTrue(Contrast.filled((0.97, 0.79, 0.28)).darkText)
+    }
+
     func testColouredTextIsReadable() {
         // Yellow, orange, pink, turquoise, blue and the postponed label of both modes.
         let colors: [Contrast.RGB] = [(1, 0.8, 0), (0.91, 0.64, 0.23), (0.96, 0.71, 0.31), (0.95, 0.55, 0.7), (0.13, 0.71, 0.65), (0.3, 0.6, 0.96)]

@@ -129,7 +129,7 @@ struct AIRoomSuggestionsSection: View {
                 case .loading:
                     HStack(spacing: 10) {
                         ProgressView()
-                        Text("Nemo přemýšlí… 🫧").foregroundStyle(.secondary)
+                        Text("Nemo přemýšlí… 🫧").foregroundStyle(Theme.muted)
                     }
                 case .ready(let ideas):
                     ForEach(ideas.filter { idea in !existing.contains { $0.lowercased() == idea.title.lowercased() } }) { idea in
@@ -137,17 +137,17 @@ struct AIRoomSuggestionsSection: View {
                     }
                     askButton("Další nápady")
                 case .failed(let message):
-                    Text(message).font(.footnote).foregroundStyle(.secondary)
+                    Text(message).font(.footnote).foregroundStyle(Theme.muted)
                     askButton("Zkusit znovu")
                 }
             } header: {
-                Text("Nápady od AI ✨")
+                Text("Nápady od AI ✨").foregroundStyle(Theme.muted)
             } footer: {
-                Text("Navrhuje Apple Intelligence přímo v iPhonu, nic se neposílá ven.")
+                Text("Navrhuje Apple Intelligence přímo v iPhonu, nic se neposílá ven.").foregroundStyle(Theme.muted)
             }
         } else if let reason = AIRoomSuggester.unavailableReason {
-            Section("Nápady od AI ✨") {
-                Text(reason).font(.footnote).foregroundStyle(.secondary)
+            NemoSection("Nápady od AI ✨") {
+                Text(reason).font(.footnote).foregroundStyle(Theme.muted)
             }
         }
     }
@@ -165,7 +165,7 @@ struct AIRoomSuggestionsSection: View {
             Button { customizing = idea } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(idea.title).foregroundStyle(.primary)
-                    Text(idea.interval.czech).font(.caption).foregroundStyle(.secondary)
+                    Text(idea.interval.czech).font(.caption).foregroundStyle(Theme.muted)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())

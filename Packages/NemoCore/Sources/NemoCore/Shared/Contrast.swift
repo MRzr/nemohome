@@ -28,6 +28,23 @@ public enum Contrast {
         return end
     }
 
+    /// A coloured surface with text on it: the surface and whether its text is dark.
+    /// Middling and dark colours get a little darker under white text; yellow, orange and other light ones
+    /// stay as they are and carry dark text.
+    public static func filled(_ color: RGB) -> (surface: RGB, darkText: Bool) {
+        if ratio(color, (1, 1, 1)) < 2.9 { return (color, true) }
+        return (underWhite(color, atLeast: 5.4), false)
+    }
+
+    /// `color`, darkened only as much as white text on it needs (swipe buttons, whose text is always white).
+    public static func underWhite(_ color: RGB, atLeast wanted: Double = smallText) -> RGB {
+        for step in 0...50 {
+            let candidate = mix(color, (0, 0, 0), Double(step) / 50)
+            if ratio(candidate, (1, 1, 1)) >= wanted { return candidate }
+        }
+        return (0, 0, 0)
+    }
+
     private static func mix(_ a: RGB, _ b: RGB, _ k: Double) -> RGB {
         (a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k)
     }

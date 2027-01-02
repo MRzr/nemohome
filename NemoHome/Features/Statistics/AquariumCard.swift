@@ -45,13 +45,13 @@ struct AquariumCard: View {
                             Spacer()
                             Text("ještě \(goal.remaining) \(goal.unit)")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Theme.muted)
                         }
                     }
                 }
                 Text("Úkoly doma sázejí rostlinky, návyky přivádějí kamarády, mušle padají na dno a odznaky přidávají poklady. Splněná sezónní výzva dá bonus. Když pár dní nic neuděláš, voda se zakalí a rybky se schovají. Přeskočený úkol doma neuškodí (teď nebyl potřeba), přeskočený návyk nebo úkol z výzvy uškodí čtvrtinou.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
             }
         }
     }
@@ -188,7 +188,7 @@ private struct AquariumTank: View {
                             .multilineTextAlignment(.center)
                             .foregroundStyle(.white)
                             .padding(10)
-                            .background(.black.opacity(0.18), in: RoundedRectangle(cornerRadius: 12))
+                            .background(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
                             .frame(width: size.width * 0.8)
                             .position(x: size.width / 2, y: size.height * 0.3)
                     }

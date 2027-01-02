@@ -88,7 +88,7 @@ struct IconPicker: View {
             switch tab {
             case .emoji:
                 ForEach(Self.emojiGroups.indices, id: \.self) { g in
-                    Text(Self.emojiGroups[g].0).font(.caption).foregroundStyle(.secondary)
+                    Text(Self.emojiGroups[g].0).font(.caption).foregroundStyle(Theme.muted)
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 8), spacing: 6) {
                         ForEach(Self.emojiGroups[g].1, id: \.self) { e in
                             Text(e).font(.title2)
@@ -101,7 +101,7 @@ struct IconPicker: View {
                 }
                 HStack {
                     Text("Jiné emoji:")
-                    TextField("napiš z klávesnice 😀", text: $custom)
+                    TextField("napiš z klávesnice 😀", text: $custom, prompt: Theme.hint("napiš z klávesnice 😀"))
                         .onChange(of: custom) { _, value in
                             if let last = value.last, let scalar = last.unicodeScalars.first,
                                scalar.properties.isEmojiPresentation || (scalar.properties.isEmoji && scalar.value > 0x238C) {

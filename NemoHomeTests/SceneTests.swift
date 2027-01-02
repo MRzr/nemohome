@@ -50,4 +50,22 @@ final class SceneTests: XCTestCase {
         Look.registerFonts()
         XCTAssertNotNil(UIFont(name: "InstrumentSerif-Regular", size: 20))
     }
+
+    /// Text in the colours of every time of day can be read on the page, on cards and on rows in them.
+    func testColoursOfTextAreReadable() {
+        func rgb(_ v: UInt32) -> Contrast.RGB {
+            (Double((v >> 16) & 0xFF) / 255, Double((v >> 8) & 0xFF) / 255, Double(v & 0xFF) / 255)
+        }
+        for time in DayTime.allCases {
+            let look = LookPalette.of(time)
+            for surface in [look.top, look.bottom, look.card, look.inset] {
+                for text in [look.text, look.muted, look.accent] {
+                    XCTAssertGreaterThanOrEqual(Contrast.ratio(rgb(text), rgb(surface)), Contrast.smallText,
+                                                "\(time): \(String(text, radix: 16)) on \(String(surface, radix: 16))")
+                }
+            }
+            XCTAssertGreaterThanOrEqual(Contrast.ratio(rgb(look.onSelected), rgb(look.selected)), Contrast.smallText)
+            XCTAssertGreaterThanOrEqual(Contrast.ratio(rgb(look.ink), rgb(look.peach)), Contrast.smallText)
+        }
+    }
 }

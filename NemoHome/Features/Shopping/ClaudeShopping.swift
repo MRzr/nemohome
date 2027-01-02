@@ -295,7 +295,7 @@ struct ClaudeKeySettingsView: View {
         NemoForm {
             Section {
                 if let saved {
-                    LabeledContent("Uložený klíč", value: saved)
+                    LabeledContent("Uložený klíč") { Text(saved).foregroundStyle(Theme.muted) }
                     Button("Vyzkoušet") { Task { await test() } }
                         .disabled(testing)
                     if testing { ProgressView() }
@@ -318,11 +318,11 @@ struct ClaudeKeySettingsView: View {
                     .disabled(!draft.trimmingCharacters(in: .whitespaces).hasPrefix("sk-"))
                 }
             } header: {
-                Text("API klíč")
+                Text("API klíč").foregroundStyle(Theme.muted)
             } footer: {
-                Text("Klíč zůstává jen v Klíčence tohoto iPhonu. Do Claude se posílá jen nadiktovaná věta a názvy věcí, které obvykle kupujete, a to jen když diktuješ. Bez klíče nebo bez internetu diktování použije vlastní pravidla.")
+                Text("Klíč zůstává jen v Klíčence tohoto iPhonu. Do Claude se posílá jen nadiktovaná věta a názvy věcí, které obvykle kupujete, a to jen když diktuješ. Bez klíče nebo bez internetu diktování použije vlastní pravidla.").foregroundStyle(Theme.muted)
             }
-            Section("Jak získat klíč") {
+            NemoSection("Jak získat klíč") {
                 Text("1. Otevři console.anthropic.com a přihlas se (nebo založ účet).")
                 Text("2. V Settings › Billing dobij kredit, stačí pár dolarů na dlouho.")
                 Text("3. V API Keys klepni na Create Key, zkopíruj ho a vlož sem.")

@@ -57,9 +57,9 @@ struct CheckupsView: View {
                 Section {
                     RecipientsPicker(personID: person.id)
                 } header: {
-                    Text("Připomínky posílat")
+                    Text("Připomínky posílat").foregroundStyle(Theme.muted)
                 } footer: {
-                    Text("Komu z NEMO přijde „\(person.name) – objednat …“ do Připomínek a jako upozornění. Když nikdo není vybraný, dostanou je všichni.")
+                    Text("Komu z NEMO přijde „\(person.name) – objednat …“ do Připomínek a jako upozornění. Když nikdo není vybraný, dostanou je všichni.").foregroundStyle(Theme.muted)
                 }
 
                 Section {
@@ -68,7 +68,7 @@ struct CheckupsView: View {
                     }
                 } header: {
                     HStack {
-                        Text("Důležité údaje")
+                        Text("Důležité údaje").foregroundStyle(Theme.muted)
                         Spacer()
                         if !person.isMember, let stored = store.checkupPersons.first(where: { $0.id == person.id }) {
                             Button("Upravit osobu") { editingPerson = stored }
@@ -77,7 +77,7 @@ struct CheckupsView: View {
                         }
                     }
                 } footer: {
-                    Label("Jen pro tebe. S domácností se nesdílí.", systemImage: "lock.fill")
+                    Label("Jen pro tebe. S domácností se nesdílí.", systemImage: "lock.fill").foregroundStyle(Theme.muted)
                 }
             }
 
@@ -96,14 +96,14 @@ struct CheckupsView: View {
                         Text(person == nil ? "Zatím žádné prohlídky" : "\(person!.displayName) zatím nemá prohlídky")
                             .font(.headline)
                         Text("Přidej prohlídku a NEMO měsíc před termínem připomene, ať se objednáte.")
-                            .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                            .font(.subheadline).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
                         Button {
                             editing = newCheckup()
                         } label: {
-                            Label("Přidat prohlídku", systemImage: "plus")
+                            Label("Přidat prohlídku", systemImage: "plus").foregroundStyle(Theme.brand.onFilled)
                         }
                         .buttonStyle(.borderedProminent)
-                        .tint(Theme.brand)
+                        .tint(Theme.brand.filled)
                         .padding(.top, 6)
                     }
                     .frame(maxWidth: .infinity)
@@ -124,7 +124,7 @@ struct CheckupsView: View {
                             Spacer()
                             Label(recipientsText(p.id), systemImage: "bell.fill")
                                 .font(.caption2)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Theme.muted)
                                 .lineLimit(1)
                         }
                         .textCase(nil)
@@ -134,7 +134,7 @@ struct CheckupsView: View {
             // Check-ups of someone no longer in the list (a removed member).
             let orphans = shown.filter { c in !people.contains { $0.id == c.personID } }
             if !orphans.isEmpty {
-                Section("Ostatní") {
+                NemoSection("Ostatní") {
                     ForEach(orphans) { row($0) }
                 }
             }
@@ -187,7 +187,7 @@ struct CheckupsView: View {
                 Button { markingDone = checkup } label: {
                     Label("Absolvováno", systemImage: "checkmark")
                 }
-                .tint(Theme.done)
+                .tint(Theme.done.underWhite)
             }
             .swipeActions(edge: .trailing) {
                 Button(role: .destructive) { deleting = checkup } label: {
@@ -234,7 +234,7 @@ private struct RecipientsPicker: View {
                     .buttonStyle(.plain)
                 }
                 if chosen.isEmpty {
-                    Text("všichni").font(.caption).foregroundStyle(.secondary)
+                    Text("všichni").font(.caption).foregroundStyle(Theme.muted)
                 }
             }
         }
@@ -298,10 +298,10 @@ private struct StatusSummary: View {
                     Text("\(n)").font(.title3.weight(.bold).monospacedDigit())
                     Text(status.czech).font(.caption2.weight(.medium))
                 }
-                .foregroundStyle(n == 0 ? Color.secondary : status.color.readable)
+                .foregroundStyle(n == 0 ? Theme.muted : status.color.readable)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
-                .background((n == 0 ? Color.secondary : status.color).opacity(0.12),
+                .background((n == 0 ? Theme.muted : status.color).opacity(0.12),
                             in: RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous))
             }
         }
@@ -322,7 +322,7 @@ struct CheckupRow: View {
                 Text(checkup.title).font(.body.weight(.semibold)).lineLimit(1)
                 Text("naposledy \(Checkups.monthText(checkup.lastDate)) · interval \(checkup.intervalText)"
                      + (checkup.note.isEmpty ? "" : " · \(checkup.note)"))
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    .font(.caption).foregroundStyle(Theme.muted).lineLimit(1)
             }
             Spacer(minLength: 6)
             VStack(alignment: .trailing, spacing: 1) {
@@ -330,7 +330,7 @@ struct CheckupRow: View {
                     .font(.subheadline.weight(.bold).monospacedDigit())
                     .foregroundStyle(status == .ok ? Color.primary : status.color.readable)
                 Text(status == .ok ? "další" : status.czech.lowercased())
-                    .font(.caption2).foregroundStyle(status == .ok ? Color.secondary : status.color.readable)
+                    .font(.caption2).foregroundStyle(status == .ok ? Theme.muted : status.color.readable)
             }
         }
         .padding(.vertical, 1)
@@ -398,7 +398,7 @@ struct CheckupForm: View {
     var body: some View {
         NavigationStack {
             NemoForm {
-                Section("Osoba") {
+                NemoSection("Osoba") {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             ForEach(store.checkupPeople) { person in
@@ -418,8 +418,8 @@ struct CheckupForm: View {
                     }
                 }
 
-                Section("Lékař / prohlídka") {
-                    TextField("např. Zubař, Dentální hygiena", text: $checkup.title)
+                NemoSection("Lékař / prohlídka") {
+                    TextField("např. Zubař, Dentální hygiena", text: $checkup.title, prompt: Theme.hint("např. Zubař, Dentální hygiena"))
                         .font(.title3)
                     SuggestionChips(items: Checkups.nameSuggestions, selected: checkup.title) { name in
                         checkup.title = name
@@ -453,14 +453,14 @@ struct CheckupForm: View {
                         }
                     }
                 } header: {
-                    Text("Opakovat každých")
+                    Text("Opakovat každých").foregroundStyle(Theme.muted)
                 } footer: {
                     Text("Další termín \(Checkups.monthText(preview.nextDate)). "
-                         + "Připomínka „objednat“ přijde \(AppStore.czechDate(preview.reminderDate)).")
+                         + "Připomínka „objednat“ přijde \(AppStore.czechDate(preview.reminderDate)).").foregroundStyle(Theme.muted)
                 }
 
-                Section("Poznámka") {
-                    TextField("Nepovinné, např. telefon do ordinace", text: $checkup.note, axis: .vertical)
+                NemoSection("Poznámka") {
+                    TextField("Nepovinné, např. telefon do ordinace", text: $checkup.note, prompt: Theme.hint("Nepovinné, např. telefon do ordinace"), axis: .vertical)
                         .lineLimit(1...4)
                 }
 
@@ -469,7 +469,7 @@ struct CheckupForm: View {
                         Button { markingDone = true } label: {
                             Label("Označit jako absolvovanou", systemImage: "checkmark.circle.fill")
                         }
-                        .tint(Theme.done)
+                        .tint(Theme.done.readable)
                         Button(role: .destructive) { confirmDelete = true } label: {
                             Label("Smazat prohlídku", systemImage: "trash")
                         }
@@ -557,7 +557,7 @@ struct CheckupDoneSheet: View {
                 let next = date.adding(months: checkup.intervalMonths)
                 Label("Další termín \(Checkups.monthText(next))", systemImage: "calendar.badge.clock")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.done)
+                    .foregroundStyle(Theme.done.readable)
             }
             .navigationTitle(checkup.title)
             .navigationBarTitleDisplayMode(.inline)
@@ -594,9 +594,9 @@ struct CheckupPersonForm: View {
         NavigationStack {
             NemoForm {
                 Section {
-                    TextField("Jméno, např. Viki", text: $person.name).font(.title3)
+                    TextField("Jméno, např. Viki", text: $person.name, prompt: Theme.hint("Jméno, např. Viki")).font(.title3)
                 }
-                Section("Ikonka") {
+                NemoSection("Ikonka") {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5), spacing: 10) {
                         ForEach(Self.emojis, id: \.self) { e in
                             Button { person.emoji = e } label: {
@@ -622,7 +622,7 @@ struct CheckupPersonForm: View {
                     Section {
                         Button("Odebrat osobu", role: .destructive) { confirmDelete = true }
                     } footer: {
-                        Text("Členové domácnosti jsou tu vždycky; přidávat a odebírat jde jen další osoby, např. děti.")
+                        Text("Členové domácnosti jsou tu vždycky; přidávat a odebírat jde jen další osoby, např. děti.").foregroundStyle(Theme.muted)
                     }
                 }
             }
@@ -668,12 +668,12 @@ struct HealthInfoCard: View {
                 Label("Přidat krevní skupinu, rodné číslo, pojišťovnu…", systemImage: "plus.circle.fill")
                     .font(.subheadline)
             }
-            .tint(Theme.brand)
+            .tint(Theme.brand.readable)
         } else {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                 let secret = row.label == "Rodné číslo" || row.label == "Číslo pojištěnce"
                 HStack(alignment: .firstTextBaseline) {
-                    Text(row.label).foregroundStyle(.secondary)
+                    Text(row.label).foregroundStyle(Theme.muted)
                     Spacer(minLength: 12)
                     Text(secret && !revealed ? String(repeating: "•", count: min(10, row.value.count)) : row.value)
                         .fontWeight(.semibold)
@@ -681,7 +681,7 @@ struct HealthInfoCard: View {
                         .textSelection(.enabled)
                     if secret {
                         Button { revealed.toggle() } label: {
-                            Image(systemName: revealed ? "eye.slash" : "eye").foregroundStyle(.secondary)
+                            Image(systemName: revealed ? "eye.slash" : "eye").foregroundStyle(Theme.muted)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(revealed ? "Skrýt" : "Zobrazit")
@@ -694,7 +694,7 @@ struct HealthInfoCard: View {
             }
             Button("Upravit údaje", action: onEdit)
                 .font(.subheadline)
-                .tint(Theme.brand)
+                .tint(Theme.brand.readable)
         }
     }
 }
@@ -717,14 +717,14 @@ struct HealthInfoForm: View {
                         }
                     }
                     LabeledContent("Rodné číslo") {
-                        TextField("000000/0000", text: $info.birthNumber)
+                        TextField("000000/0000", text: $info.birthNumber, prompt: Theme.hint("000000/0000"))
                             .keyboardType(.numbersAndPunctuation)
                             .multilineTextAlignment(.trailing)
                     }
                 }
-                Section("Pojištění") {
+                NemoSection("Pojištění") {
                     HStack {
-                        TextField("Pojišťovna", text: $info.insurance)
+                        TextField("Pojišťovna", text: $info.insurance, prompt: Theme.hint("Pojišťovna"))
                         Menu {
                             ForEach(HealthInfo.insurers, id: \.self) { name in
                                 Button(name) { info.insurance = name }
@@ -733,21 +733,21 @@ struct HealthInfoForm: View {
                             Image(systemName: "chevron.up.chevron.down")
                         }
                     }
-                    TextField("Číslo pojištěnce (pokud se liší)", text: $info.insuranceNumber)
+                    TextField("Číslo pojištěnce (pokud se liší)", text: $info.insuranceNumber, prompt: Theme.hint("Číslo pojištěnce (pokud se liší)"))
                         .keyboardType(.numbersAndPunctuation)
                 }
-                Section("Zdraví") {
-                    TextField("Alergie", text: $info.allergies, axis: .vertical)
-                    TextField("Léky", text: $info.medications, axis: .vertical)
-                    TextField("Diagnózy, chronická onemocnění", text: $info.conditions, axis: .vertical)
-                    TextField("Kontakt v nouzi", text: $info.emergencyContact)
+                NemoSection("Zdraví") {
+                    TextField("Alergie", text: $info.allergies, prompt: Theme.hint("Alergie"), axis: .vertical)
+                    TextField("Léky", text: $info.medications, prompt: Theme.hint("Léky"), axis: .vertical)
+                    TextField("Diagnózy, chronická onemocnění", text: $info.conditions, prompt: Theme.hint("Diagnózy, chronická onemocnění"), axis: .vertical)
+                    TextField("Kontakt v nouzi", text: $info.emergencyContact, prompt: Theme.hint("Kontakt v nouzi"))
                 }
                 Section {
                     ForEach($info.extra) { $field in
                         HStack {
-                            TextField("Název", text: $field.label).frame(maxWidth: 130)
+                            TextField("Název", text: $field.label, prompt: Theme.hint("Název")).frame(maxWidth: 130)
                             Divider()
-                            TextField("Hodnota", text: $field.value)
+                            TextField("Hodnota", text: $field.value, prompt: Theme.hint("Hodnota"))
                         }
                     }
                     .onDelete { info.extra.remove(atOffsets: $0) }
@@ -757,9 +757,9 @@ struct HealthInfoForm: View {
                         Label("Přidat vlastní údaj", systemImage: "plus")
                     }
                 } header: {
-                    Text("Další údaje")
+                    Text("Další údaje").foregroundStyle(Theme.muted)
                 } footer: {
-                    Text("Např. očkovací průkaz, brýle, praktický lékař. Tyto údaje zůstávají jen u tebe (v tvém iCloudu) a s domácností se nesdílí.")
+                    Text("Např. očkovací průkaz, brýle, praktický lékař. Tyto údaje zůstávají jen u tebe (v tvém iCloudu) a s domácností se nesdílí.").foregroundStyle(Theme.muted)
                 }
             }
             .navigationTitle(personName.isEmpty ? "Důležité údaje" : "Údaje · \(personName)")

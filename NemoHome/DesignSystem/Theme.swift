@@ -58,13 +58,26 @@ extension Color {
 
     /// For small text and labels in a colour of its own (yellow and orange were lost on the pale cards):
     /// the same hue, darker by day and lighter at night. Icons and dots keep the original colour.
-    var readable: Color {
+    var readable: Color { adjusted { Contrast.readable($0, dark: $1) } }
+
+    /// The colour as a surface with text on it. The text gets `onFilled` of the same colour.
+    var filled: Color { adjusted { rgb, _ in Contrast.filled(rgb).surface } }
+
+    /// Text on `filled`: white, or dark on light colours.
+    var onFilled: Color {
+        adjusted { rgb, _ in Contrast.filled(rgb).darkText ? (0x20 / 255, 0x24 / 255, 0x2E / 255) : (1, 1, 1) }
+    }
+
+    /// Dark enough for white text, where iOS always draws it white (swipe buttons).
+    var underWhite: Color { adjusted { rgb, _ in Contrast.underWhite(rgb) } }
+
+    private func adjusted(_ change: @escaping @Sendable (Contrast.RGB, _ dark: Bool) -> Contrast.RGB) -> Color {
         let base = UIColor(self)
         return Color(uiColor: UIColor { traits in
             let color = base.resolvedColor(with: traits)
             var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
             guard color.getRed(&r, green: &g, blue: &b, alpha: &a), a > 0.99 else { return color }
-            let c = Contrast.readable((Double(r), Double(g), Double(b)), dark: traits.userInterfaceStyle == .dark)
+            let c = change((Double(r), Double(g), Double(b)), traits.userInterfaceStyle == .dark)
             return UIColor(red: c.r, green: c.g, blue: c.b, alpha: 1)
         })
     }

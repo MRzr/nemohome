@@ -15,7 +15,7 @@ struct WeeklyReportCard: View {
                 Text("Týden s Nemem 🐠").font(.headline)
                 Spacer()
                 Text("\(CzechFormat.shortDate(report.start)) – \(CzechFormat.shortDate(report.end))")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Theme.muted)
                 if let onClose {
                     Button { withAnimation { onClose() } } label: {
                         Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
@@ -31,7 +31,7 @@ struct WeeklyReportCard: View {
                 ForEach(report.facts, id: \.self) { line in
                     Label { Text(line) } icon: { Text("•").foregroundStyle(Theme.brand) }
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                 }
             }
             HStack(alignment: .top, spacing: 8) {

@@ -27,26 +27,26 @@ struct HabitFormView: View {
                             HabitIcon(icon: icon, color: Color(hex: colorHex))
                         }
                         .frame(width: 44, height: 44)
-                        TextField("Název, např. Čtení 20 minut", text: $name).font(.title3)
+                        TextField("Název, např. Čtení 20 minut", text: $name, prompt: Theme.hint("Název, např. Čtení 20 minut")).font(.title3)
                     }
                 }
-                Section("Kdy") {
+                NemoSection("Kdy") {
                     Picker("Část dne", selection: $timing) {
                         ForEach(Habit.PartOfDay.allCases, id: \.self) { Text($0.czech).tag($0) }
                     }
                     .pickerStyle(.segmented)
                 }
-                Section("Jak často") {
+                NemoSection("Jak často") {
                     RecurrenceSection(draft: $recurrence, showAnchor: false, showDates: false)
                 }
                 Section {
                     EmojiField(emoji: $icon, color: Color(hex: colorHex))
                 } header: {
-                    Text("Ikona")
+                    Text("Ikona").foregroundStyle(Theme.muted)
                 } footer: {
-                    Text("Klepni a napiš libovolný emoji (na klávesnici přepni na 😀).")
+                    Text("Klepni a napiš libovolný emoji (na klávesnici přepni na 😀).").foregroundStyle(Theme.muted)
                 }
-                Section("Barva") {
+                NemoSection("Barva") {
                     ColorPickerRow(selection: $colorHex)
                 }
                 if let habit = existing {
@@ -128,7 +128,7 @@ struct EmojiField: View {
                 .frame(width: 56, height: 56)
                 .background(color.opacity(0.15), in: Circle())
                 .onTapGesture { focused = true }
-            TextField("Napiš emoji, třeba 🧘", text: $text)
+            TextField("Napiš emoji, třeba 🧘", text: $text, prompt: Theme.hint("Napiš emoji, třeba 🧘"))
                 .font(.title2)
                 .focused($focused)
                 .onChange(of: text) { _, new in

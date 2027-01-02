@@ -128,7 +128,7 @@ private struct SummaryCard: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(total == 0 ? "Zatím tu nic není" : "Hotovo \(total)× 🎉")
                             .font(.title2.bold())
-                        Text(periodText).font(.subheadline).foregroundStyle(.secondary)
+                        Text(periodText).font(.subheadline).foregroundStyle(Theme.muted)
                     }
                     Spacer()
                     SwimmingFish(size: 44)
@@ -154,7 +154,7 @@ private struct SummaryCard: View {
         VStack(spacing: 4) {
             Text(emoji).font(.title3)
             Text(value).font(.title3.bold().monospacedDigit())
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(label).font(.caption).foregroundStyle(Theme.muted)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 10)
@@ -179,7 +179,7 @@ private struct ShellsCard: View {
                             .font(.title3.bold().monospacedDigit())
                         Text("Za každý splněný úkol a návyk jedna. Odznaky: \(badges.filter(\.isEarned).count) z \(badges.count)")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.muted)
                     }
                 }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 10) {
@@ -201,7 +201,7 @@ private struct ShellsCard: View {
                                         .opacity(badge.isEarned ? 1 : 0.45)
                                 }
                                 Text(badge.title).font(.caption2).lineLimit(2).multilineTextAlignment(.center)
-                                    .foregroundStyle(badge.isEarned ? .primary : .secondary)
+                                    .foregroundStyle(badge.isEarned ? Theme.text : Theme.muted)
                             }
                         }
                         .buttonStyle(.plain)
@@ -247,7 +247,7 @@ private struct HabitsCard: View {
                             HStack(spacing: 8) {
                                 ProgressView(value: rate ?? 0).tint(Color(hex: habit.colorHex))
                                 Text(CzechFormat.percent(rate)).font(.caption.monospacedDigit())
-                                    .foregroundStyle(.secondary).frame(width: 40, alignment: .trailing)
+                                    .foregroundStyle(Theme.muted).frame(width: 40, alignment: .trailing)
                             }
                         }
                         .font(.subheadline)
@@ -299,20 +299,20 @@ private struct HomeCard: View {
                                     .frame(width: max(6, geo.size.width * CGFloat(item.count) / CGFloat(maxCount)))
                             }
                             .frame(height: 10)
-                            Text("\(item.count)×").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                            Text("\(item.count)×").font(.subheadline.monospacedDigit()).foregroundStyle(Theme.muted)
                                 .frame(width: 36, alignment: .trailing)
                         }
                         .font(.subheadline)
                     }
                     if !perRoom.isEmpty {
                         Divider()
-                        Text("Nejvíc se uklízelo").font(.caption).foregroundStyle(.secondary)
+                        Text("Nejvíc se uklízelo").font(.caption).foregroundStyle(Theme.muted)
                         HStack(spacing: 8) {
                             ForEach(Array(perRoom), id: \.room.id) { item in
                                 VStack(spacing: 4) {
                                     RoomIconBadge(room: item.room, size: 32)
                                     Text(item.room.name).font(.caption).lineLimit(1)
-                                    Text("\(item.count)×").font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                                    Text("\(item.count)×").font(.caption2.monospacedDigit()).foregroundStyle(Theme.muted)
                                 }
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 8)
@@ -421,7 +421,7 @@ struct HabitStatsDetailView: View {
                             SectionHeader(title: "Posledních 12 týdnů")
                             HabitHeatmap(habit: habit, days: gridDays) { store.habitStatus(habit, on: $0) }
                             StatusLegend()
-                            Text("Celkem splněno: \(summary.totalDone)×").font(.caption).foregroundStyle(.secondary)
+                            Text("Celkem splněno: \(summary.totalDone)×").font(.caption).foregroundStyle(Theme.muted)
                         }
                     }
                 }

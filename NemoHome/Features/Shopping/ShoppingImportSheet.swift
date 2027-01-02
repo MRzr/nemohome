@@ -59,10 +59,10 @@ struct ShoppingImportSheet: View {
                             }
                         }
                         .labelStyle(.titleAndIcon)
-                        TextField("Nebo sem seznam napiš / vlož", text: $text, axis: .vertical)
+                        TextField("Nebo sem seznam napiš / vlož", text: $text, prompt: Theme.hint("Nebo sem seznam napiš / vlož"), axis: .vertical)
                             .lineLimit(4...12)
                     } footer: {
-                        Text("V Cookidoo otevři Nákupní seznam › Sdílet a vyber NEMO home, nebo seznam zkopíruj a vlož ho sem.")
+                        Text("V Cookidoo otevři Nákupní seznam › Sdílet a vyber NEMO home, nebo seznam zkopíruj a vlož ho sem.").foregroundStyle(Theme.muted)
                     }
                 }
                 if !lines.isEmpty {
@@ -77,32 +77,32 @@ struct ShoppingImportSheet: View {
                                 HStack(spacing: 12) {
                                     Image(systemName: on ? "checkmark.circle.fill" : "circle")
                                         .font(.title3)
-                                        .foregroundStyle(on ? Theme.brand : .secondary)
+                                        .foregroundStyle(on ? Theme.brand : Theme.muted)
                                     Text(guess.emoji).font(.title3)
                                     VStack(alignment: .leading, spacing: 1) {
                                         Text(line.name).foregroundStyle(.primary)
                                         if !line.note.isEmpty {
-                                            Text(line.note).font(.caption).foregroundStyle(.secondary)
+                                            Text(line.note).font(.caption).foregroundStyle(Theme.muted)
                                         }
                                     }
                                     Spacer()
-                                    Text(guess.category.czech).font(.caption2).foregroundStyle(.tertiary)
+                                    Text(guess.category.czech).font(.caption2).foregroundStyle(Theme.muted)
                                 }
                             }
                             .buttonStyle(.plain)
                         }
                     } header: {
                         HStack {
-                            Text("Co přidám (\(chosen.count))")
+                            Text("Co přidám (\(chosen.count))").foregroundStyle(Theme.muted)
                             if translating {
                                 Spacer()
                                 ProgressView().controlSize(.mini)
-                                Text("Nemo čte seznam…")
+                                Text("Nemo čte seznam…").foregroundStyle(Theme.muted)
                             }
                         }
                     } footer: {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Klepnutím odškrtni, co doma máš.")
+                            Text("Klepnutím odškrtni, co doma máš.").foregroundStyle(Theme.muted)
                             if let problem {
                                 Text("Claude teď nepomohl (\(problem)), seznam je podle vlastních pravidel.")
                             } else if !ShoppingAIParser.isAvailable {
@@ -116,7 +116,7 @@ struct ShoppingImportSheet: View {
                     }
                 } else if !text.isEmpty {
                     Section {
-                        Text("V textu jsem nenašel žádné položky.").foregroundStyle(.secondary)
+                        Text("V textu jsem nenašel žádné položky.").foregroundStyle(Theme.muted)
                     }
                 }
             }

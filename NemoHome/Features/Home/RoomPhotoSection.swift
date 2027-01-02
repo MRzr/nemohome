@@ -40,13 +40,13 @@ struct RoomPhotoSection: View {
             if analysing {
                 HStack(spacing: 10) {
                     ProgressView()
-                    Text("Nemo si prohlíží fotku… 🔍").foregroundStyle(.secondary)
+                    Text("Nemo si prohlíží fotku… 🔍").foregroundStyle(Theme.muted)
                 }
             } else if photo != nil {
                 let ideas = PhotoChoreHints.suggestions(for: labels, existing: existing)
                 if ideas.isEmpty && !AIRoomSuggester.isAvailable {
                     Text("Na fotce jsem nenašel nic, k čemu bych měl nápad. Zkus vyfotit víc věcí najednou.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(Theme.muted)
                 }
                 ForEach(ideas) { suggestion in
                     ideaRow(AIChoreIdea(title: suggestion.title, interval: suggestion.interval))
@@ -56,23 +56,23 @@ struct RoomPhotoSection: View {
                     case .loading:
                         HStack(spacing: 10) {
                             ProgressView()
-                            Text("Apple Intelligence přemýšlí… ✨").foregroundStyle(.secondary)
+                            Text("Apple Intelligence přemýšlí… ✨").foregroundStyle(Theme.muted)
                         }
                     case .ready(let more):
                         ForEach(more.filter { idea in !ideas.contains { $0.title.lowercased() == idea.title.lowercased() } }) {
                             ideaRow($0)
                         }
                     case .failed(let message):
-                        Text(message).font(.footnote).foregroundStyle(.secondary)
+                        Text(message).font(.footnote).foregroundStyle(Theme.muted)
                     case .idle:
                         EmptyView()
                     }
                 }
             }
         } header: {
-            Text("Podle fotky 📷")
+            Text("Podle fotky 📷").foregroundStyle(Theme.muted)
         } footer: {
-            Text("Fotku rozpozná iPhone sám, nikam se neposílá ani neukládá.")
+            Text("Fotku rozpozná iPhone sám, nikam se neposílá ani neukládá.").foregroundStyle(Theme.muted)
         }
         .onChange(of: pickerItem) { _, item in
             guard let item else { return }
@@ -104,7 +104,7 @@ struct RoomPhotoSection: View {
             Button { customizing = idea } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(idea.title).foregroundStyle(.primary)
-                    Text(idea.interval.czech).font(.caption).foregroundStyle(.secondary)
+                    Text(idea.interval.czech).font(.caption).foregroundStyle(Theme.muted)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
