@@ -17,13 +17,17 @@ final class SceneTests: XCTestCase {
         }
     }
 
-    /// On wide screens the scene is continued by mirrored copies: only one sun, moon and Nemo.
-    func testOnlyOneSunOnWideScreens() async {
-        for place in [SceneEnvironment.zatoka, .jezero] {
+    /// On wide screens the landscape goes on at both sides, without Nemo and without repeating itself.
+    func testEverySceneHasSides() async {
+        for place in SceneEnvironment.allCases {
             for time in DayTime.allCases {
-                let scene = await SceneLoader.shared.scene(Look.sceneName(place, time))
-                let marked = scene?.file.nodes.contains { $0.once == true } ?? false
-                XCTAssertTrue(scene?.sides != nil || marked, Look.sceneName(place, time))
+                let name = Look.sceneName(place, time)
+                let sides = await SceneLoader.shared.sides(name)
+                XCTAssertNotNil(sides, name)
+                for side in [sides?.left, sides?.right] {
+                    XCTAssertFalse(side?.file.nodes.contains { $0.nemo == true || $0.hasNemoInside } ?? true, name)
+                    XCTAssertTrue(side?.file.nodes.contains { $0.once == true } ?? false, name)
+                }
             }
         }
     }

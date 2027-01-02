@@ -19,6 +19,11 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.33.1 – Krajina do stran
+
+- Na širokých displejích (otevřené Duo, telefon na šířku, iPad) pokračuje krajina dál, nezrcadlí se. Každé prostředí má vlastní levou a pravou stranu, například maják a mlýn, stan a kánoi, truhlu a vrak, žábu a želvu.
+- Medúzy a rybičky v Útesu už neplavou za tlačítky v záhlaví.
+
 ### Verze 0.33.0 – Opravy z revize
 
 - Záhlaví všech záložek kromě Dnes se při posunu stáhne do nízkého proužku s názvem (`SceneHeader`, `drivesSceneHeader()`); v Nákupu i při psaní. Přepínač stránek zůstává vidět. Na zavřeném Duu končí před boční lištou s tlačítky.
