@@ -59,13 +59,12 @@ final class WidgetPictureTests: XCTestCase {
         let look = WidgetLook(date)
         // `containerBackground` draws nothing outside a real widget, so the background is put here.
         let picture = view
-            .foregroundStyle(look.text, look.muted)
+            .widgetColors(look)
             .padding(16)
             .frame(width: size.width, height: size.height)
             .background(LinearGradient(colors: [look.top, look.bottom], startPoint: .top, endPoint: .bottom))
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
             .environment(\.pictureFamily, family)
-            .environment(\.colorScheme, look.scheme)
             .environment(\.locale, Locale(identifier: "cs_CZ"))
         let renderer = ImageRenderer(content: picture)
         renderer.scale = 3

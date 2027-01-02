@@ -19,6 +19,12 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.36.0 – Sakury pod Fudži
+
+- Páté prostředí v Nastavení › Prostředí: Fudži se sněhem, torii v jezeře, sakury, obloukový most, pagoda, čajovna, jeleni, jeřábi a loďka. Má čtyři denní doby i krajinu do stran. Nemo vyskakuje z jezera za mostem. Zdroj `tools/scenes/fuji.py`.
+- V Ohlédnutí jsou v noci vidět šipky, i když není kam listovat.
+- Zkušební obrázky widgetů berou barvy textů stejnou cestou jako opravdové widgety (`widgetColors`).
+
 ### Verze 0.35.3 – Další loga obchodů
 
 - Logo má 21 obchodů, nově Albert, Billa, Decathlon, OBI, Bauhaus, Pepco, Tchibo, Sephora, Douglas, Makro, Flying Tiger a Tescoma.

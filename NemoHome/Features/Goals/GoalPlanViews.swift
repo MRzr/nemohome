@@ -337,20 +337,29 @@ struct GoalLookbackView: View {
     private var stepper: some View {
         let first = store.visibleGoals.map(\.startsOn).min() ?? store.today
         return HStack {
-            Button { show(span.previous) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
+            Button { show(span.previous) } label: { arrow("chevron.left", isOn: span.start > first) }
                 .disabled(span.start <= first)
                 .accessibilityLabel("Předchozí")
             Spacer()
             VStack(spacing: 0) {
                 Text(span.title).font(.serif(28)).foregroundStyle(Theme.text)
-                if isRunning { Text("zatím").font(.caption).foregroundStyle(Theme.muted) }
+                if isRunning { Text("zatím").font(.subheadline).foregroundStyle(Theme.muted) }
             }
             Spacer()
-            Button { show(span.next) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }
+            Button { show(span.next) } label: { arrow("chevron.right", isOn: span.range.upperBound < store.today) }
                 .disabled(span.range.upperBound >= store.today)
                 .accessibilityLabel("Další")
         }
-        .tint(Theme.accent)
+        .buttonStyle(.plain)
+    }
+
+    /// Quieter when there is nowhere to go, but still visible at night (the system's own grey isn't).
+    private func arrow(_ symbol: String, isOn: Bool) -> some View {
+        Image(systemName: symbol)
+            .font(.body.weight(isOn ? .semibold : .regular))
+            .foregroundStyle(isOn ? Theme.accent : Theme.muted)
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
     }
 
     private func goalsCard(_ title: String, symbol: String, color: Color, items: [GoalLookback.Item]) -> some View {

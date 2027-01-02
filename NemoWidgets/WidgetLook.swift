@@ -22,6 +22,13 @@ struct WidgetLook {
 extension View {
     /// Colours and background of a widget on the home screen. On the lock screen iOS colours it itself.
     func widgetLook(_ date: Date) -> some View { modifier(WidgetLookModifier(look: WidgetLook(date))) }
+
+    /// Only the colours of the texts; the tests that draw the widgets use it too.
+    func widgetColors(_ look: WidgetLook) -> some View {
+        foregroundStyle(look.text)
+            .environment(\.captionColor, look.muted)
+            .environment(\.colorScheme, look.scheme)
+    }
 }
 
 private struct WidgetLookModifier: ViewModifier {
@@ -40,9 +47,7 @@ private struct WidgetLookModifier: ViewModifier {
             content.containerBackground(.fill.tertiary, for: .widget)
         } else {
             content
-                .foregroundStyle(look.text)
-                .environment(\.captionColor, look.muted)
-                .environment(\.colorScheme, look.scheme)
+                .widgetColors(look)
                 .containerBackground(for: .widget) {
                     LinearGradient(colors: [look.top, look.bottom], startPoint: .top, endPoint: .bottom)
                 }

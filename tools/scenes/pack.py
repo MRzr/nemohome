@@ -2,7 +2,7 @@ import json,os,sys
 from PIL import Image
 import numpy as np
 D=sys.argv[1]; os.makedirs(D,exist_ok=True); tot=0
-for e in ('zatoka','utes','jezirko','jezero'):
+for e in sys.argv[2:] or ('zatoka','utes','jezirko','jezero','fudzi'):
   for t in ('rano','den','zapad','noc'):
    for side in ('','-l','-r'):
     n=f'{e}-{t}{side}'; K=2 if side else 3; d=json.load(open(f'out/{n}.json')); items=[]
