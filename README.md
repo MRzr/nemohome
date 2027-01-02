@@ -19,6 +19,10 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.31.2 – Nová ikona
+
+- Ikona aplikace odpovídá novému vzhledu: Nemo ze scén plave před domečkem. V tmavém režimu plochy je noční verze se svítícími okny, k tónovaným ikonám šedá předloha.
+
 ### Verze 0.31.1 – Čitelný text nad scénou
 
 - Na Dnes leží na scéně už jen pozdrav, a to nahoře v obloze vedle tlačítek. Datum a věta dne jsou na kartě s počty.
@@ -589,7 +593,7 @@ Packages/NemoCore/       čistá business logika bez UI, s unit testy
   Planner/               akce nad úkoly (splnit, přeskočit, odložit, vrátit, upravit, smazat)
   Stats/                 streaky, úspěšnost, statistiky úkolů a domácnosti, CSV export
   QuickAdd/              rozpoznání „vyčistit troubu každé 2 měsíce kuchyně“
-tools/make_icon.py       starý generátor ikony (od 0.12.3 je ikona Barbořin obrázek, negenerovat znovu)
+tools/make_icon.py       kreslí ikonu aplikace (den, noc, tónovaná) ze stejného Nema jako scény; do PNG ji převede tools/scenes/icon.js
 ```
 
 ## Sestavení na Macu (pro Matěje)
