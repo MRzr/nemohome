@@ -49,7 +49,6 @@ struct RootView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var tab: AppTab = .today
     @State private var quickAdd = false
-    private var showsAddButton: Bool { tab == .today || tab == .home }
     @AppStorage("shoppingBadge") private var shoppingBadge = true
     @AppStorage(AppFeature.shopping.key) private var shoppingOn = true
     @AppStorage(AppFeature.loyaltyCards.key) private var cardsOn = true
@@ -84,27 +83,11 @@ struct RootView: View {
         // A UIKit recogniser on the window: a SwiftUI tap gesture here swallowed taps on list
         // NavigationLinks (Další, Nastavení, …).
         .background(BubbleTapCatcher())
-        .overlay(alignment: .bottomTrailing) {
-            if showsAddButton {
-                Button { quickAdd = true } label: {
-                    Image(systemName: "plus")
-                        .font(.title2.weight(.semibold))
-                        .symbolEffect(.bounce, value: quickAdd)
-                        .foregroundStyle(Theme.ink)
-                        .frame(width: 58, height: 58)
-                        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                        .glassButton(Theme.peach, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                }
-                .accessibilityLabel("Přidat")
-                .padding(.trailing, 20)
-                .padding(.bottom, 64)
-            }
-        }
+        .environment(\.addItem, AddItemAction { quickAdd = true })
         .overlay(alignment: .bottom) {
             if let toast = store.toast {
-                // Right at the bottom, just above the tab bar (iPad: tabs are on top), clear of the + button.
+                // Right at the bottom, just above the tab bar (iPad: tabs are on top).
                 ToastView(toast: toast) { store.undo() }
-                    .padding(.trailing, showsAddButton && !isPad ? 78 : 0)
                     .padding(.bottom, isPad ? 20 : 56)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .task(id: toast.id) {
@@ -173,6 +156,32 @@ struct RootView: View {
             if b.id == store.me.id { return false }
             return assigned.contains(a.id) && !assigned.contains(b.id)
         }
+    }
+}
+
+/// Opens the form for a new reminder, chore or habit.
+struct AddItemAction {
+    var open: () -> Void = {}
+}
+
+extension EnvironmentValues {
+    @Entry var addItem = AddItemAction()
+}
+
+/// The peach + among the buttons at the top of Dnes and Domov. It used to float over the page,
+/// where it covered whatever was under it (her wish).
+struct AddItemButton: View {
+    @Environment(\.addItem) private var addItem
+
+    var body: some View {
+        Button { addItem.open() } label: {
+            Image(systemName: "plus")
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(Theme.ink)
+                .frame(width: 30, height: 30)
+                .background(Theme.peach, in: Circle())
+        }
+        .accessibilityLabel("Přidat")
     }
 }
 
