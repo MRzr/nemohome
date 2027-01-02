@@ -253,7 +253,8 @@ extension View {
     func cardRow(_ part: CardRowPart) -> some View {
         let insets: EdgeInsets = switch part {
         case .title: EdgeInsets(top: 14, leading: 18, bottom: 6, trailing: 18)
-        case .row: EdgeInsets(top: 7, leading: 24, bottom: 7, trailing: 22)
+        // Room above and below the text, so the rows don't feel crammed (her wish).
+        case .row: EdgeInsets(top: 14, leading: 24, bottom: 14, trailing: 22)
         case .plain: EdgeInsets(top: 6, leading: 24, bottom: 6, trailing: 18)
         case .bottom: EdgeInsets()
         case .single: EdgeInsets(top: 14, leading: 18, bottom: 14, trailing: 18)
