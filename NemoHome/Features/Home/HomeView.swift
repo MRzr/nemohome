@@ -549,7 +549,7 @@ private struct LinkTile: View {
         .font(.subheadline)
         .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, minHeight: 56)
-        .glass(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .glass(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
         .contentShape(Rectangle())
     }
 }

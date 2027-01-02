@@ -5,7 +5,7 @@ import NemoCore
 /// Colours, spacing and type used across the app. Every colour adapts to light and dark mode.
 /// Surfaces that change with the time of day are in Look.swift (the widgets share only this file).
 enum Theme {
-    static let corner: CGFloat = 26
+    static let corner: CGFloat = 22
     static let smallCorner: CGFloat = 16
     static let padding: CGFloat = 16
     static let rowSpacing: CGFloat = 10

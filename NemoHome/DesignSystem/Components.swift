@@ -289,8 +289,8 @@ extension CardTitle where Trailing == EmptyView {
 
 /// The closing row of a card.
 struct CardBottom: View {
-    /// As high as its corners are round.
-    static let height: CGFloat = 18
+    /// As high as its corners are round, and those are the same as at the top (her wish).
+    static let height: CGFloat = Theme.corner
 
     var body: some View {
         Color.clear.frame(height: Self.height).cardRow(.bottom).accessibilityHidden(true)
