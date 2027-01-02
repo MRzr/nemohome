@@ -31,6 +31,8 @@ public struct NemoState: Codable, Sendable {
     public var togetherDates: [TogetherDate]
     /// The separate list for the cleaner (shared).
     public var cleanerTasks: [CleanerTask]
+    /// What to take on from each month's or year's look back at the goals (private).
+    public var goalReflections: [GoalReflection]
 
     public init(planner: Planner, household: Household, members: [HouseholdMember], rooms: [Room],
                 categories: [Category], notificationSettings: NotificationSettings, nudges: [FishNudge] = [],
@@ -38,7 +40,7 @@ public struct NemoState: Codable, Sendable {
                 loyaltyCards: [LoyaltyCard] = [], goals: [Goal] = [], checkups: [Checkup] = [],
                 checkupPersons: [CheckupPerson] = [], healthInfos: [HealthInfo] = [],
                 checkupRecipients: [CheckupRecipients] = [], togetherDates: [TogetherDate] = [],
-                cleanerTasks: [CleanerTask] = []) {
+                cleanerTasks: [CleanerTask] = [], goalReflections: [GoalReflection] = []) {
         self.planner = planner
         self.household = household
         self.members = members
@@ -56,11 +58,12 @@ public struct NemoState: Codable, Sendable {
         self.checkupRecipients = checkupRecipients
         self.togetherDates = togetherDates
         self.cleanerTasks = cleanerTasks
+        self.goalReflections = goalReflections
     }
 
     private enum CodingKeys: String, CodingKey {
         case planner, household, members, rooms, categories, notificationSettings, nudges, shopping, occasions, loyaltyCards, goals
-        case checkups, checkupPersons, healthInfos, checkupRecipients, togetherDates, cleanerTasks
+        case checkups, checkupPersons, healthInfos, checkupRecipients, togetherDates, cleanerTasks, goalReflections
     }
 
     // Files and backups from before 0.12.1 have no fish.
@@ -83,6 +86,7 @@ public struct NemoState: Codable, Sendable {
         checkupRecipients = try c.decodeIfPresent([CheckupRecipients].self, forKey: .checkupRecipients) ?? []
         togetherDates = try c.decodeIfPresent([TogetherDate].self, forKey: .togetherDates) ?? []
         cleanerTasks = try c.decodeIfPresent([CleanerTask].self, forKey: .cleanerTasks) ?? []
+        goalReflections = try c.decodeIfPresent([GoalReflection].self, forKey: .goalReflections) ?? []
     }
 
     /// The person using this device (chosen per device, see `NemoStorage.deviceMemberID`).
