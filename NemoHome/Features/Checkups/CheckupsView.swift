@@ -298,7 +298,7 @@ private struct StatusSummary: View {
                     Text("\(n)").font(.title3.weight(.bold).monospacedDigit())
                     Text(status.czech).font(.caption2.weight(.medium))
                 }
-                .foregroundStyle(n == 0 ? Color.secondary : status.color)
+                .foregroundStyle(n == 0 ? Color.secondary : status.color.readable)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
                 .background((n == 0 ? Color.secondary : status.color).opacity(0.12),
@@ -328,9 +328,9 @@ struct CheckupRow: View {
             VStack(alignment: .trailing, spacing: 1) {
                 Text(Checkups.monthText(checkup.nextDate))
                     .font(.subheadline.weight(.bold).monospacedDigit())
-                    .foregroundStyle(status == .ok ? Color.primary : status.color)
+                    .foregroundStyle(status == .ok ? Color.primary : status.color.readable)
                 Text(status == .ok ? "další" : status.czech.lowercased())
-                    .font(.caption2).foregroundStyle(status == .ok ? Color.secondary : status.color)
+                    .font(.caption2).foregroundStyle(status == .ok ? Color.secondary : status.color.readable)
             }
         }
         .padding(.vertical, 1)

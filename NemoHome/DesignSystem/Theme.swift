@@ -56,6 +56,19 @@ extension Color {
         )
     }
 
+    /// For small text and labels in a colour of its own (yellow and orange were lost on the pale cards):
+    /// the same hue, darker by day and lighter at night. Icons and dots keep the original colour.
+    var readable: Color {
+        let base = UIColor(self)
+        return Color(uiColor: UIColor { traits in
+            let color = base.resolvedColor(with: traits)
+            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            guard color.getRed(&r, green: &g, blue: &b, alpha: &a), a > 0.99 else { return color }
+            let c = Contrast.readable((Double(r), Double(g), Double(b)), dark: traits.userInterfaceStyle == .dark)
+            return UIColor(red: c.r, green: c.g, blue: c.b, alpha: 1)
+        })
+    }
+
     static func dynamic(light: UInt32, dark: UInt32) -> Color {
         Color(uiColor: UIColor { traits in
             let v = traits.userInterfaceStyle == .dark ? dark : light
