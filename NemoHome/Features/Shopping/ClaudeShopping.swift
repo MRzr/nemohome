@@ -292,7 +292,7 @@ struct ClaudeKeySettingsView: View {
     @State private var testResult: String?
 
     var body: some View {
-        Form {
+        NemoForm {
             Section {
                 if let saved {
                     LabeledContent("Uložený klíč", value: saved)

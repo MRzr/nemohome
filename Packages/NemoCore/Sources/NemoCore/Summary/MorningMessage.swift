@@ -61,30 +61,30 @@ public enum MorningMessage {
             return status == .pending || status == .partial || status == .missed
         }.map(\.name) : []
 
-        func mine(_ occ: TaskOccurrence) -> Bool {
-            guard let task = planner.task(occ.taskID) else { return false }
-            if task.kind == .home, !task.assigneeIDs.isEmpty, let memberID { return task.isAssigned(to: memberID) }
-            return true
+        // The same things as on Dnes: whatever was left undone earlier and reminders without a date too,
+        // but nothing that only someone else has to do.
+        func mine(_ task: TaskItem) -> Bool {
+            guard !task.assigneeIDs.isEmpty, let memberID else { return true }
+            return task.isAssigned(to: memberID)
         }
-        let open = planner.openOccurrences(on: today).filter(mine)
         func titles(_ kind: TaskItem.Kind) -> [String] {
-            open.compactMap { occ in planner.task(occ.taskID).flatMap { $0.kind == kind ? $0.title : nil } }
+            planner.shownOccurrences(on: today, today: today)
+                .filter(\.isOpen)
+                .sorted { $0.effectiveDate < $1.effectiveDate }
+                .compactMap { occ in
+                    guard let task = planner.task(occ.taskID), task.kind == kind, mine(task) else { return nil }
+                    let title = occ.overrideTitle ?? task.title
+                    guard !occ.isUndated, let time = occ.overrideTime ?? task.dueTime else { return title }
+                    return "\(title) \(time.czechAt)"
+                }
         }
         let homeNames = content.home ? titles(.home) : []
         let reminderNames = content.reminders ? titles(.reminder) : []
         let shoppingNames = content.shopping ? ShoppingList.aisles(shopping).flatMap { $0.items.map(\.name) } : []
-        let overdue = (content.home || content.reminders)
-            ? planner.overdueOccurrences(today: today).filter(mine).filter { occ in
-                guard let kind = planner.task(occ.taskID)?.kind else { return false }
-                return (kind == .home && content.home) || (kind == .reminder && content.reminders)
-            }.count
-            : 0
 
-        if habitNames.isEmpty && homeNames.isEmpty && reminderNames.isEmpty && shoppingNames.isEmpty && overdue == 0 {
-            return nil
-        }
+        if habitNames.isEmpty && homeNames.isEmpty && reminderNames.isEmpty && shoppingNames.isEmpty { return nil }
 
-        var body: String
+        let body: String
         switch content.style {
         case .count:
             var parts: [String] = []
@@ -96,7 +96,10 @@ public enum MorningMessage {
                 parts.append(Czech.count(reminderNames.count, "připomínka", "připomínky", "připomínek"))
             }
             var sentences: [String] = []
-            if !parts.isEmpty { sentences.append("Dnes tě čeká " + Czech.list(parts) + ". Zvládneš to!") }
+            // "čeká 1 návyk", "čekají 2 návyky", "čeká 5 návyků": by the first number.
+            let first = [habitNames.count, homeNames.count, reminderNames.count].first { $0 > 0 } ?? 0
+            let waits = Czech.plural(first, "čeká", "čekají", "čeká")
+            if !parts.isEmpty { sentences.append("Dnes tě \(waits) " + Czech.list(parts) + ". Zvládneš to!") }
             if !shoppingNames.isEmpty {
                 let verb = Czech.plural(shoppingNames.count, "je", "jsou", "je")
                 sentences.append("V nákupním seznamu \(verb) "
@@ -111,14 +114,10 @@ public enum MorningMessage {
                 blocks.append(([heading] + bulleted(names)).joined(separator: "\n"))
             }
             block("🌿 Návyky", habitNames)
-            block("🏠 Domov", homeNames)
-            block("🔔 Připomínky", reminderNames)
+            block("🏡 Domov", homeNames)
+            block("📝 Připomínky", reminderNames)
             block("🛒 Nákup", shoppingNames)
             body = blocks.joined(separator: "\n")
-        }
-        if overdue > 0 {
-            let late = Czech.count(overdue, "úkol po termínu", "úkoly po termínu", "úkolů po termínu")
-            body += body.isEmpty ? "Máš \(late)." : (content.style == .list ? "\n⏰ + \(late)" : " + \(late).")
         }
         return (title, body)
     }

@@ -42,7 +42,12 @@ struct TogetherProvider: AppIntentTimelineProvider {
 
     func timeline(for configuration: TogetherConfigIntent, in context: Context) async -> Timeline<TogetherEntry> {
         // A week of midnights ahead, so the number changes on time even if iOS delays a refresh.
-        let entries = self.entries(configuration, days: 7)
+        var entries = self.entries(configuration, days: 7)
+        entries += DayTime.changes(after: entries[0].date, days: 7).map { change in
+            let day = LocalDate(date: change)
+            return TogetherEntry(date: change, day: day, item: entries[0].item, names: entries[0].names)
+        }
+        entries.sort { $0.date < $1.date }
         let refresh: TimeInterval = entries[0].item == nil ? 3600 : 24 * 3600
         return Timeline(entries: entries, policy: .after(Date().addingTimeInterval(refresh)))
     }
@@ -70,10 +75,7 @@ struct TogetherWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "NemoTogether", intent: TogetherConfigIntent.self, provider: TogetherProvider()) { entry in
             TogetherWidgetView(entry: entry)
-                .containerBackground(for: .widget) {
-                    LinearGradient(colors: [.pink.opacity(0.28), Theme.brand.opacity(0.18)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing)
-                }
+                .widgetLook(entry.date)
         }
         .configurationDisplayName("Dny spolu")
         .description("Kolik dní jste spolu, nebo kolik dní jste manželé.")
@@ -138,7 +140,7 @@ struct TogetherWidgetView: View {
         VStack(spacing: 2) {
             Text(item.kind.emoji).font(.title2)
             Text(number)
-                .font(.system(size: 44, weight: .bold, design: .rounded))
+                .font(.widgetSerif(54))
                 .lineLimit(1).minimumScaleFactor(0.5)
                 .widgetAccentable()
             Text(label).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7)

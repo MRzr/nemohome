@@ -11,7 +11,7 @@ struct DailyBackupsView: View {
     @State private var error: String?
 
     var body: some View {
-        List {
+        NemoList {
             if !AppFeature.autoBackup.isOn {
                 Section {
                     Text("Automatická záloha je vypnutá v Nastavení › Funkce. Starší zálohy zůstávají níže.")

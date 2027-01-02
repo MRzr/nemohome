@@ -30,6 +30,11 @@ struct TaskFormView: View {
     @State private var date = Date()
     /// A reminder put on a particular day.
     @State private var hasDate = false
+    /// …and at a particular time, with a notification.
+    @State private var hasTime = false
+    @State private var time = Date()
+    /// Minutes before the time when the notification comes.
+    @State private var notice = 0
     @State private var categoryID: UUID?
     @State private var roomID: UUID?
     @State private var assignees: Set<UUID> = []
@@ -43,7 +48,7 @@ struct TaskFormView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            NemoForm {
                 if let typeSwitch { TypeSwitchSection(kind: typeSwitch) }
 
                 Section {
@@ -129,7 +134,7 @@ struct TaskFormView: View {
     private var choreFooter: String {
         let next = nextChoreDate
         let when = CzechFormat.relative(next, today: store.today).lowercased()
-        let late = next < store.today ? ", úkol bude po termínu" : ""
+        let late = next < store.today ? ", úkol se ukáže rovnou na dnešku" : ""
         if isEdit {
             return "Změna platí pro celou řadu. Po splnění se další termín počítá od dne, kdy se úkol udělal."
         }
@@ -147,9 +152,18 @@ struct TaskFormView: View {
             Toggle("Na určitý den", isOn: $hasDate.animation())
             if hasDate {
                 DatePicker("Den", selection: $date, in: store.today.startOfDay()..., displayedComponents: .date)
+                Toggle("V určitou hodinu", isOn: $hasTime.animation())
+                if hasTime {
+                    DatePicker("Čas", selection: $time, displayedComponents: .hourAndMinute)
+                    Picker("Upozornit", selection: $notice) {
+                        ForEach(Self.notices, id: \.minutes) { Text($0.title).tag($0.minutes) }
+                    }
+                }
             }
         } footer: {
-            Text(hasDate
+            Text(hasDate && hasTime
+                 ? "V nastavený čas přijde upozornění. Když připomínku neodškrtneš, zůstane pak na Dnes bez termínu."
+                 : hasDate
                  ? "Připomínka se ukáže na kartě Dnes v ten den. Když ji neodškrtneš, zůstane pak na Dnes bez termínu. Do akvárka se nepočítá."
                  : "Bez dne uvidíš připomínku na kartě Dnes, dokud ji neodškrtneš.")
         }
@@ -161,6 +175,17 @@ struct TaskFormView: View {
             Toggle("Sdílet s domácností", isOn: $isShared.animation())
         }
         if isShared { assigneeSection }
+    }
+
+    private static let notices: [(minutes: Int, title: String)] = [
+        (0, "V tu chvíli"), (10, "10 minut předem"), (30, "Půl hodiny předem"), (60, "Hodinu předem"),
+        (120, "2 hodiny předem"), (1440, "Den předem"),
+    ]
+
+    private var chosenTime: TimeOfDay? {
+        guard hasDate && hasTime else { return nil }
+        let c = Calendar.current.dateComponents([.hour, .minute], from: time)
+        return TimeOfDay(c.hour ?? 9, c.minute ?? 0)
     }
 
     private var assigneeSection: some View {
@@ -213,6 +238,9 @@ struct TaskFormView: View {
     private func load() {
         guard !loaded else { return }
         loaded = true
+        // The next full hour, unless the reminder already has a time.
+        let nextHour = min(21, Calendar.current.component(.hour, from: Date()) + 1)
+        time = store.today.at(hour: nextHour, minute: 0)
         switch mode {
         case .new(let k, let room, let d, let t, let iv):
             kind = k
@@ -241,6 +269,12 @@ struct TaskFormView: View {
                 : (occ?.effectiveDate ?? store.today)
             date = max(effective, store.today).startOfDay()
             hasDate = task.kind == .reminder && occ.map { !$0.isUndated && $0.isOpen } == true
+            if let t = occ?.overrideTime ?? task.dueTime, hasDate {
+                hasTime = true
+                time = store.today.at(hour: t.hour, minute: t.minute)
+                let before = task.reminderOffsets.max() ?? 0
+                notice = Self.notices.map(\.minutes).contains(before) ? before : 0
+            }
         }
     }
 
@@ -266,7 +300,9 @@ struct TaskFormView: View {
                 }
             } else {
                 let task = TaskItem(kind: .reminder, title: cleanTitle, notes: notes,
-                                    categoryID: categoryID, assigneeIDs: assigneeList, isShared: isShared)
+                                    categoryID: categoryID, dueTime: chosenTime,
+                                    reminderOffsets: chosenTime == nil ? [] : [notice],
+                                    assigneeIDs: assigneeList, isShared: isShared)
                 store.addTask(task, date: hasDate ? day : nil)
             }
         case .edit(let original, let occ):
@@ -292,8 +328,8 @@ struct TaskFormView: View {
                 task.priority = .none
                 task.categoryID = categoryID
                 task.roomID = nil
-                task.dueTime = nil
-                task.reminderOffsets = []
+                task.dueTime = chosenTime
+                task.reminderOffsets = chosenTime == nil ? [] : [notice]
                 task.recurrence = nil
                 task.isShared = isShared
                 store.updateTask(task)

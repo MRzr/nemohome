@@ -85,7 +85,7 @@ struct FeaturesSettingsView: View {
     @Environment(AppStore.self) private var store
 
     var body: some View {
-        Form {
+        NemoForm {
             Section {
                 ForEach(AppFeature.allCases) { feature in
                     FeatureToggle(feature: feature)

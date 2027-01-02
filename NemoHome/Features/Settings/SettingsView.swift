@@ -25,7 +25,6 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("appearance") private var appearance: Appearance = .byTime
     @AppStorage("shoppingBadge") private var shoppingBadge = true
-    @State private var confirmReset = false
     @State private var importingBackup = false
     @State private var pendingBackup: NemoBackup?
     @State private var backupError: String?
@@ -42,7 +41,7 @@ struct SettingsView: View {
 
     var body: some View {
         Group {
-            Form {
+            NemoForm {
                 Section {
                     NavigationLink { ProfileEditView(member: store.me) } label: {
                         HStack(spacing: 12) {
@@ -120,9 +119,6 @@ struct SettingsView: View {
                     Button(role: .destructive) { confirmDeleteHome = true } label: {
                         Label("Smazat všechny úkoly domácnosti", systemImage: "house.slash")
                     }
-                    Button(role: .destructive) { confirmReset = true } label: {
-                        Label("Obnovit ukázková data", systemImage: "arrow.counterclockwise")
-                    }
                 }
 
                 Section("Vzhled") {
@@ -149,7 +145,6 @@ struct SettingsView: View {
                          : "iCloud není pro aplikaci zapnutý, data jsou jen v tomto iPhonu.")
                 }
             }
-            .nemoListStyle()
             .navigationTitle("Nastavení")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { if !embedded { Button("Hotovo") { dismiss() } } } }
@@ -182,10 +177,6 @@ struct SettingsView: View {
             } message: {
                 Text(backupError ?? "")
             }
-            .confirmationDialog("Nahradit všechna data ukázkovými? Tvoje změny se ztratí.", isPresented: $confirmReset,
-                                titleVisibility: .visible) {
-                Button("Nahradit", role: .destructive) { store.resetToSampleData() }
-            }
         }
         .inNavigationStack(!embedded)
     }
@@ -197,8 +188,25 @@ struct ProfileEditView: View {
     static let emojis = ["🐠", "🐳", "🐙", "🦀", "🐢", "🐬", "🦋", "🌻", "🦊", "🐻", "🐼", "🐝"]
 
     var body: some View {
-        Form {
+        NemoForm {
             TextField("Jméno", text: $member.displayName)
+            Section {
+                LabeledContent("Oslovení") {
+                    TextField(CzechName.vocative(member.displayName, gender: member.gender),
+                              text: Binding(get: { member.salutation ?? "" },
+                                            set: { member.salutation = $0.isEmpty ? nil : $0 }))
+                        .multilineTextAlignment(.trailing)
+                }
+                Picker("Rod", selection: $member.gender) {
+                    Text("Ona").tag(CzechGender.female)
+                    Text("On").tag(CzechGender.male)
+                }
+                .pickerStyle(.segmented)
+            } header: {
+                Text("Jak tě oslovovat")
+            } footer: {
+                Text("„Dobré ráno, \(member.addressed)“ a „\(member.displayName) \(member.past("splnil")) úkol“. Když oslovení nevyplníš, NEMO si ho odvodí ze jména.")
+            }
             Section("Avatar") {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6)) {
                     ForEach(Self.emojis, id: \.self) { e in
@@ -224,7 +232,7 @@ struct HouseholdSettingsView: View {
     @State private var name = ""
 
     var body: some View {
-        Form {
+        NemoForm {
             Section("Název") {
                 TextField("Název domácnosti", text: $name)
                     .onSubmit { store.renameHousehold(name) }
@@ -260,7 +268,7 @@ struct CategoriesView: View {
     @State private var newColor = "#3B82F6"
 
     var body: some View {
-        List {
+        NemoList {
             ForEach([NemoCore.Category.Scope.task], id: \.self) { scope in
                 Section {
                     let items = store.categories.filter { $0.scope == scope }
@@ -310,7 +318,7 @@ struct CategoryEditView: View {
     @State private var loaded = false
 
     var body: some View {
-        Form {
+        NemoForm {
             Section("Název") { TextField("Název", text: $name) }
             Section("Barva") { ColorPickerRow(selection: $colorHex) }
         }
@@ -340,12 +348,13 @@ struct NotificationSettingsView: View {
     @Environment(AppStore.self) private var store
     @State private var settings = NotificationSettings()
     @State private var summaryTime = Date()
+    @State private var eveningTime = Date()
     @State private var quietStart = Date()
     @State private var quietEnd = Date()
     @State private var loaded = false
 
     var body: some View {
-        Form {
+        NemoForm {
             Section {
                 Toggle("Ranní souhrn", isOn: $settings.morningSummaryEnabled)
                 if settings.morningSummaryEnabled {
@@ -369,10 +378,11 @@ struct NotificationSettingsView: View {
                 }
             }
             Section("Typy upozornění") {
-                Toggle("Připomínky úkolů", isOn: $settings.taskReminders)
-                Toggle("Blížící se termín", isOn: $settings.upcomingDeadlines)
-                Toggle("Úkoly po termínu", isOn: $settings.overdue)
-                Toggle("Návyky", isOn: $settings.habitReminders)
+                Toggle("Připomínky s časem", isOn: $settings.taskReminders)
+                Toggle("Večerní návyky", isOn: $settings.habitReminders)
+                if settings.habitReminders {
+                    DatePicker("Večerní návyky v", selection: $eveningTime, displayedComponents: .hourAndMinute)
+                }
                 Toggle("Přiřazení úkolu", isOn: $settings.assignments)
                 Toggle("Když někdo splní úkol domácnosti", isOn: $settings.sharedChanges)
                 Toggle("Když někdo přidá něco do nákupu", isOn: $settings.shoppingAdds)
@@ -384,7 +394,7 @@ struct NotificationSettingsView: View {
             } header: {
                 Text("Ochrana před zahlcením")
             } footer: {
-                Text("Ranní souhrn a večerní návyky se plánují na týden dopředu. Zprávy z domácnosti chodí, když se změny stáhnou z iCloudu.")
+                Text("Připomínka, které nastavíš hodinu, přijde vždycky, i v tichém režimu. Ranní souhrn a večerní návyky se plánují na týden dopředu. Zprávy z domácnosti chodí, když se změny stáhnou z iCloudu.")
             }
         }
         .navigationTitle("Notifikace")
@@ -393,11 +403,13 @@ struct NotificationSettingsView: View {
             loaded = true
             settings = store.notificationSettings
             summaryTime = store.today.at(hour: settings.morningSummaryTime.hour, minute: settings.morningSummaryTime.minute)
+            eveningTime = store.today.at(hour: settings.eveningHabitTime.hour, minute: settings.eveningHabitTime.minute)
             quietStart = store.today.at(hour: settings.quietHoursStart.hour, minute: settings.quietHoursStart.minute)
             quietEnd = store.today.at(hour: settings.quietHoursEnd.hour, minute: settings.quietHoursEnd.minute)
         }
         .onDisappear {
             settings.morningSummaryTime = time(summaryTime)
+            settings.eveningHabitTime = time(eveningTime)
             settings.quietHoursStart = time(quietStart)
             settings.quietHoursEnd = time(quietEnd)
             store.updateNotificationSettings(settings)
@@ -437,7 +449,12 @@ struct VacationSection: View {
     @Environment(AppStore.self) private var store
     @State private var start = Date()
     @State private var end = Calendar.current.date(byAdding: .day, value: 6, to: Date()) ?? Date()
-    @State private var movesHomeTasks = true
+    /// Whose chores wait until you're back.
+    private enum Chores: String, CaseIterable, Identifiable {
+        case all = "Všechny", mine = "Jen moje", none = "Žádné"
+        var id: String { rawValue }
+    }
+    @State private var chores: Chores = .all
     @State private var confirmEnd = false
 
     var body: some View {
@@ -456,10 +473,17 @@ struct VacationSection: View {
             } else {
                 DatePicker("Od", selection: $start, in: Date()..., displayedComponents: .date)
                 DatePicker("Do", selection: $end, in: start..., displayedComponents: .date)
-                Toggle("Posunout i domácí úkoly", isOn: $movesHomeTasks)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Posunout domácí úkoly")
+                    Picker("Posunout domácí úkoly", selection: $chores) {
+                        ForEach(Chores.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                }
+                .padding(.vertical, 4)
                 Button {
                     store.startVacation(from: LocalDate(date: start), to: LocalDate(date: max(start, end)),
-                                        movesHomeTasks: movesHomeTasks)
+                                        movesHomeTasks: chores != .none, onlyMine: chores == .mine)
                 } label: {
                     Label("Začít dovolenou", systemImage: "beach.umbrella")
                 }
@@ -467,7 +491,7 @@ struct VacationSection: View {
         } header: {
             Text("Režim dovolená")
         } footer: {
-            Text("Návyky se na dny dovolené pozastaví: série nespadne a do statistik se ty dny nepočítají. Domácí úkoly z té doby počkají na den po návratu a neberou se jako odložené. Upozornění na dovolené nechodí.")
+            Text("Návyky se na dny dovolené pozastaví: série nespadne a do statistik se ty dny nepočítají. Domácí úkoly z té doby počkají na den po návratu a neberou se jako odložené. Když jedeš jen ty, vyber „Jen moje“: posunou se úkoly, které máš na starosti jen ty, a ostatní zůstanou doma, jak jsou. Na dovolené chodí jen připomínky s nastavenou hodinou.")
         }
         .confirmationDialog("Ukončit dovolenou? Návyky se od dneška zase počítají. Přesunuté úkoly zůstanou, kde jsou.",
                             isPresented: $confirmEnd, titleVisibility: .visible) {

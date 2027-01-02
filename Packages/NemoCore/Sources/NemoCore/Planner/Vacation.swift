@@ -7,11 +7,14 @@ public struct Vacation: Codable, Hashable, Sendable {
     public var end: LocalDate
     /// Also move household chores (on by default; off when only you are away).
     public var movesHomeTasks: Bool
+    /// 0.33: move only the chores that are mine alone, the others stay with whoever is at home (nil = all).
+    public var onlyMine: Bool?
 
-    public init(start: LocalDate, end: LocalDate, movesHomeTasks: Bool = true) {
+    public init(start: LocalDate, end: LocalDate, movesHomeTasks: Bool = true, onlyMine: Bool = false) {
         self.start = start
         self.end = max(start, end)
         self.movesHomeTasks = movesHomeTasks
+        self.onlyMine = onlyMine ? true : nil
     }
 
     public var range: ClosedRange<LocalDate> { start...end }
@@ -29,7 +32,12 @@ extension Planner {
             habits[i].pausedRanges.append(vacation.range)
         }
         guard vacation.movesHomeTasks else { return 0 }
-        let homeTasks = Set(tasks.filter { $0.kind == .home && !$0.isDeleted }.map(\.id))
+        let homeTasks = Set(tasks.filter { task in
+            guard task.kind == .home && !task.isDeleted else { return false }
+            guard vacation.onlyMine == true else { return true }
+            // Mine alone: what I share with someone, or anyone may do, can be done by those at home.
+            return actor.map { task.assigneeIDs == [$0] } ?? false
+        }.map(\.id))
         // Fixed-calendar chores (e.g. yearly ones) keep their planned date as the series anchor.
         let fixedSchedule = Set(tasks.filter { $0.recurrence?.anchor == .schedule }.map(\.id))
         var moved = 0

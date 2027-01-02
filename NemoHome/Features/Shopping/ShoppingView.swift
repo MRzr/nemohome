@@ -34,8 +34,8 @@ struct ShoppingView: View {
                 if isWide {
                     // Landscape: the list on the left, recent and the catalogue on the right.
                     HStack(alignment: .top, spacing: 24) {
-                        ScrollView { VStack(spacing: 18) { addField; listSection(aisles) }.padding().padding(.bottom, 80) }
-                        ScrollView { VStack(spacing: 18) { recentSection(recent); catalogueSection }.padding().padding(.bottom, 80) }
+                        ScrollView { VStack(spacing: 18) { addField; listSection(aisles) }.padding().padding(.bottom, 80) }.drivesSceneHeader()
+                        ScrollView { VStack(spacing: 18) { recentSection(recent); catalogueSection }.padding().padding(.bottom, 80) }.drivesSceneHeader()
                     }
                 } else {
                     ScrollView {
@@ -48,12 +48,13 @@ struct ShoppingView: View {
                         .padding()
                         .padding(.bottom, 90)
                     }
+                    .drivesSceneHeader()
                 }
             }
             .tracksWideLayout($isWide)
             .scrollDismissesKeyboard(.interactively)
             .background(SeaBackground())
-            .sceneHeader("Nákup")
+            .sceneHeader("Nákup", isTyping: typing)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     if cardsOn {
@@ -324,8 +325,13 @@ struct ShoppingView: View {
             }
         }
         Button { editing = item } label: { Label("Upravit", systemImage: "pencil") }
+        if onList {
+            Button { withAnimation { store.takeOffList(item) } } label: {
+                Label("Sundat ze seznamu", systemImage: "minus.circle")
+            }
+        }
         Button(role: .destructive) { withAnimation { store.deleteShoppingItem(item) } } label: {
-            Label("Smazat", systemImage: "trash")
+            Label("Smazat i z nabídky", systemImage: "trash")
         }
     }
 }
@@ -356,7 +362,7 @@ struct ShoppingTile: View {
                     Text(note).font(.caption2).lineLimit(1).opacity(0.85)
                 }
             }
-            .foregroundStyle(isOnList ? .white : .primary)
+            .foregroundStyle(isOnList ? Theme.onTile : .primary)
             .padding(8)
             .frame(maxWidth: .infinity, minHeight: 100)
             .glass(isOnList ? AnyShapeStyle(color.gradient) : AnyShapeStyle(Theme.card),
@@ -403,7 +409,7 @@ struct ShoppingItemEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            NemoForm {
                 Section("Název") {
                     TextField("Název", text: $item.name).font(.title3)
                 }

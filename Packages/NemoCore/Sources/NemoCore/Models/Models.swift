@@ -49,6 +49,10 @@ public struct HouseholdMember: Identifiable, Codable, Hashable, Sendable {
     /// 0.26.11: a duplicate profile merged into this one (same name). It stays stored as removed,
     /// so anything still pointing at it (an older app, an iPhone not synced yet) can be moved over.
     public var mergedInto: UUID?
+    /// 0.33: how the app addresses the person ("Barboro"); nil = worked out from the name.
+    public var salutation: String?
+    /// 0.33: "female" / "male"; nil = guessed from the name (see `gender`).
+    public var genderRaw: String?
 
     public init(id: UUID = UUID(), displayName: String, avatarEmoji: String, colorHex: String,
                 role: Role = .member, status: Status = .active, isCurrentUser: Bool = false, mergedInto: UUID? = nil) {
@@ -160,6 +164,8 @@ public struct TimeOfDay: Codable, Hashable, Comparable, Sendable {
         (lhs.hour, lhs.minute) < (rhs.hour, rhs.minute)
     }
     public var formatted: String { String(format: "%d:%02d", hour, minute) }
+    /// "v 9:00", but "ve 14:00" (ve dvě, ve tři, ve čtyři, ve dvanáct, ve dvacet…).
+    public var czechAt: String { ([2, 3, 4, 12, 13, 14, 20, 21, 22, 23].contains(hour) ? "ve " : "v ") + formatted }
 }
 
 /// Definition of a one-off reminder or a household chore.
@@ -489,7 +495,9 @@ public struct HabitCompletion: Identifiable, Codable, Hashable, Sendable {
 public struct NotificationSettings: Codable, Hashable, Sendable {
     public var morningSummaryEnabled: Bool
     public var morningSummaryTime: TimeOfDay
+    /// Reminders with a time of day ring at that time.
     public var taskReminders: Bool
+    /// Not used since 0.33 (nothing is ever overdue); kept so older versions can read the settings.
     public var upcomingDeadlines: Bool
     public var overdue: Bool
     public var habitReminders: Bool
@@ -507,6 +515,13 @@ public struct NotificationSettings: Codable, Hashable, Sendable {
     public var shoppingAdds: Bool {
         get { shoppingAddsSetting ?? true }
         set { shoppingAddsSetting = newValue }
+    }
+
+    /// When the evening habits reminder comes (nil = 20:00).
+    public var eveningHabitTimeSetting: TimeOfDay?
+    public var eveningHabitTime: TimeOfDay {
+        get { eveningHabitTimeSetting ?? NotificationPlanner.defaultEveningHabitTime }
+        set { eveningHabitTimeSetting = newValue }
     }
 
     public init(morningSummaryEnabled: Bool = true, morningSummaryTime: TimeOfDay = .init(7, 0),

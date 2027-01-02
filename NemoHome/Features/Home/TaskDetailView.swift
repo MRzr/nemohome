@@ -23,7 +23,7 @@ struct TaskDetailView: View {
         let last = store.planner.lastCompletion(of: taskID)
         let events = store.planner.events.filter { $0.taskID == taskID }.sorted { $0.timestamp > $1.timestamp }
 
-        return List {
+        return NemoList {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(task.title).font(.title2.bold())
@@ -46,14 +46,16 @@ struct TaskDetailView: View {
                 LabeledContent("Opakování", value: task.recurrence.map { task.kind == .home ? ChoreInterval(rule: $0).czech : $0.czechDescription } ?? "Jednorázově")
                 if let next {
                     LabeledContent("Další termín") {
-                        Text(next.isUndated ? "Bez termínu" : CzechFormat.relative(next.effectiveDate, today: store.today))
-                            .foregroundStyle(next.isOverdue(today: store.today) ? Theme.overdue : .secondary)
+                        // Whatever was left undone moves to today by itself; nothing is late.
+                        Text(next.isUndated ? "Bez termínu"
+                             : CzechFormat.relative(max(next.effectiveDate, store.today), today: store.today))
+                            .foregroundStyle(.secondary)
                     }
-                    if next.wasPostponed {
+                    if next.wasPostponed || next.isOverdue(today: store.today) {
                         LabeledContent("Původně", value: CzechFormat.shortDate(next.scheduledDate))
                     }
                 }
-                if let time = task.dueTime { LabeledContent("Čas", value: time.formatted) }
+                if let time = task.dueTime, next?.isUndated != true { LabeledContent("Čas", value: time.formatted) }
                 let assignees = task.assigneeIDs.compactMap { store.member($0) }
                 if !assignees.isEmpty {
                     LabeledContent("Má na starosti") {
@@ -145,16 +147,17 @@ struct TaskDetailView: View {
     }
 
     private func eventText(_ e: OccurrenceEvent) -> String {
-        let who = store.member(e.actorID)?.displayName ?? "Někdo"
+        let member = store.member(e.actorID)
+        func who(_ verb: String) -> String { "\(member?.displayName ?? "Někdo") \(member?.past(verb) ?? verb)" }
         switch e.kind {
         case .created: return "Naplánováno na \(e.toDate.map(CzechFormat.shortDate) ?? "")"
-        case .completed: return "\(who) splnil(a)"
-        case .skipped: return "\(who) přeskočil(a)"
+        case .completed: return "\(who("splnil"))"
+        case .skipped: return "\(who("přeskočil"))"
         case .postponed:
-            return "\(who) odložil(a) z \(e.fromDate.map(CzechFormat.shortDate) ?? "") na \(e.toDate.map(CzechFormat.shortDate) ?? "")"
-        case .reopened: return "\(who) vrátil(a) mezi otevřené"
-        case .edited: return "\(who) upravil(a) výskyt"
-        case .assigned: return "\(who) přiřadil(a)"
+            return "\(who("odložil")) z \(e.fromDate.map(CzechFormat.shortDate) ?? "") na \(e.toDate.map(CzechFormat.shortDate) ?? "")"
+        case .reopened: return "\(who("vrátil")) mezi otevřené"
+        case .edited: return "\(who("upravil")) výskyt"
+        case .assigned: return "\(who("přiřadil"))"
         }
     }
 }
@@ -168,7 +171,7 @@ struct TrashView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            NemoList {
                 if store.planner.deletedTasks.isEmpty {
                     ContentUnavailableView("Koš je prázdný", systemImage: "trash")
                 }

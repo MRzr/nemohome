@@ -19,6 +19,19 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.33.0 – Opravy z revize
+
+- Záhlaví všech záložek kromě Dnes se při posunu stáhne do nízkého proužku s názvem (`SceneHeader`, `drivesSceneHeader()`); v Nákupu i při psaní. Přepínač stránek zůstává vidět. Na zavřeném Duu končí před boční lištou s tlačítky.
+- Kalendář na Dnes je jeden řádek se sedmi dny, šipka otevře ostatní týdny a měsíc. Tlačítko + přidává na vybraný den.
+- Barvy a scéna se řídí skutečným východem a západem slunce (`Daylight`, počítá se z data), dá se vypnout v Nastavení › Prostředí. Widgety mají stejné barvy a písmo (`LookPalette`, `WidgetLook`).
+- Připomínka může mít hodinu a upozornění předem, večerní návyky mají vlastní čas. Vypínače notifikací, které nic nedělaly, jsou pryč.
+- Ranní souhrn vychází ze stejného seznamu jako Dnes. Nikde už není červené „po termínu“.
+- Oslovení, 7. pád a rod ve větách (`CzechName`), vlastní oslovení v profilu.
+- Hledání prochází celou aplikaci. Dovolená může platit jen pro moje domácí práce.
+- Nákup: „Sundat ze seznamu“, Zpět po odškrtnutí i smazání, čitelný text na světlých dlaždicích.
+- Všechny podstránky a formuláře mají nový vzhled (`NemoList`, `NemoForm`), vybraná tlačítka jednu barvu. Období statistik je v stránce, ne nad ní.
+- Pryč je „Obnovit ukázková data“.
+
 ### Verze 0.32.6 – Tlačítko + nahoře
 
 - Tlačítko + na Dnes a v Domově je mezi tlačítky nahoře (jako v Cílech). Neplave už nad stránkou, takže na žádné velikosti displeje nic nezakrývá.

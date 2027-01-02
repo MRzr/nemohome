@@ -37,18 +37,9 @@ struct HomeView: View {
                         RoomsGrid(selection: $openRoom)
                     }
                 } else {
-                    VStack(spacing: 0) {
-                        Picker("Zobrazení", selection: $segment) {
-                            ForEach(Segment.allCases) { Text($0.rawValue).tag($0) }
-                        }
-                        .pickerStyle(.segmented)
-                        .padding(.horizontal)
-                        .padding(.bottom, 8)
-
-                        switch segment {
-                        case .members: MembersView(ownBackground: false)
-                        case .rooms: RoomsGrid()
-                        }
+                    switch segment {
+                    case .members: MembersView(ownBackground: false)
+                    case .rooms: RoomsGrid()
                     }
                 }
             }
@@ -56,7 +47,14 @@ struct HomeView: View {
             .onChange(of: isWide) { _, wide in if !wide { openRoom = nil } }
             .animation(.spring(duration: 0.35), value: openRoom)
             .background(SeaBackground())
-            .sceneHeader(store.household.name)
+            .sceneHeader(store.household.name) {
+                if !isWide {
+                    Picker("Zobrazení", selection: $segment) {
+                        ForEach(Segment.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                }
+            }
             .toolbar { ToolbarItem(placement: .topBarTrailing) { AddItemButton() } }
         }
     }
@@ -143,6 +141,7 @@ struct RoomsGrid: View {
             .padding()
             .padding(.bottom, 80)
         }
+        .drivesSceneHeader()
         .tracksWideLayout($isWide)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -172,17 +171,10 @@ struct RoomTile: View {
         let tasks = store.planner.activeTasks.filter { $0.roomID == room.id }
         let open = tasks.compactMap { store.planner.nextOpenOccurrence(of: $0.id) }
         let dueToday = open.filter { $0.effectiveDate <= store.today }.count
-        let overdue = open.filter { $0.isOverdue(today: store.today) }.count
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 RoomIconBadge(room: room, size: 40)
                 Spacer()
-                if overdue > 0 {
-                    Text("\(overdue)").font(.caption.bold()).foregroundStyle(.white)
-                        .padding(.horizontal, 7).padding(.vertical, 2)
-                        .background(Theme.overdue, in: Capsule())
-                        .accessibilityLabel("\(overdue) po termínu")
-                }
             }
             Text(room.name).font(.headline).lineLimit(1)
             Text(dueToday > 0 ? "Dnes \(dueToday) · celkem \(tasks.count)" : Czech.count(tasks.count, "úkol", "úkoly", "úkolů"))
@@ -247,7 +239,7 @@ struct RoomOrderView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            NemoList {
                 ForEach(store.sortedRooms.filter { !$0.isChallenge }) { room in
                     HStack(spacing: 12) {
                         RoomIconBadge(room: room, size: 30)
@@ -280,7 +272,7 @@ struct RoomFormView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            NemoForm {
                 TextField("Název místnosti", text: $name)
                     .onChange(of: name) { _, new in
                         if !pickedByHand, let suggested = RoomIcons.suggestedSymbol(for: new) { symbol = suggested }
@@ -351,7 +343,7 @@ struct RoomDetailView: View {
                     (store.planner.nextOpenOccurrence(of: $0.id)?.effectiveDate ?? .distantFuture)
                         < (store.planner.nextOpenOccurrence(of: $1.id)?.effectiveDate ?? .distantFuture)
                 }
-            List {
+            NemoList(background: ownBackground) {
                 Section {
                     if tasks.isEmpty {
                         ContentUnavailableView("Žádné úkoly", systemImage: room.symbolName,
@@ -413,7 +405,6 @@ struct RoomDetailView: View {
                 }
             }
             .contentMargins(.bottom, 90, for: .scrollContent)
-            .nemoListStyle(background: ownBackground)
             .navigationTitle(room.name)
             .toolbar {
                 if let onClose {
@@ -510,6 +501,7 @@ struct MembersView: View {
                               today: today) {
                     MemberAvatar(member: member, size: 36)
                     Text(member.displayName + (store.isMe(member) ? " (ty)" : "")).font(.serif(26)).foregroundStyle(Theme.text)
+                        .lineLimit(1).minimumScaleFactor(0.75)
                     if !store.isMe(member) { FishMenu(member: member) }
                 }
             }
@@ -532,6 +524,7 @@ struct MembersView: View {
         .contentMargins(.bottom, 90, for: .scrollContent)
         .nemoListStyle(background: ownBackground, rowHeight: 8)
         .listSectionSpacing(14)
+        .drivesSceneHeader()
         .navigationDestination(isPresented: $showOccasions) { OccasionsView() }
         .navigationDestination(isPresented: $showInvite) { HouseholdSettingsView() }
     }
@@ -640,7 +633,7 @@ struct ReceivedFishRow: View {
     let nudge: FishNudge
 
     var body: some View {
-        let name = store.member(nudge.from)?.displayName ?? "Někdo"
+        let from = store.member(nudge.from)
         HStack(spacing: 12) {
             ZStack(alignment: .bottomTrailing) {
                 Text("🐠").font(.system(size: 34))
@@ -648,7 +641,7 @@ struct ReceivedFishRow: View {
                 Text(nudge.mood.emoji).font(.body).offset(x: 6, y: 4)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(name) ti poslal(a) \(nudge.mood.czechAccusative)").font(.subheadline.weight(.semibold))
+                Text("\(from?.displayName ?? "Někdo") ti \(from?.past("poslal") ?? "poslal") \(nudge.mood.czechAccusative)").font(.subheadline.weight(.semibold))
                 Text(nudge.sentAt.formatted(.relative(presentation: .named))).font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)

@@ -93,7 +93,7 @@ struct TaskChips {
         } else if showDate {
             chips.append(Chip(text: CzechFormat.relative(occurrence.effectiveDate, today: store.today), symbol: "calendar"))
         }
-        if let time = occurrence.overrideTime ?? task?.dueTime {
+        if !occurrence.isUndated, let time = occurrence.overrideTime ?? task?.dueTime {
             chips.append(Chip(text: time.formatted, symbol: "clock"))
         }
         if let room = store.room(task?.roomID) {

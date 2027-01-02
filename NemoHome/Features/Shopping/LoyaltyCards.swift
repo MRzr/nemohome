@@ -140,11 +140,11 @@ struct LoyaltyCardsSection: View {
                 Text("\(count)")
                     .font(.caption.weight(.bold))
                     .padding(.horizontal, 7).padding(.vertical, 2)
-                    .background(.white.opacity(selected ? 0.45 : 0.8), in: Capsule())
+                    .background(selected ? AnyShapeStyle(Theme.onSelected.opacity(0.2)) : AnyShapeStyle(Theme.inset), in: Capsule())
             }
             .padding(.horizontal, 12).padding(.vertical, 7)
-            .foregroundStyle(selected ? .white : .primary)
-            .glass(selected ? AnyShapeStyle(Theme.brand.gradient) : AnyShapeStyle(Theme.card), in: Capsule(), solid: selected ? 1 : 0.82)
+            .foregroundStyle(selected ? Theme.onSelected : Theme.text)
+            .glass(selected ? AnyShapeStyle(Theme.selected) : AnyShapeStyle(Theme.card), in: Capsule(), solid: selected ? 1 : 0.82)
         }
         .buttonStyle(.plain)
     }
@@ -510,7 +510,7 @@ struct LoyaltyCardEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            NemoForm {
                 Section {
                     HStack {
                         Spacer()
@@ -660,7 +660,7 @@ struct NearbyStoresPicker: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            NemoList {
                 switch phase {
                 case .loading:
                     HStack(spacing: 10) { ProgressView(); Text("Hledám pobočky v okolí…").foregroundStyle(.secondary) }

@@ -23,13 +23,13 @@ final class MorningMessageTests: XCTestCase {
     func testCountOnlyChosenKinds() {
         let content = MorningContent(habits: true, home: false, reminders: false, shopping: true, style: .count)
         let message = MorningMessage.build(planner: planner(), today: today, memberID: me, shopping: shopping, content: content)
-        XCTAssertEqual(message?.body, "Dnes tě čeká 2 návyky. Zvládneš to! V nákupním seznamu jsou 2 položky.")
+        XCTAssertEqual(message?.body, "Dnes tě čekají 2 návyky. Zvládneš to! V nákupním seznamu jsou 2 položky.")
     }
 
     func testListStyle() {
         let content = MorningContent(habits: true, home: true, reminders: true, shopping: true, style: .list)
         let body = MorningMessage.build(planner: planner(), today: today, memberID: me, shopping: shopping, content: content)?.body
-        XCTAssertEqual(body, "🌿 Návyky\n• Čtení\n• Vitamíny\n🏠 Domov\n• Vytřít\n🔔 Připomínky\n• Lékař\n🛒 Nákup\n• Rohlíky\n• Mléko")
+        XCTAssertEqual(body, "🌿 Návyky\n• Čtení\n• Vitamíny\n🏡 Domov\n• Vytřít\n📝 Připomínky\n• Lékař\n🛒 Nákup\n• Rohlíky\n• Mléko")
     }
 
     func testListMergesRepeatedNames() {

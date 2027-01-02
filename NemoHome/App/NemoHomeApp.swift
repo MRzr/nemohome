@@ -48,7 +48,7 @@ struct RootView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var tab: AppTab = .today
-    @State private var quickAdd = false
+    @State private var quickAdd: NewItemRequest?
     @AppStorage("shoppingBadge") private var shoppingBadge = true
     @AppStorage(AppFeature.shopping.key) private var shoppingOn = true
     @AppStorage(AppFeature.loyaltyCards.key) private var cardsOn = true
@@ -83,7 +83,7 @@ struct RootView: View {
         // A UIKit recogniser on the window: a SwiftUI tap gesture here swallowed taps on list
         // NavigationLinks (Další, Nastavení, …).
         .background(BubbleTapCatcher())
-        .environment(\.addItem, AddItemAction { quickAdd = true })
+        .environment(\.addItem, AddItemAction { quickAdd = NewItemRequest(date: $0) })
         .overlay(alignment: .bottom) {
             if let toast = store.toast {
                 // Right at the bottom, just above the tab bar (iPad: tabs are on top).
@@ -143,8 +143,8 @@ struct RootView: View {
         } message: { occ in
             Text(store.title(of: occ))
         }
-        .sheet(isPresented: $quickAdd) {
-            NewItemView(initial: tab == .home ? .home : .reminder)
+        .sheet(item: $quickAdd) { request in
+            NewItemView(initial: tab == .home ? .home : .reminder, date: request.date)
         }
     }
 
@@ -161,7 +161,13 @@ struct RootView: View {
 
 /// Opens the form for a new reminder, chore or habit.
 struct AddItemAction {
-    var open: () -> Void = {}
+    /// The day the new thing is for (nil = today).
+    var open: (LocalDate?) -> Void = { _ in }
+}
+
+private struct NewItemRequest: Identifiable {
+    let id = UUID()
+    let date: LocalDate?
 }
 
 extension EnvironmentValues {
@@ -172,9 +178,11 @@ extension EnvironmentValues {
 /// where it covered whatever was under it (her wish).
 struct AddItemButton: View {
     @Environment(\.addItem) private var addItem
+    /// On Dnes the day picked in the calendar.
+    var date: LocalDate? = nil
 
     var body: some View {
-        Button { addItem.open() } label: {
+        Button { addItem.open(date) } label: {
             Image(systemName: "plus")
                 .font(.system(size: 16, weight: .bold))
                 .foregroundStyle(Theme.ink)

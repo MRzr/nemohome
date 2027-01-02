@@ -16,7 +16,7 @@ public struct PlannedNotification: Hashable, Sendable, Identifiable {
 /// Works out which notifications the coming days need: the morning summary and the evening
 /// habit reminder, inside the quiet hours and the daily limit from Settings.
 public enum NotificationPlanner {
-    public static let eveningHabitTime = TimeOfDay(20, 0)
+    public static let defaultEveningHabitTime = TimeOfDay(20, 0)
     public static let weeklyReportTime = TimeOfDay(19, 0)
     public static let goalCheckInTime = TimeOfDay(18, 0)
 
@@ -61,7 +61,7 @@ public enum NotificationPlanner {
                     let names = Czech.list(evening.map(\.name))
                     forDay.append(PlannedNotification(id: "nemo-plan-evening-\(day)", title: "Večerní návyky 🌙",
                                                       body: "Ještě tě čeká: \(names).", day: day,
-                                                      time: eveningHabitTime, thread: "habits"))
+                                                      time: settings.eveningHabitTime, thread: "habits"))
                 }
             }
 
@@ -102,7 +102,39 @@ public enum NotificationPlanner {
             result.append(PlannedNotification(id: "nemo-plan-checkup-\(notice.id)-\(notice.day)", title: "🩺 Preventivní prohlídka",
                                               body: notice.text, day: notice.day, time: time, thread: "checkups"))
         }
+        if settings.taskReminders {
+            result += timed(planner: planner, today: today, now: now, memberID: memberID)
+        }
         return result
+    }
+
+    /// Reminders with a time of day ("zavolat doktorovi ve 14:00"). She set the time herself, so they
+    /// ring even in the quiet hours, on vacation and over the daily limit. Planned two months ahead;
+    /// the nearest ones win, because iOS keeps only 64 planned notifications.
+    static func timed(planner: Planner, today: LocalDate, now: TimeOfDay, memberID: UUID?,
+                      days: Int = 60, limit: Int = 25) -> [PlannedNotification] {
+        var result: [PlannedNotification] = []
+        for occ in planner.liveOccurrences where occ.isOpen && !occ.isUndated
+            && occ.effectiveDate >= today && occ.effectiveDate <= today.adding(days: days) {
+            guard let task = planner.task(occ.taskID), task.kind == .reminder,
+                  let time = occ.overrideTime ?? task.dueTime else { continue }
+            if !task.assigneeIDs.isEmpty, let memberID, !task.isAssigned(to: memberID) { continue }
+            let before = max(0, task.reminderOffsets.max() ?? 0)
+            var minutes = time.hour * 60 + time.minute - before
+            var day = occ.effectiveDate
+            while minutes < 0 {
+                minutes += 24 * 60
+                day = day.adding(days: -1)
+            }
+            let at = TimeOfDay(minutes / 60, minutes % 60)
+            guard day > today || (day == today && at > now) else { continue }
+            let when = day == occ.effectiveDate ? time.czechAt.prefix(1).uppercased() + time.czechAt.dropFirst() : "Zítra \(time.czechAt)"
+            let body = before == 0 ? (task.notes.isEmpty ? "Teď je ten čas." : task.notes)
+                : when + (task.notes.isEmpty ? "" : " · " + task.notes)
+            result.append(PlannedNotification(id: "nemo-plan-time-\(occ.id)", title: "📝 \(occ.overrideTitle ?? task.title)",
+                                              body: body, day: day, time: at, thread: "reminders"))
+        }
+        return Array(result.sorted { ($0.day, $0.time) < ($1.day, $1.time) }.prefix(limit))
     }
 
     /// True inside the quiet hours (which may wrap past midnight, e.g. 22:00–7:00).
@@ -126,15 +158,16 @@ public enum HouseholdNews {
 
     public static func items(old: NemoState, new: NemoState, me: UUID?, settings: NotificationSettings) -> [Item] {
         var items: [Item] = []
-        let names = Dictionary(uniqueKeysWithValues: new.members.map { ($0.id, $0.displayName) })
+        let people = Dictionary(new.members.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let names = people.mapValues(\.displayName)
         let oldOccs = Dictionary(uniqueKeysWithValues: old.planner.occurrences.map { ($0.id, $0) })
 
         if settings.sharedChanges {
             for occ in new.planner.occurrences where occ.status == .done {
                 guard let before = oldOccs[occ.id], before.status != .done,
-                      let who = occ.closedBy, who != me, let name = names[who],
+                      let who = occ.closedBy, who != me, let person = people[who],
                       let task = new.planner.task(occ.taskID), task.kind == .home || task.isShared else { continue }
-                items.append(Item(title: "✅ \(occ.overrideTitle ?? task.title)", body: "Hotovo, postaral(a) se \(name)."))
+                items.append(Item(title: "✅ \(occ.overrideTitle ?? task.title)", body: "Hotovo, \(person.past("postaral")) se \(person.displayName)."))
             }
         }
 
@@ -167,8 +200,8 @@ public enum HouseholdNews {
             let oldTasks = Dictionary(uniqueKeysWithValues: old.planner.tasks.map { ($0.id, $0) })
             for task in new.planner.activeTasks where task.isAssigned(to: me) && task.createdBy != me {
                 if let before = oldTasks[task.id], before.isAssigned(to: me) { continue }
-                let from = task.createdBy.flatMap { names[$0] }
-                items.append(Item(title: "📌 Nový úkol pro tebe", body: task.title + (from.map { " (přidal(a) \($0))" } ?? "")))
+                let from = task.createdBy.flatMap { people[$0] }
+                items.append(Item(title: "📌 Nový úkol pro tebe", body: task.title + (from.map { " (\($0.past("přidal")) \($0.displayName))" } ?? "")))
             }
         }
         return items

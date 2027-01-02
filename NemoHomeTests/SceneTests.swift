@@ -1,4 +1,5 @@
 import XCTest
+import NemoCore
 @testable import NEMO_home
 
 final class SceneTests: XCTestCase {
@@ -28,8 +29,17 @@ final class SceneTests: XCTestCase {
     }
 
     func testTimesOfDay() {
-        XCTAssertEqual([4, 5, 9, 10, 17, 18, 20, 21, 23, 0].map(DayTime.at(hour:)),
+        let bySun = UserDefaults.shared.object(forKey: DayTime.sunKey)
+        defer { UserDefaults.shared.set(bySun, forKey: DayTime.sunKey) }
+        let day = LocalDate(2027, 1, 2)
+        UserDefaults.shared.set(false, forKey: DayTime.sunKey)
+        XCTAssertEqual([4, 5, 9, 10, 17, 18, 20, 21, 23, 0].map { DayTime.at(day.at(hour: $0, minute: 0)) },
                        [.noc, .rano, .rano, .den, .den, .zapad, .zapad, .noc, .noc, .noc])
+        // Every change lands in the time of day that it announces.
+        for on in [true, false] {
+            UserDefaults.shared.set(on, forKey: DayTime.sunKey)
+            XCTAssertEqual(DayTime.changes(after: day.at(hour: 0, minute: 0), days: 1).map(DayTime.at), DayTime.allCases)
+        }
     }
 
     func testSerifIsBundled() {

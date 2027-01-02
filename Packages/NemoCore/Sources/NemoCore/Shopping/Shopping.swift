@@ -271,6 +271,20 @@ public enum ShoppingList {
         items[i].note = ShoppingQuantity.withoutAmount(items[i].note)
     }
 
+    /// Not needed after all: off the list without being bought. It stays in the catalogue.
+    public static func takeOff(_ id: UUID, in items: inout [ShoppingItem]) {
+        guard let i = items.firstIndex(where: { $0.id == id }), items[i].isOnList else { return }
+        items[i].isOnList = false
+        items[i].inCart = nil
+        items[i].whenOnSale = nil
+        items[i].note = ShoppingQuantity.withoutAmount(items[i].note)
+    }
+
+    /// Puts an item back exactly as it was before a tap (bought, taken off or deleted by mistake).
+    public static func restore(_ item: ShoppingItem, in items: inout [ShoppingItem]) {
+        if let i = items.firstIndex(where: { $0.id == item.id }) { items[i] = item } else { items.append(item) }
+    }
+
     /// Bought on this trip, newest at the bottom ("Koupeno" under the list).
     public static func cart(_ items: [ShoppingItem]) -> [ShoppingItem] {
         items.filter { $0.isInCart && !$0.isOnList }

@@ -56,10 +56,9 @@ struct WeeklyReportView: View {
     @Environment(AppStore.self) private var store
 
     var body: some View {
-        List {
+        NemoList {
             Section { WeeklyReportCard(report: store.weeklyReport) }
         }
-        .nemoListStyle()
         .navigationTitle("Týdenní shrnutí")
     }
 }
