@@ -156,7 +156,7 @@ struct AgendaWidgetView: View {
                 Text("Vše hotovo 🎉").font(.widgetSerif(22))
                 Spacer()
             } else {
-                Text("Dnes tě čeká").font(.caption).foregroundStyle(.secondary)
+                Text("Dnes tě čeká").font(.caption).foregroundStyle(WidgetCaption())
                 countLine(.habit, Czech.count(entry.open[.habit] ?? 0, "návyk", "návyky", "návyků"))
                 countLine(.home, Czech.count(entry.open[.home] ?? 0, "úkol doma", "úkoly doma", "úkolů doma"))
                 countLine(.personal, Czech.count(entry.open[.personal] ?? 0, "připomínka", "připomínky", "připomínek"))
@@ -218,7 +218,7 @@ struct AgendaWidgetView: View {
                 Text(title).font(.widgetSerif(family == .systemMedium ? 20 : 24)).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer()
                 Text(entry.openTotal == 0 ? "hotovo" : "zbývá \(entry.openTotal)")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(WidgetCaption())
             }
             if entry.items.isEmpty {
                 Spacer()
@@ -230,7 +230,7 @@ struct AgendaWidgetView: View {
                     ForEach(Array(columnItems.enumerated()), id: \.offset) { _, items in column(items) }
                 }
                 if entry.items.count > shownCount {
-                    Text("a další \(entry.items.count - shownCount)…").font(.caption2).foregroundStyle(.secondary)
+                    Text("a další \(entry.items.count - shownCount)…").font(.caption2).foregroundStyle(WidgetCaption())
                 }
                 Spacer(minLength: 0)
             }
@@ -257,10 +257,10 @@ struct AgendaWidgetView: View {
                 .font(.subheadline)
                 .minimumScaleFactor(0.85)
                 .strikethrough(item.isDone)
-                .foregroundStyle(item.isDone ? .secondary : .primary)
+                .foregroundStyle(item.isDone ? AnyShapeStyle(WidgetCaption()) : AnyShapeStyle(.primary))
                 .lineLimit(1)
             Spacer(minLength: 0)
-            if let progress = item.progress { Text(progress).font(.caption2).foregroundStyle(.secondary) }
+            if let progress = item.progress { Text(progress).font(.caption2).foregroundStyle(WidgetCaption()) }
         }
     }
 

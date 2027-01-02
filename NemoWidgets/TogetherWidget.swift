@@ -127,7 +127,7 @@ struct TogetherWidgetView: View {
                     Text(item.elapsedText(on: entry.day)).font(.subheadline.weight(.semibold))
                     let next = item.nextAnniversary(after: entry.day)
                     Text("\(Czech.count(next.years, "rok", "roky", "let")) \(Occasion.when(daysLeft: entry.day.days(until: next.date)).lowercased())")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(WidgetCaption())
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -145,7 +145,7 @@ struct TogetherWidgetView: View {
                 .widgetAccentable()
             Text(label).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7)
             if let names = entry.names {
-                Text(names).font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+                Text(names).font(.caption2).foregroundStyle(WidgetCaption()).lineLimit(1).minimumScaleFactor(0.7)
             }
         }
         .frame(maxWidth: .infinity)
