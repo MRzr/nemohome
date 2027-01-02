@@ -84,7 +84,7 @@ struct TogetherWidget: Widget {
 }
 
 struct TogetherWidgetView: View {
-    @Environment(\.widgetFamily) private var family
+    @Environment(\.shownFamily) private var family
     let entry: TogetherEntry
 
     var body: some View {

@@ -26,6 +26,10 @@ statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve 
 - Ohlédnutí za měsícem a rokem (`GoalLookback`): co vyšlo, co nejčastěji bránilo, co si vzít dál. Na Dnes se nabídne prvních 10 dní měsíce, za rok celý leden.
 - Termíny kroků jsou ve vlastním záznamu (`goalExtras`), aby je starší verze aplikace u sdíleného cíle nesmazala. Schéma CloudKitu se nemění.
 
+### Verze 0.33.4 – Oprava testů widgetů
+
+- Testy, které kreslí widgety, nastavují velikost přes `pictureFamily` (`widgetFamily` je jen pro čtení). V aplikaci se nic nemění.
+
 ### Verze 0.33.3 – Prohlídky po termínu a čitelné barvy
 
 - Prohlídka po termínu se do Připomínek vrátí vždy na začátku dalšího měsíce, dokud není zapsaná návštěva, i když byla připomínka odškrtnutá nebo smazaná.
