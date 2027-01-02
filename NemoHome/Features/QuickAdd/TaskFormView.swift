@@ -38,6 +38,13 @@ struct TaskFormView: View {
     @State private var categoryID: UUID?
     @State private var roomID: UUID?
     @State private var assignees: Set<UUID> = []
+    /// The assignees take turns…
+    @State private var takesTurns = false
+    /// …and this one is up first (or now).
+    @State private var firstUp: UUID?
+    /// Whose turn it was when the form opened.
+    @State private var turnBefore: UUID?
+    @AppStorage(AppFeature.choreTurns.key) private var turnsOn = true
     @State private var isShared = false
     @State private var interval = ChoreInterval(1, .weeks)
     @State private var start: ChoreStart = .first
@@ -123,6 +130,49 @@ struct TaskFormView: View {
             }
         }
         assigneeSection
+        if store.activeMembers.count > 1 && (turnsOn || takesTurns) { turnsSection }
+    }
+
+    /// "Jeden týden ty, další Matěj": see `ChoreRotation` for the rules.
+    private var turnsSection: some View {
+        Section {
+            Toggle("Střídat se", isOn: Binding(get: { takesTurns && assigneeList.count > 1 }, set: { on in
+                withAnimation {
+                    // Nobody to take turns with yet: everyone does.
+                    if on && assigneeList.count < 2 { assignees = Set(store.activeMembers.map(\.id)) }
+                    takesTurns = on
+                }
+            }))
+            if takesTurns && assigneeList.count > 1 {
+                Picker(isEdit && turnBefore != nil ? "Na řadě je" : "Začíná", selection: Binding(get: { starter }, set: { firstUp = $0 })) {
+                    ForEach(assigneeList, id: \.self) { id in
+                        Text(store.member(id)?.displayName ?? "").tag(UUID?.some(id))
+                    }
+                }
+            }
+        } footer: {
+            Text(takesTurns && assigneeList.count > 1
+                 ? (ChoreRotation.isByWeek(interval)
+                    ? "Každý týden od pondělí má úkol na starosti někdo jiný."
+                    : "Po každém splnění přijde na řadu další.")
+                    + " Když ho udělá někdo jiný nebo se přeskočí, zůstane příště na řadě stejný člověk."
+                 : "Úkol má vždycky na starosti jen jeden z vás a Nemo to sám prohodí.")
+        }
+    }
+
+    private var starter: UUID? {
+        if let firstUp, assigneeList.contains(firstUp) { return firstUp }
+        return assigneeList.first
+    }
+
+    /// The chore's rotation as set in the form; the planner fills in the day it starts.
+    private func rotation(for original: TaskItem?) -> ChoreRotation? {
+        let people = assigneeList
+        guard takesTurns, people.count > 1, let starter, let start = people.firstIndex(of: starter) else { return nil }
+        if let old = original?.rotation, original?.isRotating == true, starter == turnBefore,
+           Set(original?.assigneeIDs ?? []) == Set(people) { return old }
+        return ChoreRotation(memberIDs: Array(people[start...] + people[..<start]), from: store.today,
+                             away: original?.rotation?.away ?? [])
     }
 
     private var nextChoreDate: LocalDate {
@@ -262,6 +312,9 @@ struct TaskFormView: View {
             categoryID = task.categoryID
             roomID = task.roomID
             assignees = Set(task.assigneeIDs)
+            takesTurns = task.isRotating
+            turnBefore = store.planner.currentTurn(of: task.id)
+            firstUp = turnBefore
             isShared = task.isShared
             if let rule = task.recurrence { interval = ChoreInterval(rule: rule) }
             let effective = task.kind == .home
@@ -292,7 +345,7 @@ struct TaskFormView: View {
             if isHome {
                 let task = TaskItem(kind: .home, title: cleanTitle, roomID: roomID,
                                     recurrence: interval.rule(from: day),
-                                    assigneeIDs: assigneeList, isShared: true)
+                                    assigneeIDs: assigneeList, rotation: rotation(for: nil), isShared: true)
                 if start == .lastDone {
                     store.addTask(task, date: store.today, lastDone: day)
                 } else {
@@ -310,6 +363,7 @@ struct TaskFormView: View {
             task.title = cleanTitle
             task.assigneeIDs = assigneeList
             if isHome {
+                task.rotation = rotation(for: original)
                 task.roomID = roomID
                 task.dueTime = nil
                 task.reminderOffsets = []

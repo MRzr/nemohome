@@ -62,7 +62,8 @@ public enum Agenda {
             guard kinds.contains(kind) else { continue }
             if let member {
                 if task.kind == .home || task.isShared {
-                    guard task.assigneeIDs.isEmpty || task.isAssigned(to: member) else { continue }
+                    let assignees = planner.assigneeIDs(for: occ)
+                    guard assignees.isEmpty || assignees.contains(member) else { continue }
                 } else {
                     guard task.createdBy == nil || task.createdBy == member else { continue }
                 }

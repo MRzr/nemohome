@@ -31,6 +31,10 @@ extension Planner {
         for i in habits.indices where !habits[i].isArchived && !habits[i].isPausedNow {
             habits[i].pausedRanges.append(vacation.range)
         }
+        // Away alone: the others cover for my turns (the turn itself waits for me).
+        if let actor, !vacation.movesHomeTasks || vacation.onlyMine == true {
+            setAway(actor, vacation.range)
+        }
         guard vacation.movesHomeTasks else { return 0 }
         let homeTasks = Set(tasks.filter { task in
             guard task.kind == .home && !task.isDeleted else { return false }
@@ -57,7 +61,8 @@ extension Planner {
 
     /// Ends a vacation early (or cancels one that hasn't started): habits count again from `today`.
     /// Chores already moved stay on the day after the planned return.
-    public mutating func endVacation(_ vacation: Vacation, today: LocalDate) {
+    public mutating func endVacation(_ vacation: Vacation, today: LocalDate, actor: UUID? = nil) {
+        if let actor { setAway(actor, today <= vacation.start ? nil : vacation.start...min(vacation.end, today.adding(days: -1))) }
         for i in habits.indices {
             guard let r = habits[i].pausedRanges.firstIndex(of: vacation.range) else { continue }
             if today <= vacation.start {
@@ -65,6 +70,13 @@ extension Planner {
             } else if today <= vacation.end {
                 habits[i].pausedRanges[r] = vacation.start...today.adding(days: -1)
             }
+        }
+    }
+
+    private mutating func setAway(_ member: UUID, _ range: ClosedRange<LocalDate>?) {
+        for i in tasks.indices where tasks[i].rotationOrder?.contains(member) == true {
+            tasks[i].rotation?.away.removeAll { $0.memberID == member }
+            if let range { tasks[i].rotation?.away.append(.init(memberID: member, start: range.lowerBound, end: range.upperBound)) }
         }
     }
 }

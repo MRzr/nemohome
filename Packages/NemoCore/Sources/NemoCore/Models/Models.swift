@@ -190,6 +190,8 @@ public struct TaskItem: Identifiable, Codable, Hashable, Sendable {
     public var recurrence: RecurrenceRule?
     /// Who is responsible. Empty = anyone in the household.
     public var assigneeIDs: [UUID]
+    /// 0.35: the assignees take turns (nil = they share it). Stored in a record of its own, see `StoredRotation`.
+    public var rotation: ChoreRotation?
     public var isShared: Bool
     public var createdAt: Date
     public var createdBy: UUID?
@@ -198,7 +200,7 @@ public struct TaskItem: Identifiable, Codable, Hashable, Sendable {
     public init(id: UUID = UUID(), kind: Kind, title: String, notes: String = "", priority: Priority = .none,
                 categoryID: UUID? = nil, roomID: UUID? = nil, dueTime: TimeOfDay? = nil,
                 reminderOffsets: [Int] = [], recurrence: RecurrenceRule? = nil, assigneeIDs: [UUID] = [],
-                isShared: Bool = false, createdAt: Date = Date(), createdBy: UUID? = nil, deletedAt: Date? = nil) {
+                rotation: ChoreRotation? = nil, isShared: Bool = false, createdAt: Date = Date(), createdBy: UUID? = nil, deletedAt: Date? = nil) {
         self.id = id
         self.kind = kind
         self.title = title
@@ -210,6 +212,7 @@ public struct TaskItem: Identifiable, Codable, Hashable, Sendable {
         self.reminderOffsets = reminderOffsets
         self.recurrence = recurrence
         self.assigneeIDs = assigneeIDs
+        self.rotation = rotation
         self.isShared = isShared
         self.createdAt = createdAt
         self.createdBy = createdBy
@@ -224,7 +227,7 @@ public struct TaskItem: Identifiable, Codable, Hashable, Sendable {
     // Decoding also accepts files saved by version 0.2 (single `assigneeID`).
     enum CodingKeys: String, CodingKey {
         case id, kind, title, notes, priority, categoryID, roomID, dueTime, reminderOffsets, recurrence
-        case assigneeIDs, assigneeID, isShared, createdAt, createdBy, deletedAt
+        case assigneeIDs, assigneeID, rotation, isShared, createdAt, createdBy, deletedAt
     }
 
     public init(from decoder: Decoder) throws {
@@ -244,6 +247,7 @@ public struct TaskItem: Identifiable, Codable, Hashable, Sendable {
         } else {
             assigneeIDs = (try c.decodeIfPresent(UUID.self, forKey: .assigneeID)).map { [$0] } ?? []
         }
+        rotation = try c.decodeIfPresent(ChoreRotation.self, forKey: .rotation)
         isShared = try c.decodeIfPresent(Bool.self, forKey: .isShared) ?? false
         createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
         createdBy = try c.decodeIfPresent(UUID.self, forKey: .createdBy)
@@ -263,6 +267,7 @@ public struct TaskItem: Identifiable, Codable, Hashable, Sendable {
         try c.encode(reminderOffsets, forKey: .reminderOffsets)
         try c.encodeIfPresent(recurrence, forKey: .recurrence)
         try c.encode(assigneeIDs, forKey: .assigneeIDs)
+        try c.encodeIfPresent(rotation, forKey: .rotation)
         try c.encode(isShared, forKey: .isShared)
         try c.encode(createdAt, forKey: .createdAt)
         try c.encodeIfPresent(createdBy, forKey: .createdBy)

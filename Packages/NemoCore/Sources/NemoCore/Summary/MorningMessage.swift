@@ -63,16 +63,17 @@ public enum MorningMessage {
 
         // The same things as on Dnes: whatever was left undone earlier and reminders without a date too,
         // but nothing that only someone else has to do.
-        func mine(_ task: TaskItem) -> Bool {
-            guard !task.assigneeIDs.isEmpty, let memberID else { return true }
-            return task.isAssigned(to: memberID)
+        func mine(_ occ: TaskOccurrence) -> Bool {
+            let assignees = planner.assigneeIDs(for: occ)
+            guard !assignees.isEmpty, let memberID else { return true }
+            return assignees.contains(memberID)
         }
         func titles(_ kind: TaskItem.Kind) -> [String] {
             planner.shownOccurrences(on: today, today: today)
                 .filter(\.isOpen)
                 .sorted { $0.effectiveDate < $1.effectiveDate }
                 .compactMap { occ in
-                    guard let task = planner.task(occ.taskID), task.kind == kind, mine(task) else { return nil }
+                    guard let task = planner.task(occ.taskID), task.kind == kind, mine(occ) else { return nil }
                     let title = occ.overrideTitle ?? task.title
                     guard !occ.isUndated, let time = occ.overrideTime ?? task.dueTime else { return title }
                     return "\(title) \(time.czechAt)"

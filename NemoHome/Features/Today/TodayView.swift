@@ -249,11 +249,23 @@ struct TodayView: View {
 
     /// "Podle osob": mine first, then the others in the household's order, chores for anyone last.
     private func ownerRank(_ entry: DayEntry) -> Int {
-        guard let task = task(of: entry) else { return 0 }
+        guard let task = taskWithTurn(of: entry) else { return 0 }
         if task.assigneeIDs.isEmpty { return task.kind == .home ? 1000 : 0 }
         if !store.myMemberIDs.isDisjoint(with: task.assigneeIDs) { return 0 }
         let order = store.activeMembers.map(\.id)
         return 1 + (task.assigneeIDs.compactMap { order.firstIndex(of: $0) }.min() ?? 900)
+    }
+
+    /// For looking only (never saved): when people take turns, its only assignee is whoever is up that day.
+    private func taskWithTurn(of entry: DayEntry) -> TaskItem? {
+        guard var task = self.task(of: entry) else { return nil }
+        guard task.isRotating else { return task }
+        switch entry {
+        case .habit: break
+        case .task(let occ): task.assigneeIDs = store.assigneeIDs(for: occ)
+        case .projected(_, let day): task.assigneeIDs = store.planner.assigneeIDs(of: task.id, projectedOn: day)
+        }
+        return task
     }
 
     private func task(of entry: DayEntry) -> TaskItem? {
@@ -459,7 +471,7 @@ struct TodayView: View {
         case .task(let occ):
             TaskRow(occurrence: occ, showDate: occ.isUndated || occ.effectiveDate != selected)
                 .draggable(occ.id.uuidString)
-        case .projected(let task, _):
+        case .projected(let task, let day):
             NavigationLink { TaskDetailView(taskID: task.id) } label: {
                 HStack(spacing: 10) {
                     Image(systemName: "circle.dashed").font(.title2).foregroundStyle(Theme.color(for: task.kind))
@@ -467,6 +479,10 @@ struct TodayView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(task.title)
                         Chip(text: "Naplánováno podle opakování", symbol: "repeat")
+                    }
+                    if task.isRotating {
+                        Spacer(minLength: 0)
+                        AssigneeAvatars(memberIDs: store.planner.assigneeIDs(of: task.id, projectedOn: day))
                     }
                 }
             }
@@ -484,7 +500,7 @@ struct TodayView: View {
     private func shownForPerson(_ entry: DayEntry) -> Bool {
         let myIDs = store.myMemberIDs
         guard case .habit = entry else {
-            guard let task = task(of: entry) else { return true }
+            guard let task = taskWithTurn(of: entry) else { return true }
             if task.kind != .home {
                 let mine = task.assigneeIDs.isEmpty || !myIDs.isDisjoint(with: task.assigneeIDs)
                 return mine && (person == "all" || person == "me")
@@ -499,7 +515,7 @@ struct TodayView: View {
 
     /// Mine for the counts at the top: household chores of someone else don't count.
     private func isMine(_ entry: DayEntry) -> Bool {
-        guard let task = task(of: entry), !task.assigneeIDs.isEmpty else { return true }
+        guard let task = taskWithTurn(of: entry), !task.assigneeIDs.isEmpty else { return true }
         return !store.myMemberIDs.isDisjoint(with: task.assigneeIDs)
     }
 

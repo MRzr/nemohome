@@ -150,7 +150,7 @@ struct RootView: View {
 
     /// Me first, then whoever has the task assigned, then the rest.
     private func whoDidItOrder(_ occ: TaskOccurrence) -> [HouseholdMember] {
-        let assigned = Set(store.task(for: occ)?.assigneeIDs ?? [])
+        let assigned = Set(store.assigneeIDs(for: occ))
         return store.activeMembers.sorted { a, b in
             if a.id == store.me.id { return true }
             if b.id == store.me.id { return false }
