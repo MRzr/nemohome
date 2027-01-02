@@ -65,7 +65,7 @@ struct TogetherProvider: AppIntentTimelineProvider {
         }
     }
 
-    private func sample(_ kind: TogetherDate.Kind) -> TogetherEntry {
+    func sample(_ kind: TogetherDate.Kind) -> TogetherEntry {
         let today = LocalDate.today()
         return TogetherEntry(date: Date(), day: today, item: TogetherDate(kind: kind, date: today.adding(days: -1234)), names: nil)
     }

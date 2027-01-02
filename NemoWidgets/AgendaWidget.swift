@@ -54,13 +54,13 @@ struct AgendaProvider: AppIntentTimelineProvider {
                            configuration: configuration, problem: text)
     }
 
-    private func sampleState() -> NemoState {
+    func sampleState() -> NemoState {
         let sample = SampleData.make(today: .today())
         return NemoState(planner: sample.planner, household: sample.household, members: sample.members,
                          rooms: sample.rooms, categories: sample.categories, notificationSettings: NotificationSettings())
     }
 
-    private func entry(for configuration: AgendaConfigIntent, state: NemoState) -> AgendaEntry {
+    func entry(for configuration: AgendaConfigIntent, state: NemoState) -> AgendaEntry {
         let today = LocalDate.today()
         let order = (UserDefaults(suiteName: NemoStorage.appGroup)?.string(forKey: "todayOrder") ?? "habits,home,personal")
             .split(separator: ",")
@@ -95,16 +95,6 @@ struct AgendaWidget: Widget {
         .description("Návyky, úkoly doma a připomínky na dnešek. Můžeš vybrat obsah, řazení i osobu.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge,
                             .accessoryRectangular, .accessoryCircular, .accessoryInline])
-    }
-}
-
-@main
-struct NemoWidgetsBundle: WidgetBundle {
-    var body: some Widget {
-        AgendaWidget()
-        ShoppingWidget()
-        ShopWidget()
-        TogetherWidget()
     }
 }
 

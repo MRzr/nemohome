@@ -39,7 +39,7 @@ targets:
       base:
         PRODUCT_NAME: NEMO home
         PRODUCT_BUNDLE_IDENTIFIER: cz.nemohome.app
-        MARKETING_VERSION: 0.33.1
+        MARKETING_VERSION: 0.33.2
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -95,7 +95,7 @@ targets:
       base:
         PRODUCT_NAME: NemoWidgets
         PRODUCT_BUNDLE_IDENTIFIER: cz.nemohome.app.widgets
-        MARKETING_VERSION: 0.33.1
+        MARKETING_VERSION: 0.33.2
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -133,7 +133,7 @@ targets:
       base:
         PRODUCT_NAME: NemoShare
         PRODUCT_BUNDLE_IDENTIFIER: cz.nemohome.app.share
-        MARKETING_VERSION: 0.33.1
+        MARKETING_VERSION: 0.33.2
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -156,6 +156,30 @@ targets:
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/NEMO home.app/NEMO home"
         BUNDLE_LOADER: "$(TEST_HOST)"
         CODE_SIGN_STYLE: Automatic
+  NemoWidgetTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: NemoWidgetTests
+      - path: NemoWidgets
+        excludes:
+          - NemoWidgetsBundle.swift
+          - Info.plist
+          - "*.entitlements"
+      - path: NemoHome/DesignSystem/Theme.swift
+      - path: NemoHome/DesignSystem/LookPalette.swift
+      - path: NemoHome/Resources/Fonts
+      - path: NemoHome/Persistence/CoreDataStore.swift
+    dependencies:
+      - package: NemoCore
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+        PRODUCT_BUNDLE_IDENTIFIER: cz.nemohome.app.widgettests
+        CODE_SIGN_STYLE: Automatic
 schemes:
   NemoHome:
     build:
@@ -165,6 +189,7 @@ schemes:
       config: Debug
       targets:
         - NemoHomeTests
+        - NemoWidgetTests
     run:
       config: Debug
     archive:

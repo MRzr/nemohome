@@ -48,7 +48,7 @@ struct ShoppingProvider: AppIntentTimelineProvider {
                         policy: .after(end))
     }
 
-    private func sample(_ mode: ShoppingWidgetMode) -> ShoppingEntry {
+    func sample(_ mode: ShoppingWidgetMode) -> ShoppingEntry {
         var items: [ShoppingItem] = []
         for name in ["Rohlíky", "Mléko", "Banány", "Rajčata", "Sýr", "Káva"] {
             ShoppingList.add(name, to: &items, by: nil)
