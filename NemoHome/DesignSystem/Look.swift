@@ -97,7 +97,10 @@ extension Theme {
     static var inset: Color { pick(\.inset) }
     static var line: Color { pick(\.line) }
     static var text: Color { pick(\.text) }
+    /// Captions and other quieter text. Use this, not `.secondary`: the system's grey is too pale on the coloured pages.
     static var muted: Color { pick(\.muted) }
+    /// What an empty text field says.
+    static func hint(_ text: String) -> Text { Text(text).foregroundStyle(muted) }
     /// Buttons, links and small icons.
     static var accent: Color { pick(\.accent) }
     static var selected: Color { pick(\.selected) }

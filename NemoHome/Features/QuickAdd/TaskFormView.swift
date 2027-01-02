@@ -52,10 +52,10 @@ struct TaskFormView: View {
                 if let typeSwitch { TypeSwitchSection(kind: typeSwitch) }
 
                 Section {
-                    TextField(isHome ? "Např. Vyčistit pračku" : "Např. Zaplatit fakturu", text: $title)
+                    TextField(isHome ? "Např. Vyčistit pračku" : "Např. Zaplatit fakturu", text: $title, prompt: Theme.hint(isHome ? "Např. Vyčistit pračku" : "Např. Zaplatit fakturu"))
                         .font(.title3)
                     if !isHome {
-                        TextField("Poznámka", text: $notes, axis: .vertical)
+                        TextField("Poznámka", text: $notes, prompt: Theme.hint("Poznámka"), axis: .vertical)
                             .lineLimit(1...5)
                     }
                 }
@@ -82,7 +82,7 @@ struct TaskFormView: View {
     // MARK: - Household chore
 
     @ViewBuilder private var choreSections: some View {
-        Section("Jak často") {
+        NemoSection("Jak často") {
             Stepper(value: $interval.count, in: 1...365) {
                 Text(interval.czech)
             }
@@ -111,12 +111,12 @@ struct TaskFormView: View {
                 }
             }
         } header: {
-            Text("Kdy")
+            Text("Kdy").foregroundStyle(Theme.muted)
         } footer: {
-            Text(choreFooter)
+            Text(choreFooter).foregroundStyle(Theme.muted)
         }
 
-        Section("Místnost") {
+        NemoSection("Místnost") {
             Picker("Místnost", selection: $roomID) {
                 Text("Bez místnosti").tag(UUID?.none)
                 ForEach(store.sortedRooms) { Label($0.name, systemImage: $0.symbolName).tag(UUID?.some($0.id)) }
@@ -165,7 +165,7 @@ struct TaskFormView: View {
                  ? "V nastavený čas přijde upozornění. Když připomínku neodškrtneš, zůstane pak na Dnes bez termínu."
                  : hasDate
                  ? "Připomínka se ukáže na kartě Dnes v ten den. Když ji neodškrtneš, zůstane pak na Dnes bez termínu. Do akvárka se nepočítá."
-                 : "Bez dne uvidíš připomínku na kartě Dnes, dokud ji neodškrtneš.")
+                 : "Bez dne uvidíš připomínku na kartě Dnes, dokud ji neodškrtneš.").foregroundStyle(Theme.muted)
         }
         Section {
             Picker("Kategorie", selection: $categoryID) {
@@ -219,7 +219,7 @@ struct TaskFormView: View {
                         Text("⚖️")
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Spravedlivě: \(member.displayName)").foregroundStyle(.primary)
-                            Text(store.fairShareExplanation).font(.caption).foregroundStyle(.secondary)
+                            Text(store.fairShareExplanation).font(.caption).foregroundStyle(Theme.muted)
                         }
                         Spacer()
                         if assignees == [member.id] { Image(systemName: "checkmark").foregroundStyle(.tint) }
@@ -227,9 +227,9 @@ struct TaskFormView: View {
                 }
             }
         } header: {
-            Text("Má na starosti")
+            Text("Má na starosti").foregroundStyle(Theme.muted)
         } footer: {
-            Text("Můžeš vybrat i více lidí. „Spravedlivě“ navrhne toho, kdo za poslední měsíc udělal doma nejméně.")
+            Text("Můžeš vybrat i více lidí. „Spravedlivě“ navrhne toho, kdo za poslední měsíc udělal doma nejméně.").foregroundStyle(Theme.muted)
         }
     }
 

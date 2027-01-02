@@ -20,11 +20,11 @@ struct HabitsView: View {
                     // Landscape: morning habits on the left, evening ones on the right.
                     HStack(alignment: .top, spacing: 24) {
                         NemoList(background: false) {
-                            Section("Ráno") { rows(habits.filter { $0.timing != .evening }, movable: false) }
+                            NemoSection("Ráno") { rows(habits.filter { $0.timing != .evening }, movable: false) }
                         }
                         .contentMargins(.bottom, 90, for: .scrollContent)
                         NemoList(background: false) {
-                            Section("Večer") { rows(habits.filter { $0.timing != .morning }, movable: false) }
+                            NemoSection("Večer") { rows(habits.filter { $0.timing != .morning }, movable: false) }
                         }
                         .contentMargins(.bottom, 90, for: .scrollContent)
                     }
@@ -103,7 +103,7 @@ struct HabitListRow: View {
                     Text(habit.recurrence.czechDescription)
                 }
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.muted)
             }
             Spacer(minLength: 0)
             if habit.isPausedNow { Chip(text: "Pozastaveno", symbol: "pause", color: Theme.skipped) }

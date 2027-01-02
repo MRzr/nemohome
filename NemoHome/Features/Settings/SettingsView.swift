@@ -48,31 +48,31 @@ struct SettingsView: View {
                             MemberAvatar(member: store.me, size: 44)
                             VStack(alignment: .leading) {
                                 Text(store.me.displayName).font(.headline)
-                                Text("Profil").font(.caption).foregroundStyle(.secondary)
+                                Text("Profil").font(.caption).foregroundStyle(Theme.muted)
                             }
                         }
                     }
                 }
 
-                Section("Domácnost") {
+                NemoSection("Domácnost") {
                     NavigationLink { HouseholdSettingsView() } label: {
-                        LabeledContent("Domácnost a členové", value: store.household.name)
+                        LabeledContent("Domácnost a členové") { Text(store.household.name).foregroundStyle(Theme.muted) }
                     }
                     NavigationLink { CategoriesView() } label: { Label("Kategorie připomínek", systemImage: "tag") }
                 }
 
-                Section("Upozornění") {
+                NemoSection("Upozornění") {
                     NavigationLink { NotificationSettingsView() } label: {
                         LabeledContent {
                             Text(store.notificationSettings.morningSummaryEnabled
-                                 ? "Ranní souhrn \(store.notificationSettings.morningSummaryTime.formatted)" : "Vypnuto")
+                                 ? "Ranní souhrn \(store.notificationSettings.morningSummaryTime.formatted)" : "Vypnuto").foregroundStyle(Theme.muted)
                         } label: {
                             Label("Notifikace", systemImage: "bell")
                         }
                     }
                 }
 
-                Section("Funkce") {
+                NemoSection("Funkce") {
                     NavigationLink { FeaturesSettingsView() } label: {
                         Label("Zapnout a vypnout funkce", systemImage: "switch.2")
                     }
@@ -80,27 +80,27 @@ struct SettingsView: View {
 
                 VacationSection()
 
-                Section("Data") {
+                NemoSection("Data") {
                     NavigationLink { TrashView() } label: {
                         LabeledContent {
-                            Text("\(store.planner.deletedTasks.count)")
+                            Text("\(store.planner.deletedTasks.count)").foregroundStyle(Theme.muted)
                         } label: {
                             Label("Koš", systemImage: "trash")
                         }
                     }
                     LabeledContent {
-                        Text(store.isCloudEnabled ? (store.isInJoinedHousehold ? "Zapnuto, sdílená domácnost" : "Zapnuto") : "Jen v tomto zařízení")
+                        Text(store.isCloudEnabled ? (store.isInJoinedHousehold ? "Zapnuto, sdílená domácnost" : "Zapnuto") : "Jen v tomto zařízení").foregroundStyle(Theme.muted)
                     } label: {
                         Label("iCloud synchronizace", systemImage: "icloud")
                     }
                     LabeledContent {
-                        Text(store.storageDescription)
+                        Text(store.storageDescription).foregroundStyle(Theme.muted)
                     } label: {
                         Label("Úložiště", systemImage: "externaldrive")
                     }
                     LabeledContent {
                         Text(NemoStorage.isSharedContainerAvailable ? "Propojeno" : "Chybí App Group")
-                            .foregroundStyle(NemoStorage.isSharedContainerAvailable ? Theme.done : Theme.overdue)
+                            .foregroundStyle(NemoStorage.isSharedContainerAvailable ? Theme.done.readable : Theme.overdue.readable)
                     } label: {
                         Label("Data pro widgety", systemImage: "square.grid.2x2")
                     }
@@ -121,10 +121,10 @@ struct SettingsView: View {
                     }
                 }
 
-                Section("Vzhled") {
+                NemoSection("Vzhled") {
                     NavigationLink { SceneSettingsView() } label: {
                         LabeledContent {
-                            Text(Look.shared.environment.title)
+                            Text(Look.shared.environment.title).foregroundStyle(Theme.muted)
                         } label: {
                             Label("Prostředí", systemImage: "photo")
                         }
@@ -138,11 +138,11 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    LabeledContent("Verze", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–")
+                    LabeledContent("Verze") { Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–").foregroundStyle(Theme.muted) }
                 } footer: {
                     Text(store.isCloudEnabled
                          ? "Data se zálohují a synchronizují přes tvůj iCloud. Domácnost můžeš sdílet v Nastavení › Domácnost."
-                         : "iCloud není pro aplikaci zapnutý, data jsou jen v tomto iPhonu.")
+                         : "iCloud není pro aplikaci zapnutý, data jsou jen v tomto iPhonu.").foregroundStyle(Theme.muted)
                 }
             }
             .navigationTitle("Nastavení")
@@ -189,12 +189,12 @@ struct ProfileEditView: View {
 
     var body: some View {
         NemoForm {
-            TextField("Jméno", text: $member.displayName)
+            TextField("Jméno", text: $member.displayName, prompt: Theme.hint("Jméno"))
             Section {
                 LabeledContent("Oslovení") {
                     TextField(CzechName.vocative(member.displayName, gender: member.gender),
                               text: Binding(get: { member.salutation ?? "" },
-                                            set: { member.salutation = $0.isEmpty ? nil : $0 }))
+                                            set: { member.salutation = $0.isEmpty ? nil : $0 }), prompt: Theme.hint(CzechName.vocative(member.displayName, gender: member.gender)))
                         .multilineTextAlignment(.trailing)
                 }
                 Picker("Rod", selection: $member.gender) {
@@ -203,11 +203,11 @@ struct ProfileEditView: View {
                 }
                 .pickerStyle(.segmented)
             } header: {
-                Text("Jak tě oslovovat")
+                Text("Jak tě oslovovat").foregroundStyle(Theme.muted)
             } footer: {
-                Text("„Dobré ráno, \(member.addressed)“ a „\(member.displayName) \(member.past("splnil")) úkol“. Když oslovení nevyplníš, NEMO si ho odvodí ze jména.")
+                Text("„Dobré ráno, \(member.addressed)“ a „\(member.displayName) \(member.past("splnil")) úkol“. Když oslovení nevyplníš, NEMO si ho odvodí ze jména.").foregroundStyle(Theme.muted)
             }
-            Section("Avatar") {
+            NemoSection("Avatar") {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6)) {
                     ForEach(Self.emojis, id: \.self) { e in
                         Text(e).font(.title)
@@ -218,7 +218,7 @@ struct ProfileEditView: View {
                     }
                 }
             }
-            Section("Barva") {
+            NemoSection("Barva") {
                 ColorPickerRow(selection: $member.colorHex)
             }
         }
@@ -233,8 +233,8 @@ struct HouseholdSettingsView: View {
 
     var body: some View {
         NemoForm {
-            Section("Název") {
-                TextField("Název domácnosti", text: $name)
+            NemoSection("Název") {
+                TextField("Název domácnosti", text: $name, prompt: Theme.hint("Název domácnosti"))
                     .onSubmit { store.renameHousehold(name) }
             }
             Section {
@@ -244,14 +244,14 @@ struct HouseholdSettingsView: View {
                             MemberAvatar(member: m, size: 30)
                             Text(m.displayName + (store.isMe(m) ? " (já)" : ""))
                             Spacer()
-                            Text(m.role == .owner ? "Správce" : "Člen").foregroundStyle(.secondary)
+                            Text(m.role == .owner ? "Správce" : "Člen").foregroundStyle(Theme.muted)
                         }
                     }
                 }
             } header: {
-                Text("Členové")
+                Text("Členové").foregroundStyle(Theme.muted)
             } footer: {
-                Text("Člen je jméno v aplikaci (komu úkol patří). Kdo má k domácnosti přístup, řídí pozvánka níže.")
+                Text("Člen je jméno v aplikaci (komu úkol patří). Kdo má k domácnosti přístup, řídí pozvánka níže.").foregroundStyle(Theme.muted)
             }
             HouseholdSharingSection()
         }
@@ -286,11 +286,11 @@ struct CategoriesView: View {
                     }
                     .onMove { store.moveCategories(scope: scope, from: $0, to: $1) }
                 } header: {
-                    Text("Připomínky (osobní úkoly)")
+                    Text("Připomínky (osobní úkoly)").foregroundStyle(Theme.muted)
                 }
             }
             Section {
-                TextField("Název", text: $newName)
+                TextField("Název", text: $newName, prompt: Theme.hint("Název"))
                 ColorPickerRow(selection: $newColor)
                 Button("Přidat") {
                     store.addCategory(.init(name: newName.trimmingCharacters(in: .whitespaces), colorHex: newColor,
@@ -299,9 +299,9 @@ struct CategoriesView: View {
                 }
                 .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
             } header: {
-                Text("Nová kategorie")
+                Text("Nová kategorie").foregroundStyle(Theme.muted)
             } footer: {
-                Text("Klepnutím kategorii přejmenuješ nebo změníš barvu. Pořadí změníš přes Upravit, smažeš přejetím doleva – úkoly v ní zůstanou, jen bez kategorie.")
+                Text("Klepnutím kategorii přejmenuješ nebo změníš barvu. Pořadí změníš přes Upravit, smažeš přejetím doleva – úkoly v ní zůstanou, jen bez kategorie.").foregroundStyle(Theme.muted)
             }
         }
         .navigationTitle("Kategorie")
@@ -319,8 +319,8 @@ struct CategoryEditView: View {
 
     var body: some View {
         NemoForm {
-            Section("Název") { TextField("Název", text: $name) }
-            Section("Barva") { ColorPickerRow(selection: $colorHex) }
+            NemoSection("Název") { TextField("Název", text: $name, prompt: Theme.hint("Název")) }
+            NemoSection("Barva") { ColorPickerRow(selection: $colorHex) }
         }
         .navigationTitle("Upravit kategorii")
         .toolbar {
@@ -372,12 +372,12 @@ struct NotificationSettingsView: View {
                     }
                     .pickerStyle(.segmented)
                 } header: {
-                    Text("Co v ranním souhrnu")
+                    Text("Co v ranním souhrnu").foregroundStyle(Theme.muted)
                 } footer: {
-                    Text(morningPreview)
+                    Text(morningPreview).foregroundStyle(Theme.muted)
                 }
             }
-            Section("Typy upozornění") {
+            NemoSection("Typy upozornění") {
                 Toggle("Připomínky s časem", isOn: $settings.taskReminders)
                 Toggle("Večerní návyky", isOn: $settings.habitReminders)
                 if settings.habitReminders {
@@ -392,9 +392,9 @@ struct NotificationSettingsView: View {
                 DatePicker("do", selection: $quietEnd, displayedComponents: .hourAndMinute)
                 Stepper("Nejvýš \(settings.maxPerDay) upozornění denně", value: $settings.maxPerDay, in: 3...30)
             } header: {
-                Text("Ochrana před zahlcením")
+                Text("Ochrana před zahlcením").foregroundStyle(Theme.muted)
             } footer: {
-                Text("Připomínka, které nastavíš hodinu, přijde vždycky, i v tichém režimu. Ranní souhrn a večerní návyky se plánují na týden dopředu. Zprávy z domácnosti chodí, když se změny stáhnou z iCloudu.")
+                Text("Připomínka, které nastavíš hodinu, přijde vždycky, i v tichém režimu. Ranní souhrn a večerní návyky se plánují na týden dopředu. Zprávy z domácnosti chodí, když se změny stáhnou z iCloudu.").foregroundStyle(Theme.muted)
             }
         }
         .navigationTitle("Notifikace")
@@ -463,7 +463,7 @@ struct VacationSection: View {
                 LabeledContent {
                     Text(v.start > store.today
                          ? "\(CzechFormat.shortDate(v.start)) – \(CzechFormat.shortDate(v.end))"
-                         : "do \(CzechFormat.shortDate(v.end))")
+                         : "do \(CzechFormat.shortDate(v.end))").foregroundStyle(Theme.muted)
                 } label: {
                     Label(v.start > store.today ? "Dovolená naplánovaná" : "Jsi na dovolené", systemImage: "beach.umbrella")
                 }
@@ -489,9 +489,9 @@ struct VacationSection: View {
                 }
             }
         } header: {
-            Text("Režim dovolená")
+            Text("Režim dovolená").foregroundStyle(Theme.muted)
         } footer: {
-            Text("Návyky se na dny dovolené pozastaví: série nespadne a do statistik se ty dny nepočítají. Domácí úkoly z té doby počkají na den po návratu a neberou se jako odložené. Když jedeš jen ty, vyber „Jen moje“: posunou se úkoly, které máš na starosti jen ty, a ostatní zůstanou doma, jak jsou. Na dovolené chodí jen připomínky s nastavenou hodinou.")
+            Text("Návyky se na dny dovolené pozastaví: série nespadne a do statistik se ty dny nepočítají. Domácí úkoly z té doby počkají na den po návratu a neberou se jako odložené. Když jedeš jen ty, vyber „Jen moje“: posunou se úkoly, které máš na starosti jen ty, a ostatní zůstanou doma, jak jsou. Na dovolené chodí jen připomínky s nastavenou hodinou.").foregroundStyle(Theme.muted)
         }
         .confirmationDialog("Ukončit dovolenou? Návyky se od dneška zase počítají. Přesunuté úkoly zůstanou, kde jsou.",
                             isPresented: $confirmEnd, titleVisibility: .visible) {

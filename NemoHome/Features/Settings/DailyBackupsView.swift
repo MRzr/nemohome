@@ -15,26 +15,26 @@ struct DailyBackupsView: View {
             if !AppFeature.autoBackup.isOn {
                 Section {
                     Text("Automatická záloha je vypnutá v Nastavení › Funkce. Starší zálohy zůstávají níže.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                 }
             }
             Section {
                 if days.isEmpty {
                     Text("Zatím tu žádná záloha není. První se uloží dnes při otevření aplikace.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                 }
                 ForEach(days, id: \.self) { day in
                     Button { choose(day) } label: {
                         HStack {
                             Label(title(for: day), systemImage: "calendar")
                             Spacer()
-                            Image(systemName: "arrow.uturn.backward").foregroundStyle(.secondary)
+                            Image(systemName: "arrow.uturn.backward").foregroundStyle(Theme.muted)
                         }
                     }
                     .tint(.primary)
                 }
             } footer: {
-                Text("Každý den se jednou uloží celá domácnost (úkoly, návyky, nákup, cíle…) do tohoto iPhonu. Zálohy se drží 14 dní a neposílají se do iCloudu.")
+                Text("Každý den se jednou uloží celá domácnost (úkoly, návyky, nákup, cíle…) do tohoto iPhonu. Zálohy se drží 14 dní a neposílají se do iCloudu.").foregroundStyle(Theme.muted)
             }
         }
         .navigationTitle("Automatické zálohy")

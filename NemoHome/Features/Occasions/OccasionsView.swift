@@ -15,7 +15,7 @@ struct OccasionsView: View {
                     Text("🎂").font(.system(size: 44))
                     Text("Zatím žádné narozeniny ani výročí").font(.headline)
                     Text("Přidej je a NEMO ti týden předem připomene dárek.")
-                        .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        .font(.subheadline).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 20)
@@ -69,7 +69,7 @@ struct OccasionRow: View {
                 Text(occasion.name).font(.headline)
                 Text("\(occasion.kind.czech) · \(occasion.day). \(occasion.month)."
                      + (occasion.years(on: next).map { " · bude \($0)" } ?? ""))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Theme.muted)
                 if !occasion.giftIdea.isEmpty {
                     Text("🎁 \(occasion.giftIdea)").font(.caption).foregroundStyle(Theme.brand.readable)
                 }
@@ -77,7 +77,7 @@ struct OccasionRow: View {
             Spacer()
             Text(left == 0 ? "Dnes!" : Occasion.when(daysLeft: left).replacingOccurrences(of: "Za ", with: "za "))
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(left <= 7 ? Theme.brand : .secondary)
+                .foregroundStyle(left <= 7 ? Theme.brand.readable : Theme.muted)
         }
         .contentShape(Rectangle())
     }
@@ -99,7 +99,7 @@ struct OccasionForm: View {
                         ForEach(Occasion.Kind.allCases, id: \.self) { Text("\($0.emoji) \($0.czech)").tag($0) }
                     }
                     TextField(occasion.kind == .anniversary ? "Čeho, např. Svatba" : "Kdo, např. Matěj",
-                              text: $occasion.name)
+                              text: $occasion.name, prompt: Theme.hint(occasion.kind == .anniversary ? "Čeho, např. Svatba" : "Kdo, např. Matěj"))
                         .font(.title3)
                 }
                 Section {
@@ -107,11 +107,11 @@ struct OccasionForm: View {
                     Toggle("Znám rok (počítat věk / roky)", isOn: $knowsYear)
                 }
                 Section {
-                    TextField("např. kniha, kytka, poukaz na masáž", text: $occasion.giftIdea)
+                    TextField("např. kniha, kytka, poukaz na masáž", text: $occasion.giftIdea, prompt: Theme.hint("např. kniha, kytka, poukaz na masáž"))
                 } header: {
-                    Text("Nápad na dárek")
+                    Text("Nápad na dárek").foregroundStyle(Theme.muted)
                 } footer: {
-                    Text("Týden předem přijde připomínka i s nápadem; dárek jde jedním klepnutím přidat do nákupu.")
+                    Text("Týden předem přijde připomínka i s nápadem; dárek jde jedním klepnutím přidat do nákupu.").foregroundStyle(Theme.muted)
                 }
             }
             .navigationTitle(store.occasions.contains { $0.id == occasion.id } ? "Upravit" : "Přidat")
@@ -155,7 +155,7 @@ struct OccasionsSoonCard: View {
                         Text(item.occasion.sentence(when: Occasion.when(daysLeft: item.daysLeft), on: item.date))
                             .font(.subheadline.weight(.semibold))
                         if !item.occasion.giftIdea.isEmpty {
-                            Text("🎁 \(item.occasion.giftIdea)").font(.caption).foregroundStyle(.secondary)
+                            Text("🎁 \(item.occasion.giftIdea)").font(.caption).foregroundStyle(Theme.muted)
                         }
                     }
                     Spacer(minLength: 4)

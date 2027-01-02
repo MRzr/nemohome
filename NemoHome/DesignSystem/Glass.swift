@@ -18,6 +18,8 @@ struct GlassFill<S: InsettableShape, Tint: ShapeStyle>: View {
     let shape: S
     var solid: Double = 0.82
     var lift = true
+    /// How strong the shine at the top is; less of it under white text.
+    var gloss: Double = 1
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
@@ -26,7 +28,7 @@ struct GlassFill<S: InsettableShape, Tint: ShapeStyle>: View {
             .fill(tint.shadow(.inner(color: .black.opacity(scheme.innerShade), radius: 3, x: 0, y: -2)))
             .opacity(reduceTransparency ? 1 : solid)
             .overlay {
-                shape.fill(LinearGradient(colors: [.white.opacity(0.5 * scheme.shine), .white.opacity(0)],
+                shape.fill(LinearGradient(colors: [.white.opacity(0.5 * scheme.shine * gloss), .white.opacity(0)],
                                           startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.5)))
             }
             .overlay { shape.strokeBorder(rim(scheme), lineWidth: 1.2) }
@@ -37,8 +39,8 @@ struct GlassFill<S: InsettableShape, Tint: ShapeStyle>: View {
 extension View {
     /// Puts the view on a piece of glass.
     func glass<S: InsettableShape, Tint: ShapeStyle>(_ tint: Tint, in shape: S, solid: Double = 0.82,
-                                                     lift: Bool = true) -> some View {
-        background { GlassFill(tint: tint, shape: shape, solid: solid, lift: lift) }
+                                                     lift: Bool = true, gloss: Double = 1) -> some View {
+        background { GlassFill(tint: tint, shape: shape, solid: solid, lift: lift, gloss: gloss) }
     }
 }
 

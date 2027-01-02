@@ -15,17 +15,17 @@ struct HouseholdSharingSection: View {
         Section {
             if !store.isCloudEnabled {
                 Label("iCloud není pro aplikaci zapnutý, sdílení zatím nejde.", systemImage: "icloud.slash")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
             } else if let accountStatus, accountStatus != .available {
                 Label("V tomto iPhonu není přihlášený iCloud (Nastavení › tvoje jméno › iCloud).", systemImage: "icloud.slash")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
             } else {
                 if let share {
                     ForEach(share.participants, id: \.self) { participant in
                         HStack {
                             Text(name(of: participant))
                             Spacer()
-                            Text(status(of: participant)).foregroundStyle(.secondary)
+                            Text(status(of: participant)).foregroundStyle(Theme.muted)
                         }
                     }
                 }
@@ -51,11 +51,11 @@ struct HouseholdSharingSection: View {
                 Text(error).font(.footnote).foregroundStyle(Theme.overdue.readable)
             }
         } header: {
-            Text("Sdílení přes iCloud")
+            Text("Sdílení přes iCloud").foregroundStyle(Theme.muted)
         } footer: {
             Text(store.isInJoinedHousehold
                  ? "Jsi ve sdílené domácnosti. Úkoly domácnosti, členové a místnosti se synchronizují; návyky a osobní připomínky zůstávají jen tvoje."
-                 : "Pozvánku pošleš přes Zprávy, Mail nebo odkaz. Kdo dostane odkaz, může se připojit. Sdílí se úkoly domácnosti, členové a místnosti. Návyky a osobní připomínky zůstávají jen tvoje.")
+                 : "Pozvánku pošleš přes Zprávy, Mail nebo odkaz. Kdo dostane odkaz, může se připojit. Sdílí se úkoly domácnosti, členové a místnosti. Návyky a osobní připomínky zůstávají jen tvoje.").foregroundStyle(Theme.muted)
         }
         .task {
             accountStatus = try? await store.cloudContainer?.accountStatus()
@@ -247,12 +247,12 @@ struct WhoAmIView: View {
                         }
                     }
                 } header: {
-                    Text("Jsem…")
+                    Text("Jsem…").foregroundStyle(Theme.muted)
                 } footer: {
-                    Text("Podle toho aplikace ví, které úkoly jsou tvoje. Platí jen pro tento iPhone.")
+                    Text("Podle toho aplikace ví, které úkoly jsou tvoje. Platí jen pro tento iPhone.").foregroundStyle(Theme.muted)
                 }
-                Section("Nebo jsem nový člen") {
-                    TextField("Jméno", text: $newName)
+                NemoSection("Nebo jsem nový člen") {
+                    TextField("Jméno", text: $newName, prompt: Theme.hint("Jméno"))
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6)) {
                         ForEach(ProfileEditView.emojis, id: \.self) { e in
                             Text(e).font(.title)

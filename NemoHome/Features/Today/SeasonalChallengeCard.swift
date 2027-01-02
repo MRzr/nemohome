@@ -20,7 +20,7 @@ struct SeasonalChallengeCard: View {
             }
             Text(challenge.intro)
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.muted)
             let joined = store.challengeParticipants
             if !joined.isEmpty {
                 HStack(spacing: 6) {
@@ -37,7 +37,7 @@ struct SeasonalChallengeCard: View {
                         Image(systemName: "sparkle").font(.caption2).foregroundStyle(Theme.home)
                         Text(item.chore.title).font(.subheadline)
                         Spacer(minLength: 4)
-                        Text(CzechFormat.shortDate(item.date)).font(.caption).foregroundStyle(.secondary)
+                        Text(CzechFormat.shortDate(item.date)).font(.caption).foregroundStyle(Theme.muted)
                     }
                 }
                 if plan.count > 3 {
@@ -64,7 +64,7 @@ struct SeasonalChallengeCard: View {
                 } label: {
                     Text("Teď ne")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                         .padding(.horizontal, 12).padding(.vertical, 7)
                 }
                 .buttonStyle(.plain)

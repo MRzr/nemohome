@@ -17,7 +17,7 @@ struct Card<Content: View>: View {
 struct SectionHeader: View {
     let title: String
     var symbol: String? = nil
-    var color: Color = .secondary
+    var color: Color = Theme.muted
     var trailing: String? = nil
 
     var body: some View {
@@ -28,7 +28,7 @@ struct SectionHeader: View {
             Text(title).font(.serif(25))
             Spacer()
             if let trailing {
-                Text(trailing).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                Text(trailing).font(.subheadline).foregroundStyle(Theme.muted).monospacedDigit()
             }
         }
         .accessibilityElement(children: .combine)
@@ -70,7 +70,7 @@ struct MemberAvatar: View {
 struct Chip: View {
     let text: String
     var symbol: String? = nil
-    var color: Color = .secondary
+    var color: Color = Theme.muted
 
     var body: some View {
         HStack(spacing: 3) {
@@ -151,7 +151,7 @@ struct EmptyHint: View {
             Image(systemName: symbol)
                 .foregroundStyle(Theme.done)
                 .symbolEffect(.bounce, value: text)
-            Text(text).foregroundStyle(.secondary)
+            Text(text).foregroundStyle(Theme.muted)
         }
         .font(.subheadline)
         .padding(.vertical, 4)
@@ -218,7 +218,7 @@ struct StatusLegend: View {
             }
         }
         .font(.caption2)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Theme.muted)
     }
 }
 
@@ -252,6 +252,21 @@ struct NemoList<Content: View>: View {
         List { Group { content }.listRowBackground(Theme.card) }
             .nemoListStyle(background: background, rowHeight: 52)
             .listSectionSpacing(18)
+    }
+}
+
+/// A section with a name above it, in a colour that can be read on the page's background.
+struct NemoSection<Content: View>: View {
+    let title: String
+    let content: Content
+
+    init(_ title: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        Section { content } header: { Text(title).foregroundStyle(Theme.muted) }
     }
 }
 

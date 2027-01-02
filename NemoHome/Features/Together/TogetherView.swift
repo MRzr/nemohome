@@ -14,7 +14,7 @@ struct TogetherView: View {
                     Text("❤️").font(.system(size: 44))
                     Text("Kolik dní jste spolu?").font(.headline)
                     Text("Zadej začátek vztahu, svatbu, nebo obojí.")
-                        .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        .font(.subheadline).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 20)
@@ -31,7 +31,7 @@ struct TogetherView: View {
                             Text("\(kind.emoji) \(kind.czech)")
                             Spacer()
                             Text(item.map { AppStore.czechDate($0.date) } ?? "Přidat datum")
-                                .foregroundStyle(item == nil ? Theme.brand : .secondary)
+                                .foregroundStyle(item == nil ? Theme.brand.readable : Theme.muted)
                         }
                         .contentShape(Rectangle())
                     }
@@ -45,9 +45,9 @@ struct TogetherView: View {
                     }
                 }
             } header: {
-                Text("Počítat od")
+                Text("Počítat od").foregroundStyle(Theme.muted)
             } footer: {
-                Text("Data vidí celá domácnost. Na plochu nebo zamčenou obrazovku si můžeš přidat widget NEMO „Dny spolu“.")
+                Text("Data vidí celá domácnost. Na plochu nebo zamčenou obrazovku si můžeš přidat widget NEMO „Dny spolu“.").foregroundStyle(Theme.muted)
             }
         }
         .navigationTitle("Dny spolu")
@@ -66,13 +66,13 @@ private struct TogetherCard: View {
         let anniversary = item.nextAnniversary(after: today)
         let round = item.nextRoundDays(after: today)
         VStack(spacing: 4) {
-            if let names { Text(names).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary) }
+            if let names { Text(names).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.muted) }
             Text(CzechFormat.number(item.days(on: today)))
                 .font(.system(size: 60, weight: .bold, design: .rounded))
                 .foregroundStyle(.pink)
                 .lineLimit(1).minimumScaleFactor(0.5)
             Text("\(item.dayWord(on: today)) \(item.kind.counted) \(item.kind.emoji)").font(.headline)
-            Text(item.elapsedText(on: today)).font(.subheadline).foregroundStyle(.secondary)
+            Text(item.elapsedText(on: today)).font(.subheadline).foregroundStyle(Theme.muted)
             Divider().padding(.vertical, 8)
             upcoming(Czech.count(anniversary.years, "rok", "roky", "let"), on: anniversary.date)
             upcoming("\(CzechFormat.number(round.days)) dní", on: round.date)
@@ -87,7 +87,7 @@ private struct TogetherCard: View {
             Text(what).fontWeight(.medium)
             Spacer()
             Text("\(AppStore.czechDate(date)) · \(Occasion.when(daysLeft: today.days(until: date)).lowercased())")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.muted)
         }
         .font(.subheadline)
     }

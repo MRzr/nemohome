@@ -19,6 +19,13 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.34.2 – Čitelný text všude
+
+- Šedé popisky, názvy oddílů, vysvětlivky a nápovědy v polích mají `Theme.muted` místo systémové šedé, která na barevných stránkách nestačila (3,0 : 1). Teď mají všude aspoň 4,5 : 1. Nové texty: `Theme.muted`, `NemoSection`, `Theme.hint`, ne `.secondary`.
+- Text na barevné ploše (karty cílů, štítky, tlačítka) je bílý, nebo na světlých barvách tmavý: `Color.filled` a `Color.onFilled`. Tlačítka po přejetí řádku a sezónní výzva: `Color.underWhite`.
+- Hodiny a baterie nahoře jsou nad tmavou scénou bílé (`clockOverScene`).
+- Lupa na Dnes zůstává po odscrollování v barvě stránky.
+
 ### Verze 0.34.1 – Loga obchodů na věrnostních kartách
 
 - Karta ukazuje logo obchodu na velké bílé ploše. Logo se pozná podle názvu karty (`LoyaltyCard.store`), takže se doplní samo u nových i starých karet a nic se neukládá. Neznámý obchod má dál první písmeno.

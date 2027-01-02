@@ -26,7 +26,7 @@ struct CleanerSection: View {
                 Button { fold() } label: {
                     Text(open.isEmpty ? "Seznam je prázdný" : Czech.count(open.count, "úkol", "úkoly", "úkolů"))
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                 }
@@ -64,7 +64,7 @@ struct CleanerSection: View {
                         .rotationEffect(.degrees(showsDone ? 0 : -90))
                 }
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.muted)
                 .frame(minHeight: 32)
                 .contentShape(Rectangle())
             }
@@ -101,7 +101,7 @@ struct CleanerSection: View {
                 Button("Vše hotovo") { withAnimation { store.completeAllCleanerTasks() } }
                     .buttonStyle(.plain)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
             }
         }
     }
@@ -109,7 +109,7 @@ struct CleanerSection: View {
     private var addField: some View {
         HStack(spacing: 8) {
             Image(systemName: "plus.circle").font(.title3).foregroundStyle(Theme.accent)
-            TextField("Připsat úkol…", text: $text)
+            TextField("Připsat úkol…", text: $text, prompt: Theme.hint("Připsat úkol…"))
                 .focused($typing)
                 .submitLabel(.done)
                 .onSubmit(add)
@@ -153,7 +153,7 @@ struct CleanerSection: View {
             } label: {
                 Text(task.title)
                     .strikethrough(task.isDone)
-                    .foregroundStyle(task.isDone ? .secondary : .primary)
+                    .foregroundStyle(task.isDone ? Theme.muted : Theme.text)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
             }

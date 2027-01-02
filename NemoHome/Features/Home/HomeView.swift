@@ -118,7 +118,7 @@ struct RoomsGrid: View {
                                     .multilineTextAlignment(.center)
                             }
                             .frame(maxWidth: .infinity, minHeight: 110)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.muted)
                             .background(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous)
                                 .fill(Theme.card.opacity(0.6)))
                         }
@@ -130,9 +130,9 @@ struct RoomsGrid: View {
                             Text("Přidat místnost").font(.subheadline)
                         }
                         .frame(maxWidth: .infinity, minHeight: 110)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                         .background(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous)
-                            .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [6])).foregroundStyle(.secondary.opacity(0.5)))
+                            .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [6])).foregroundStyle(Theme.muted.opacity(0.5)))
                     }
                     .buttonStyle(.plain)
                 }
@@ -178,7 +178,7 @@ struct RoomTile: View {
             }
             Text(room.name).font(.headline).lineLimit(1)
             Text(dueToday > 0 ? "Dnes \(dueToday) · celkem \(tasks.count)" : Czech.count(tasks.count, "úkol", "úkoly", "úkolů"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(Theme.muted)
         }
         .padding(14)
         .frame(maxWidth: .infinity, minHeight: 110, alignment: .topLeading)
@@ -203,9 +203,9 @@ struct ChallengeRoomTile: View {
                 Text(daysLeft <= 0 ? "Dnes končí" : "Ještě \(Czech.count(daysLeft, "den", "dny", "dní"))")
                     .font(.caption.weight(.bold))
                     .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(.white.opacity(0.25), in: Capsule())
+                    .background(.white.opacity(0.14), in: Capsule())
             }
-            Text("Sezónní výzva").font(.caption.weight(.semibold)).opacity(0.85)
+            Text("Sezónní výzva").font(.caption.weight(.semibold))
             Text(room.name).font(.headline).lineLimit(1)
             ProgressView(value: Double(progress.done), total: Double(max(progress.total, 1)))
                 .tint(.white)
@@ -218,7 +218,7 @@ struct ChallengeRoomTile: View {
         .frame(maxWidth: .infinity, minHeight: 110, alignment: .topLeading)
         .background {
             RoundedRectangle(cornerRadius: Theme.corner, style: .continuous)
-                .fill(LinearGradient(colors: challenge.colors.map { Color(hex: $0) },
+                .fill(LinearGradient(colors: challenge.colors.map { Color(hex: $0).underWhite },
                                      startPoint: .topLeading, endPoint: .bottomTrailing))
         }
         .overlay(alignment: .bottomTrailing) {
@@ -273,16 +273,16 @@ struct RoomFormView: View {
     var body: some View {
         NavigationStack {
             NemoForm {
-                TextField("Název místnosti", text: $name)
+                TextField("Název místnosti", text: $name, prompt: Theme.hint("Název místnosti"))
                     .onChange(of: name) { _, new in
                         if !pickedByHand, let suggested = RoomIcons.suggestedSymbol(for: new) { symbol = suggested }
                     }
-                Section("Ikona") {
+                NemoSection("Ikona") {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5), spacing: 12) {
                         ForEach(Self.symbols, id: \.self) { s in
                             Image(systemName: RoomIconBadge.filled(s))
                                 .font(.title3)
-                                .foregroundStyle(symbol == s ? .white : Color(hex: colorHex))
+                                .foregroundStyle(symbol == s ? .white : Color(hex: colorHex).readable)
                                 .frame(width: 44, height: 44)
                                 .background(symbol == s ? AnyShapeStyle(Color(hex: colorHex).gradient) : AnyShapeStyle(Color(hex: colorHex).opacity(0.12)),
                                             in: RoundedRectangle(cornerRadius: 11, style: .continuous))
@@ -291,7 +291,7 @@ struct RoomFormView: View {
                         }
                     }
                 }
-                Section("Barva") {
+                NemoSection("Barva") {
                     ColorPickerRow(selection: $colorHex)
                 }
             }
@@ -362,7 +362,7 @@ struct RoomDetailView: View {
                                     }
                                 }
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Theme.muted)
                                 .padding(.leading, 40)
                             }
                         } else {
@@ -384,7 +384,7 @@ struct RoomDetailView: View {
                                 Button { customizing = suggestion } label: {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(suggestion.title).foregroundStyle(.primary)
-                                        Text(suggestion.czechInterval).font(.caption).foregroundStyle(.secondary)
+                                        Text(suggestion.czechInterval).font(.caption).foregroundStyle(Theme.muted)
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .contentShape(Rectangle())
@@ -398,9 +398,9 @@ struct RoomDetailView: View {
                             }
                         }
                     } header: {
-                        Text("Navrhované úkoly")
+                        Text("Navrhované úkoly").foregroundStyle(Theme.muted)
                     } footer: {
-                        Text("Plus přidá úkol hned (začíná dnes). Klepnutím na název ho nejdřív upravíš, třeba kdy se dělal naposledy nebo kdo ho má na starost.")
+                        Text("Plus přidá úkol hned (začíná dnes). Klepnutím na název ho nejdřív upravíš, třeba kdy se dělal naposledy nebo kdo ho má na starost.").foregroundStyle(Theme.muted)
                     }
                 }
             }
@@ -650,7 +650,7 @@ struct ReceivedFishRow: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(from?.displayName ?? "Někdo") ti \(from?.past("poslal") ?? "poslal") \(nudge.mood.czechAccusative)").font(.subheadline.weight(.semibold))
-                Text(nudge.sentAt.formatted(.relative(presentation: .named))).font(.caption).foregroundStyle(.secondary)
+                Text(nudge.sentAt.formatted(.relative(presentation: .named))).font(.caption).foregroundStyle(Theme.muted)
             }
             Spacer(minLength: 0)
         }

@@ -65,7 +65,7 @@ struct CalendarPicker: View {
         VStack(spacing: 4) {
             HStack(spacing: 0) {
                 ForEach(Weekday.allCases, id: \.self) { w in
-                    Text(w.shortCzech).font(.caption2).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                    Text(w.shortCzech).font(.caption2).foregroundStyle(Theme.muted).frame(maxWidth: .infinity)
                 }
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 7), spacing: 4) {
@@ -223,10 +223,10 @@ struct DayCell: View {
                 if info.home > 0 { dot(Theme.home) }
                 if info.postponedAway > 0 { dot(Theme.postponed) }
             }
+            .opacity(inMonth ? 1 : 0.45)
             .frame(height: 5)
         }
         .frame(maxWidth: .infinity, minHeight: 46)
-        .opacity(inMonth ? 1 : 0.45)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)

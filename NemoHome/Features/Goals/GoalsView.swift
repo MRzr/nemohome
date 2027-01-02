@@ -81,10 +81,10 @@ struct GoalsView: View {
                                     Text("Nový cíl").font(.subheadline)
                                 }
                                 .frame(maxWidth: .infinity, minHeight: 120)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Theme.muted)
                                 .background(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous)
                                     .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [6]))
-                                    .foregroundStyle(.secondary.opacity(0.5)))
+                                    .foregroundStyle(Theme.muted.opacity(0.5)))
                             }
                             .buttonStyle(.plain)
                         }
@@ -103,7 +103,7 @@ struct GoalsView: View {
                                     .font(.headline)
                                     .foregroundStyle(.primary)
                             }
-                            .tint(.secondary)
+                            .tint(Theme.muted)
                         }
                     }
                 }
@@ -190,7 +190,6 @@ private struct GoalsYearHero: View {
                     .font(.serif(28))
                 Text(GoalsYearHero.line(for: today))
                     .font(.subheadline)
-                    .opacity(0.9)
                 HStack(spacing: 6) {
                     HeroChip(text: Czech.count(summary.total, "cíl", "cíle", "cílů"), symbol: "target")
                     HeroChip(text: "\(summary.onTrack) v pohodě", symbol: "water.waves")
@@ -240,6 +239,7 @@ struct GoalCard: View {
 
     var body: some View {
         let pace = goal.pace(on: today)
+        let ink = goal.color.onFilled
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
                 GoalIconBadge(symbol: goal.symbol, colorHex: goal.colorHex, size: 44)
@@ -250,27 +250,25 @@ struct GoalCard: View {
                         .lineLimit(2)
                     Text(goal.periodLabel + (goal.shared ? " · společný" : ""))
                         .font(.caption)
-                        .opacity(0.85)
                 }
                 Spacer(minLength: 0)
                 ZStack {
-                    ProgressRing(progress: goal.progress, lineWidth: 6, color: .white)
+                    ProgressRing(progress: goal.progress, lineWidth: 6, color: ink)
                     Text("\(Int((goal.progress * 100).rounded()))%")
                         .font(.caption2.weight(.bold))
                 }
                 .frame(width: 48, height: 48)
             }
-            ProgressVsTimeBar(progress: goal.progress, elapsed: goal.expected(on: today))
+            ProgressVsTimeBar(progress: goal.progress, elapsed: goal.expected(on: today), color: ink)
             HStack {
                 Text("\(pace.emoji) \(pace.czech)")
                     .font(.caption.weight(.semibold))
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
-                    .background(.white.opacity(0.25), in: Capsule())
+                    .background(ink.opacity(0.12), in: Capsule())
                 Spacer()
                 Text(goal.progressText)
                     .font(.caption)
-                    .opacity(0.9)
             }
             if splitOn, !goal.isFinished, let part = goal.split(on: today)?.current {
                 Label("\(part.label.capitalizedFirst): \(part.text(unit: goal.unit))", systemImage: part.isMet ? "checkmark.circle.fill" : "flag.fill")
@@ -278,11 +276,10 @@ struct GoalCard: View {
             }
             Text(nextLine)
                 .font(.caption2)
-                .opacity(0.85)
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(ink)
         .padding(16)
-        .glass(goal.gradient, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous), solid: 1)
+        .glass(goal.color.filled, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous), solid: 1, gloss: 0.2)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
@@ -303,18 +300,19 @@ extension String {
 struct ProgressVsTimeBar: View {
     let progress: Double
     let elapsed: Double
+    var color: Color = .white
 
     var body: some View {
         GeometryReader { proxy in
             let width = proxy.size.width
             ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.25))
-                Capsule().fill(.white)
+                Capsule().fill(color.opacity(0.25))
+                Capsule().fill(color)
                     .frame(width: max(8, width * min(1, progress)))
                     .animation(.spring(duration: 0.5), value: progress)
                 // "Today": where an evenly paced goal would be.
                 RoundedRectangle(cornerRadius: 1)
-                    .fill(.white.opacity(0.95))
+                    .fill(color)
                     .frame(width: 3, height: 16)
                     .shadow(color: .black.opacity(0.25), radius: 1)
                     .offset(x: min(width - 3, max(0, width * elapsed - 1.5)))
@@ -338,15 +336,15 @@ private struct GoalDueRow: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(goal.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
                     Text(review ? "Období skončilo, jak to dopadlo?" : "Jak to jde? Zabere to minutku.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(Theme.muted)
                 }
                 Spacer()
                 Text(review ? "Vyhodnotit" : "Check-in")
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(goal.color.onFilled)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
-                    .background(goal.color, in: Capsule())
+                    .background(goal.color.filled, in: Capsule())
             }
             .padding(12)
             .glass(Theme.card, in: RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous))
@@ -365,7 +363,7 @@ private struct FinishedGoalRow: View {
                 .background(goal.color.opacity(0.18), in: Circle())
             VStack(alignment: .leading, spacing: 1) {
                 Text(goal.title).font(.subheadline.weight(.semibold))
-                Text("\(goal.periodLabel) · \(goal.outcome?.czech ?? "")").font(.caption).foregroundStyle(.secondary)
+                Text("\(goal.periodLabel) · \(goal.outcome?.czech ?? "")").font(.caption).foregroundStyle(Theme.muted)
             }
             Spacer()
             Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
@@ -385,7 +383,7 @@ private struct GoalsEmptyState: View {
             Text("Tvoje předsevzetí").font(.title2.weight(.bold))
             Text("Roční i měsíční cíle, které se neodškrtávají každý den. Jednou týdně nebo měsíčně ti Nemo připomene krátký check-in a ukáže, jestli jsi na dobré cestě.")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center)
             VStack(alignment: .leading, spacing: 8) {
                 Text("Pro inspiraci").font(.headline)
@@ -395,7 +393,7 @@ private struct GoalsEmptyState: View {
                             GoalIconBadge(symbol: template.symbol, colorHex: template.colorHex, size: 32)
                             Text(template.title).foregroundStyle(.primary)
                             Spacer()
-                            Text(template.horizon.czech).font(.caption).foregroundStyle(.secondary)
+                            Text(template.horizon.czech).font(.caption).foregroundStyle(Theme.muted)
                         }
                         .padding(10)
                         .glass(Theme.card, in: RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous))
@@ -408,9 +406,10 @@ private struct GoalsEmptyState: View {
                     .font(.headline)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
+                    .foregroundStyle(Theme.brand.onFilled)
             }
             .buttonStyle(.borderedProminent)
-            .tint(Theme.brand)
+            .tint(Theme.brand.filled)
         }
         .padding(.top, 20)
     }
@@ -479,14 +478,15 @@ struct GoalDetailView: View {
                     HStack(spacing: 10) {
                         Button { checkingIn = goal } label: {
                             Label("Check-in", systemImage: "checkmark.message.fill").frame(maxWidth: .infinity)
+                                .foregroundStyle(goal.color.onFilled)
                         }
                         .buttonStyle(.borderedProminent)
-                        .tint(goal.color)
+                        .tint(goal.color.filled)
                         Button { reviewing = goal } label: {
                             Label("Vyhodnotit", systemImage: "flag.checkered").frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.bordered)
-                        .tint(goal.color)
+                        .tint(goal.color.readable)
                     }
                     .controlSize(.large)
                 }
@@ -525,15 +525,15 @@ struct GoalDetailView: View {
                                     HStack(spacing: 10) {
                                         Image(systemName: milestone.isDone ? "checkmark.circle.fill" : "circle")
                                             .font(.title3)
-                                            .foregroundStyle(milestone.isDone ? goal.color : .secondary)
+                                            .foregroundStyle(milestone.isDone ? goal.color : Theme.muted)
                                             .sparkleBurst(when: milestone.isDone, color: goal.color)
                                         Text(milestone.title)
                                             .strikethrough(milestone.isDone)
-                                            .foregroundStyle(milestone.isDone ? .secondary : .primary)
+                                            .foregroundStyle(milestone.isDone ? Theme.muted : Theme.text)
                                             .multilineTextAlignment(.leading)
                                         Spacer(minLength: 0)
                                         if let done = milestone.doneOn {
-                                            Text(CzechFormat.shortDate(done)).font(.caption).foregroundStyle(.secondary)
+                                            Text(CzechFormat.shortDate(done)).font(.caption).foregroundStyle(Theme.muted)
                                         }
                                     }
                                     .contentShape(Rectangle())
@@ -583,7 +583,7 @@ struct GoalDetailView: View {
                                                 .foregroundStyle(goal.color.readable)
                                         }
                                         if !entry.note.isEmpty {
-                                            Text(entry.note).font(.caption).foregroundStyle(.secondary)
+                                            Text(entry.note).font(.caption).foregroundStyle(Theme.muted)
                                         }
                                     }
                                 }
@@ -641,6 +641,14 @@ struct GoalDetailView: View {
 private struct GoalChart: View {
     let goal: Goal
 
+    private static var axis: some AxisContent {
+        AxisMarks { _ in
+            AxisGridLine()
+            AxisTick()
+            AxisValueLabel().foregroundStyle(Theme.muted)
+        }
+    }
+
     var body: some View {
         if goal.measure == .target, let target = goal.target {
             let points = [(goal.startsOn, goal.startValue)]
@@ -657,13 +665,15 @@ private struct GoalChart: View {
                 }
                 LineMark(x: .value("Den", goal.startsOn.startOfDay()), y: .value("Hodnota", goal.startValue),
                          series: .value("Řada", "Plán"))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
                     .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
                 LineMark(x: .value("Den", goal.endsOn.startOfDay()), y: .value("Hodnota", target),
                          series: .value("Řada", "Plán"))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
                     .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
             }
+            .chartXAxis { Self.axis }
+            .chartYAxis { Self.axis }
             .chartXScale(domain: goal.startsOn.startOfDay()...goal.endsOn.startOfDay())
             .environment(\.locale, CzechFormat.locale)
         } else {
@@ -675,6 +685,7 @@ private struct GoalChart: View {
                         .annotation(position: .top) { Text(Goal.moods[entry.mood - 1]).font(.caption) }
                 }
             }
+            .chartXAxis { Self.axis }
             .chartYScale(domain: 0...5.6)
             .chartYAxis(.hidden)
             .environment(\.locale, CzechFormat.locale)
@@ -704,7 +715,7 @@ struct GoalCheckInSheet: View {
                         GoalIconBadge(symbol: goal.symbol, colorHex: goal.colorHex, size: 64)
                         Text(goal.title).font(.title3.weight(.bold)).multilineTextAlignment(.center)
                         if !goal.why.isEmpty {
-                            Text("„\(goal.why)“").font(.subheadline.italic()).foregroundStyle(.secondary)
+                            Text("„\(goal.why)“").font(.subheadline.italic()).foregroundStyle(Theme.muted)
                                 .multilineTextAlignment(.center)
                         }
                     }
@@ -734,7 +745,7 @@ struct GoalCheckInSheet: View {
                                 Text("Kde jsi teď?").font(.headline)
                                 HStack(spacing: 12) {
                                     Button { value = max(0, value - 1) } label: { Image(systemName: "minus.circle.fill") }
-                                    TextField("0", value: $value, format: .number.locale(CzechFormat.locale))
+                                    TextField("0", value: $value, format: .number.locale(CzechFormat.locale), prompt: Theme.hint("0"))
                                         .keyboardType(.decimalPad)
                                         .multilineTextAlignment(.center)
                                         .font(.system(.largeTitle, design: .rounded).weight(.bold))
@@ -744,7 +755,7 @@ struct GoalCheckInSheet: View {
                                 .foregroundStyle(goal.color.readable)
                                 Text("z \(Goal.format(goal.target ?? 0)) \(goal.unit) · minule \(Goal.format(goal.currentValue))")
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Theme.muted)
                                     .frame(maxWidth: .infinity)
                             }
                         }
@@ -769,7 +780,7 @@ struct GoalCheckInSheet: View {
                         VStack(alignment: .leading, spacing: 10) {
                             Text(goal.measure == .feeling ? "Jak se daří?" : "Co k tomu?").font(.headline)
                             ForEach(allGroups, id: \.title) { group in
-                            Text(group.title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                            Text(group.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.muted)
                                 .padding(.top, 4)
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], alignment: .leading, spacing: 8) {
                                 ForEach(group.options, id: \.self) { feeling in
@@ -785,8 +796,8 @@ struct GoalCheckInSheet: View {
                                             .minimumScaleFactor(0.8)
                                             .frame(maxWidth: .infinity)
                                             .padding(.vertical, 8)
-                                            .foregroundStyle(on ? .white : .primary)
-                                            .background(on ? AnyShapeStyle(goal.color) : AnyShapeStyle(goal.color.opacity(0.12)),
+                                            .foregroundStyle(on ? goal.color.onFilled : Theme.text)
+                                            .background(on ? AnyShapeStyle(goal.color.filled) : AnyShapeStyle(goal.color.opacity(0.12)),
                                                         in: Capsule())
                                     }
                                     .buttonStyle(.plain)
@@ -794,7 +805,7 @@ struct GoalCheckInSheet: View {
                             }
                             }
                             HStack {
-                                TextField("Vlastní odpověď…", text: $customTag)
+                                TextField("Vlastní odpověď…", text: $customTag, prompt: Theme.hint("Vlastní odpověď…"))
                                     .onSubmit(addCustomTag)
                                 Button(action: addCustomTag) { Image(systemName: "plus.circle.fill").font(.title3) }
                                     .disabled(customTag.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -808,7 +819,7 @@ struct GoalCheckInSheet: View {
                     Card {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Poznámka").font(.headline)
-                            TextField("Co se povedlo, co drhne…", text: $note, axis: .vertical)
+                            TextField("Co se povedlo, co drhne…", text: $note, prompt: Theme.hint("Co se povedlo, co drhne…"), axis: .vertical)
                                 .lineLimit(2...5)
                         }
                     }
@@ -875,7 +886,7 @@ struct GoalReviewSheet: View {
                     VStack(spacing: 6) {
                         Text("🏁").font(.system(size: 54))
                         Text("Jak dopadl cíl „\(goal.title)“?").font(.title3.weight(.bold)).multilineTextAlignment(.center)
-                        Text("\(goal.periodLabel) · \(goal.progressText)").font(.subheadline).foregroundStyle(.secondary)
+                        Text("\(goal.periodLabel) · \(goal.progressText)").font(.subheadline).foregroundStyle(Theme.muted)
                     }
                     ForEach(Goal.Outcome.allCases, id: \.self) { option in
                         Button { withAnimation { outcome = option } } label: {
@@ -884,10 +895,10 @@ struct GoalReviewSheet: View {
                                 Text(option.czech).font(.headline)
                                 Spacer()
                                 if option == goal.suggestedOutcome {
-                                    Text("Nemo by řekl").font(.caption).foregroundStyle(.secondary)
+                                    Text("Nemo by řekl").font(.caption).foregroundStyle(Theme.muted)
                                 }
                                 Image(systemName: outcome == option ? "checkmark.circle.fill" : "circle")
-                                    .foregroundStyle(outcome == option ? goal.color.readable : .secondary)
+                                    .foregroundStyle(outcome == option ? goal.color.readable : Theme.muted)
                                     .font(.title3)
                             }
                             .padding(14)
@@ -901,7 +912,7 @@ struct GoalReviewSheet: View {
                         Toggle(isOn: $continueNext) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Pokračovat i \(nextLabel)")
-                                Text("Založí stejný cíl na další období.").font(.caption).foregroundStyle(.secondary)
+                                Text("Založí stejný cíl na další období.").font(.caption).foregroundStyle(Theme.muted)
                             }
                         }
                         .tint(goal.color)
@@ -959,17 +970,17 @@ struct GoalEditor: View {
         NavigationStack {
             NemoForm {
                 if isNew {
-                    Section("Nápady") {
+                    NemoSection("Nápady") {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
                                 ForEach(Goals.templates, id: \.title) { template in
                                     Button { apply(template) } label: {
                                         Label(template.title, systemImage: template.symbol)
                                             .font(.caption.weight(.semibold))
-                                            .foregroundStyle(.white)
+                                            .foregroundStyle(template.color.onFilled)
                                             .padding(.horizontal, 10)
                                             .padding(.vertical, 6)
-                                            .background(template.gradient, in: Capsule())
+                                            .background(template.color.filled, in: Capsule())
                                     }
                                     .buttonStyle(.plain)
                                 }
@@ -980,15 +991,15 @@ struct GoalEditor: View {
                 }
 
                 Section {
-                    TextField("Co chceš dokázat?", text: $goal.title).font(.title3)
+                    TextField("Co chceš dokázat?", text: $goal.title, prompt: Theme.hint("Co chceš dokázat?")).font(.title3)
                         .onChange(of: goal.title) { _, title in
                             if !chosenByHand, let symbol = Goals.suggestedSymbol(for: title) { goal.symbol = symbol }
                         }
-                    TextField("Proč je to pro tebe důležité?", text: $goal.why, axis: .vertical)
+                    TextField("Proč je to pro tebe důležité?", text: $goal.why, prompt: Theme.hint("Proč je to pro tebe důležité?"), axis: .vertical)
                         .lineLimit(1...3)
                 }
 
-                Section("Vzhled") {
+                NemoSection("Vzhled") {
                     // No grid of icons (her wish): Nemo picks one from the goal's words.
                     // Tap the icon to choose another by hand.
                     Button { pickingSymbol = true } label: {
@@ -997,7 +1008,7 @@ struct GoalEditor: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(chosenByHand ? "Vlastní ikonka" : "Ikonku vybírá Nemo podle názvu")
                                     .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
-                                Text("Klepnutím ji změníš").font(.caption).foregroundStyle(.secondary)
+                                Text("Klepnutím ji změníš").font(.caption).foregroundStyle(Theme.muted)
                             }
                             Spacer()
                         }
@@ -1036,9 +1047,9 @@ struct GoalEditor: View {
                         ForEach(Goal.Cadence.allCases, id: \.self) { Text($0.czech).tag($0) }
                     }
                 } header: {
-                    Text("Období")
+                    Text("Období").foregroundStyle(Theme.muted)
                 } footer: {
-                    Text("\(goal.periodLabel). Nemo se zeptá, jak to jde, \(goal.cadence == .weekly ? "jednou týdně" : "jednou měsíčně"); žádné denní odškrtávání.")
+                    Text("\(goal.periodLabel). Nemo se zeptá, jak to jde, \(goal.cadence == .weekly ? "jednou týdně" : "jednou měsíčně"); žádné denní odškrtávání.").foregroundStyle(Theme.muted)
                 }
 
                 Section {
@@ -1050,15 +1061,15 @@ struct GoalEditor: View {
                     case .target:
                         HStack {
                             Text("Cíl")
-                            TextField("12", value: $goal.target, format: .number.locale(CzechFormat.locale))
+                            TextField("12", value: $goal.target, format: .number.locale(CzechFormat.locale), prompt: Theme.hint("12"))
                                 .keyboardType(.decimalPad)
                                 .multilineTextAlignment(.trailing)
-                            TextField("jednotka", text: $goal.unit)
+                            TextField("jednotka", text: $goal.unit, prompt: Theme.hint("jednotka"))
                                 .frame(maxWidth: 110)
                         }
                         HStack {
                             Text("Začínám na")
-                            TextField("0", value: $goal.startValue, format: .number.locale(CzechFormat.locale))
+                            TextField("0", value: $goal.startValue, format: .number.locale(CzechFormat.locale), prompt: Theme.hint("0"))
                                 .keyboardType(.decimalPad)
                                 .multilineTextAlignment(.trailing)
                         }
@@ -1068,7 +1079,7 @@ struct GoalEditor: View {
                     if goal.measure == .milestones {
                         ForEach($goal.milestones) { $step in
                             HStack(spacing: 10) {
-                                TextField("Krok", text: $step.title)
+                                TextField("Krok", text: $step.title, prompt: Theme.hint("Krok"))
                                 if !step.isDone {
                                     StepDateButton(due: step.dueOn, color: goal.color) { dating = step }
                                 }
@@ -1077,16 +1088,16 @@ struct GoalEditor: View {
                         .onDelete { goal.milestones.remove(atOffsets: $0) }
                         .onMove { goal.milestones.move(fromOffsets: $0, toOffset: $1) }
                         HStack {
-                            TextField("Přidat krok", text: $newStep)
+                            TextField("Přidat krok", text: $newStep, prompt: Theme.hint("Přidat krok"))
                                 .onSubmit(addStep)
                             Button(action: addStep) { Image(systemName: "plus.circle.fill") }
                                 .disabled(newStep.trimmingCharacters(in: .whitespaces).isEmpty)
                         }
                     }
                 } header: {
-                    Text("Jak měřit")
+                    Text("Jak měřit").foregroundStyle(Theme.muted)
                 } footer: {
-                    Text(measureFooter)
+                    Text(measureFooter).foregroundStyle(Theme.muted)
                 }
 
                 if store.members.count > 1 {
@@ -1094,7 +1105,7 @@ struct GoalEditor: View {
                         Toggle("Sdílet s domácností", isOn: $goal.shared)
                     } footer: {
                         Text(goal.shared ? "Cíl uvidí a check-in můžou udělat všichni v domácnosti."
-                                         : "Cíl vidíš jen ty.")
+                                         : "Cíl vidíš jen ty.").foregroundStyle(Theme.muted)
                     }
                 }
             }

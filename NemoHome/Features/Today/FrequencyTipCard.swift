@@ -16,7 +16,7 @@ struct FrequencyTipCard: View {
                 .font(.body.weight(.medium))
             Text(suggestion.czechReason)
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.muted)
             HStack {
                 Button {
                     withAnimation { store.applyFrequency(suggestion) }
@@ -32,7 +32,7 @@ struct FrequencyTipCard: View {
                 } label: {
                     Text("Nechat \(suggestion.current.czech.lowercased())")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                         .padding(.horizontal, 12).padding(.vertical, 6)
                 }
                 .buttonStyle(.plain)

@@ -80,7 +80,7 @@ struct GoalSymbolPicker: View {
                         }
                     }
                     if shown.isEmpty {
-                        Text("Nic takového jsem nenašel.").foregroundStyle(.secondary)
+                        Text("Nic takového jsem nenašel.").foregroundStyle(Theme.muted)
                     }
                 }
                 .padding()

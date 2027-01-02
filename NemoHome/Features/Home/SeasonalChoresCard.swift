@@ -15,7 +15,7 @@ struct SeasonalChoresCard: View {
                     SectionHeader(title: "Sezónní úkoly", symbol: "leaf.arrow.triangle.circlepath", color: Theme.home)
                     Text("Jednou za rok, vždy ve stejném měsíci. Plus je přidá do domácnosti.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                     ForEach(expanded ? chores : Array(chores.prefix(4))) { chore in
                         HStack(spacing: 10) {
                             Image(systemName: chore.symbol)
@@ -27,7 +27,7 @@ struct SeasonalChoresCard: View {
                                 Text(chore.title).font(.subheadline)
                                 Text("Každý rok \(chore.czechMonth) · příště \(CzechFormat.shortDate(chore.nextDate(after: store.today)))")
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Theme.muted)
                             }
                             Spacer()
                             Button {
@@ -74,11 +74,11 @@ struct SeasonalChoreSheet: View {
                             Text(chore.title).font(.headline)
                             Text("Každý rok \(chore.czechMonth) · příště \(CzechFormat.shortDate(chore.nextDate(after: store.today)))")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Theme.muted)
                         }
                     }
                 }
-                Section("Místnost") {
+                NemoSection("Místnost") {
                     Picker("Místnost", selection: $roomID) {
                         Text("Bez místnosti").tag(UUID?.none)
                         ForEach(store.sortedRooms) { Label($0.name, systemImage: $0.symbolName).tag(UUID?.some($0.id)) }
@@ -98,9 +98,9 @@ struct SeasonalChoreSheet: View {
                         }
                     }
                 } header: {
-                    Text("Má na starosti")
+                    Text("Má na starosti").foregroundStyle(Theme.muted)
                 } footer: {
-                    Text("Můžeš vybrat i více lidí.")
+                    Text("Můžeš vybrat i více lidí.").foregroundStyle(Theme.muted)
                 }
             }
             .navigationTitle("Sezónní úkol")

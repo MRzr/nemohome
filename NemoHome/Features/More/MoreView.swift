@@ -29,7 +29,7 @@ struct MoreView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Nastavení").font(.headline)
                                 Text("Profil, domácnost, upozornění, funkce")
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(.caption).foregroundStyle(Theme.muted)
                             }
                             Spacer()
                             Chevron()
@@ -131,7 +131,7 @@ private struct MoreRow: View {
             MoreIcon(symbol: symbol, color: color)
             Text(title)
             Spacer()
-            if let detail { Text(detail).foregroundStyle(.secondary) }
+            if let detail { Text(detail).foregroundStyle(Theme.muted) }
             Chevron()
         }
         .frame(minHeight: Theme.rowHeight)

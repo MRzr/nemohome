@@ -159,7 +159,7 @@ struct TaskRow: View {
                     VStack(alignment: .leading, spacing: 5) {
                         Text(store.title(of: occurrence))
                             .strikethrough(closed)
-                            .foregroundStyle(closed ? .secondary : .primary)
+                            .foregroundStyle(closed ? Theme.muted : Theme.text)
                         if !chips.isEmpty {
                             HStack(spacing: 6) {
                                 ForEach(chips.indices, id: \.self) { i in chips[i] }
@@ -175,18 +175,18 @@ struct TaskRow: View {
         .swipeActions(edge: .leading) {
             if occurrence.isOpen {
                 Button { store.complete(occurrence) } label: { Label("Splněno", systemImage: "checkmark") }
-                    .tint(Theme.done)
+                    .tint(Theme.done.underWhite)
             } else {
                 Button { store.reopen(occurrence) } label: { Label("Vrátit", systemImage: "arrow.uturn.backward") }
-                    .tint(.gray)
+                    .tint(Theme.skipped.underWhite)
             }
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             if occurrence.isOpen {
                 Button { store.postponeToTomorrow(occurrence) } label: { Label("Na zítra", systemImage: "sunrise") }
-                    .tint(Theme.postponed)
+                    .tint(Theme.postponed.underWhite)
                 Button { store.skip(occurrence) } label: { Label("Přeskočit", systemImage: "forward.end") }
-                    .tint(Theme.skipped)
+                    .tint(Theme.skipped.underWhite)
             }
         }
         .modifier(TaskActions(occurrence: occurrence, pickingDate: $pickingDate))
@@ -266,7 +266,7 @@ struct HabitRow: View {
                     VStack(alignment: .leading, spacing: 5) {
                         Text(habit.name)
                             .strikethrough(closed)
-                            .foregroundStyle(closed ? .secondary : .primary)
+                            .foregroundStyle(closed ? Theme.muted : Theme.text)
                         HStack(spacing: 6) {
                             Chip(text: habit.timesPerDay > 1 ? "Ráno i večer \(done)/2" : habit.timing.czech,
                                  symbol: habit.timing == .evening ? "moon.stars" : "sun.max", color: Theme.habit)
@@ -287,10 +287,10 @@ struct HabitRow: View {
             if canCheck && !closed {
                 if day == store.today {
                     Button { store.postponeHabit(habit) } label: { Label("Na zítra", systemImage: "sunrise") }
-                        .tint(Theme.postponed)
+                        .tint(Theme.postponed.underWhite)
                 }
                 Button { store.setHabit(habit, on: day, status: .skipped) } label: { Label("Přeskočit", systemImage: "forward.end") }
-                    .tint(Theme.skipped)
+                    .tint(Theme.skipped.underWhite)
             }
         }
         .swipeActions(edge: .leading) {
@@ -298,7 +298,7 @@ struct HabitRow: View {
                 Button { store.setHabit(habit, on: day, status: closed ? nil : .done) } label: {
                     Label(closed ? "Zrušit" : "Splněno", systemImage: closed ? "arrow.uturn.backward" : "checkmark")
                 }
-                .tint(closed ? .gray : Theme.done)
+                .tint((closed ? Theme.skipped : Theme.done).underWhite)
             }
         }
         .sheet(isPresented: $editing) { HabitFormView(existing: habit) }
