@@ -115,7 +115,9 @@ struct SceneFraming: Equatable {
     static let card = SceneFraming(height: 215, bottom: 430)
     /// Headers of the other tabs: Nemo under the clock and the buttons, the ground below him for the title.
     static func header(_ environment: SceneEnvironment, low: Bool) -> SceneFraming {
-        low ? SceneFraming(height: 135, bottom: nemoBottom(environment) + 40, enlarging: 1.06)
+        // The whole mountain, with its summit below the clock.
+        if environment == .fudzi, !low { return SceneFraming(height: 258, bottom: 378, enlarging: 1.06) }
+        return low ? SceneFraming(height: 135, bottom: nemoBottom(environment) + 40, enlarging: 1.06)
             : SceneFraming(height: 231, bottom: nemoBottom(environment) + 55, enlarging: 1.06)
     }
 
@@ -126,6 +128,7 @@ struct SceneFraming: Equatable {
         case .jezero: 352
         case .zatoka: 330
         case .jezirko: 338
+        case .fudzi: 326
         }
     }
 }

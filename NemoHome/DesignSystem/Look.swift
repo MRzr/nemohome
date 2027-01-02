@@ -4,7 +4,7 @@ import CoreText
 
 /// Where Nemo lives. Picked in Nastavení › Vzhled; every place has its own four times of day.
 enum SceneEnvironment: String, CaseIterable, Identifiable {
-    case zatoka, utes, jezirko, jezero
+    case zatoka, utes, jezirko, jezero, fudzi
     var id: String { rawValue }
 
     var title: String {
@@ -13,6 +13,7 @@ enum SceneEnvironment: String, CaseIterable, Identifiable {
         case .utes: return "Útes"
         case .jezirko: return "Jezírko"
         case .jezero: return "Horské jezero"
+        case .fudzi: return "Sakury pod Fudži"
         }
     }
 }
@@ -48,7 +49,8 @@ final class Look: @unchecked Sendable {
     /// Pale skies need dark text, the others white.
     var sceneNeedsDarkText: Bool {
         switch (environment, time) {
-        case (.zatoka, .rano), (.zatoka, .den), (.jezero, .rano), (.jezero, .den), (.jezirko, .rano): return true
+        case (.zatoka, .rano), (.zatoka, .den), (.jezero, .rano), (.jezero, .den), (.jezirko, .rano),
+             (.fudzi, .rano), (.fudzi, .den): return true
         default: return false
         }
     }
