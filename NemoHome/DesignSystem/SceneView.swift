@@ -15,7 +15,7 @@ struct SceneFile: Decodable, Sendable {
         var matrices: [[CGFloat]]?
         var opacities: [Double]?
         var nemo: Bool?
-        /// The moon and glows that must not repeat in the mirrored copies.
+        /// The lighthouse, the windmill and other things there should be only one of, even on the widest screen.
         var once: Bool?
         var children: [Node]?
 
@@ -41,30 +41,37 @@ struct SceneFile: Decodable, Sendable {
 final class LoadedScene: @unchecked Sendable {
     let file: SceneFile
     let image: CGImage
-    /// The sky from two scene widths to the left to two to the right, where the scene has a sun.
-    let sides: CGImage?
-    init(file: SceneFile, image: CGImage, sides: CGImage?) {
+    init(file: SceneFile, image: CGImage) {
         self.file = file
         self.image = image
-        self.sides = sides
     }
 }
 
-/// Reads and decodes scenes off the main thread; keeps the last one ready.
+/// Reads and decodes scenes off the main thread; keeps the last one (with its sides) ready.
 actor SceneLoader {
     static let shared = SceneLoader()
-    private var last: (name: String, scene: LoadedScene)?
+    private var kept: [String: LoadedScene] = [:]
 
     func scene(_ name: String) -> LoadedScene? {
-        if let last, last.name == name { return last.scene }
+        if let scene = kept[name] { return scene }
         guard let file = SceneFile.load(name),
               let path = Bundle.main.path(forResource: "scene-" + name, ofType: "webp"),
               let picture = UIImage(contentsOfFile: path),
               let image = (picture.preparingForDisplay() ?? picture).cgImage else { return nil }
-        let sides = Bundle.main.path(forResource: "sides-" + name, ofType: "webp").flatMap { UIImage(contentsOfFile: $0)?.cgImage }
-        let scene = LoadedScene(file: file, image: image, sides: sides)
-        last = (name, scene)
+        let scene = LoadedScene(file: file, image: image)
+        kept = kept.filter { Self.base($0.key) == Self.base(name) }
+        kept[name] = scene
         return scene
+    }
+
+    /// The landscape left and right of the scene, drawn for screens wider than the scene itself.
+    func sides(_ name: String) -> (left: LoadedScene, right: LoadedScene)? {
+        guard let left = scene(name + "-l"), let right = scene(name + "-r") else { return nil }
+        return (left, right)
+    }
+
+    private static func base(_ name: String) -> String {
+        name.hasSuffix("-l") || name.hasSuffix("-r") ? String(name.dropLast(2)) : name
     }
 }
 
@@ -99,7 +106,7 @@ struct SceneFraming: Equatable {
     /// How much of its height is visible, and where the visible part ends.
     let height: CGFloat
     let bottom: CGFloat
-    /// How much it may grow to fill a slightly wider view, instead of adding mirrored copies.
+    /// How much it may grow to fill a slightly wider view, instead of adding the landscape at the sides.
     var enlarging: CGFloat = 1.25
 
     /// Dnes: nearly all of it, with the sky for the greeting.
@@ -124,13 +131,13 @@ struct SceneFraming: Equatable {
 }
 
 final class SceneUIView: UIView {
-    /// Holds the scene and, on wide screens, its mirrored copies (without Nemo) at the sides.
+    /// Holds the scene (0) and, on wide screens, the landscape to the left (-1, -2…) and right (1, 2…).
     private let stage = CALayer()
-    private var copies = 0...0
-    private var copyLayers: [(index: Int, scene: CALayer, sky: CALayer?)] = []
-    /// What is left out at both sides of every copy: the pieces end softly there.
+    private var parts = 0...0
+    private var partLayers: [(index: Int, layer: CALayer)] = []
+    /// What is left out at both sides of every part: the pieces end softly there.
     private static let trim: CGFloat = 1.5
-    /// From one copy to the next, in the drawing's points.
+    /// From one part to the next, in the drawing's points.
     private var pitch = SceneFile.size.width - 2 * trim
     var framing = SceneFraming.hero {
         didSet { if framing != oldValue { setNeedsLayout() } }
@@ -138,7 +145,9 @@ final class SceneUIView: UIView {
     private var shown: String?
     private var moving = true
     private var scene: LoadedScene?
+    private var sides: (left: LoadedScene, right: LoadedScene)?
     private var loading: Task<Void, Never>?
+    private var loadingSides: Task<Void, Never>?
     /// Holds Nemo's pieces, turning around his middle.
     private var nemo: CALayer?
     private var nemoPieces: [CALayer] = []
@@ -162,14 +171,14 @@ final class SceneUIView: UIView {
         let size = SceneFile.size
         var scale = bounds.height / framing.height
         let fitting = bounds.width / size.width
-        // A little too narrow: enlarge. Much too narrow (iPad, unfolded or turned iPhone): mirrored
-        // copies continue the landscape at the sides, so the sky and Nemo are never cut off.
+        // A little too narrow: enlarge. Much too narrow (iPad, unfolded or turned iPhone): the
+        // landscape goes on at the sides, so the sky and Nemo are never cut off.
         if fitting > scale && fitting < scale * framing.enlarging { scale = fitting }
         let width = size.width * scale
         var x = (bounds.width - width) / 2
         var left = 0, right = 0
         if width < bounds.width - 0.5 {
-            // Copies meet exactly between two pixels; anything else shows as a thin line.
+            // Parts meet exactly between two pixels; anything else shows as a thin line.
             let pixel = 1 / max(1, traitCollection.displayScale)
             let step = ((size.width - 2 * Self.trim) * scale / pixel).rounded() * pixel
             x = min(bounds.width - width, max(0, bounds.width * 0.62 - 245 * scale))
@@ -183,13 +192,14 @@ final class SceneUIView: UIView {
         CATransaction.setDisableActions(true)
         stage.setAffineTransform(CGAffineTransform(scaleX: scale, y: scale))
         stage.position = CGPoint(x: x, y: bounds.height - framing.bottom * scale)
-        if copies != -left...right {
-            copies = -left...right
+        if parts != -left...right {
+            parts = -left...right
             rebuild()
         } else {
-            placeCopies()
+            placeParts()
         }
         CATransaction.commit()
+        loadSidesIfNeeded()
     }
 
     override func didMoveToWindow() {
@@ -209,30 +219,47 @@ final class SceneUIView: UIView {
         shown = name
         self.moving = moving
         loading?.cancel()
+        loadingSides?.cancel()
+        loadingSides = nil
         loading = Task { [weak self] in
             let loaded = await SceneLoader.shared.scene(name)
+            var sides: (left: LoadedScene, right: LoadedScene)?
+            if let parts = self?.parts, parts.count > 1 { sides = await SceneLoader.shared.sides(name) }
             guard !Task.isCancelled, let self, self.shown == name, let loaded else { return }
             let fade = CATransition()
             fade.type = .fade
             fade.duration = self.scene == nil ? 0.25 : 0.8
             self.layer.add(fade, forKey: "scene")
             self.scene = loaded
+            self.sides = sides
+            self.rebuild()
+            self.loadSidesIfNeeded()
+        }
+    }
+
+    /// Only wide views need the sides: on a narrow phone they are never read.
+    private func loadSidesIfNeeded() {
+        guard parts.count > 1, scene != nil, sides == nil, loadingSides == nil, let name = shown else { return }
+        loadingSides = Task { [weak self] in
+            let sides = await SceneLoader.shared.sides(name)
+            guard !Task.isCancelled, let self, self.shown == name else { return }
+            self.loadingSides = nil
+            guard let sides else { return }
+            let fade = CATransition()
+            fade.type = .fade
+            fade.duration = 0.25
+            self.layer.add(fade, forKey: "scene")
+            self.sides = sides
             self.rebuild()
         }
     }
 
-    /// Puts the copies side by side, every other one mirrored, so the landscape goes on without a seam.
-    private func placeCopies() {
-        guard copyLayers.count > 1 else { return }
-        let height = SceneFile.size.height, all = SceneFile.size.width * 5
-        for (index, scene, sky) in copyLayers {
-            let x = Self.trim + CGFloat(index) * pitch
-            scene.bounds = CGRect(x: Self.trim, y: 0, width: pitch, height: height)
-            scene.position = CGPoint(x: index.isMultiple(of: 2) ? x : x + pitch, y: 0)
-            let shown = min(2, max(-2, index))
-            sky?.frame = CGRect(x: x, y: 0, width: pitch, height: height)
-            sky?.contentsRect = CGRect(x: (2 * SceneFile.size.width + Self.trim + CGFloat(shown) * pitch) / all, y: 0,
-                                       width: pitch / all, height: 1)
+    /// Side by side; every part is drawn so that it goes on exactly where its neighbour ends.
+    private func placeParts() {
+        guard partLayers.count > 1 else { return }
+        for (index, layer) in partLayers {
+            layer.bounds = CGRect(x: Self.trim, y: 0, width: pitch, height: SceneFile.size.height)
+            layer.position = CGPoint(x: Self.trim + CGFloat(index) * pitch, y: 0)
         }
     }
 
@@ -243,32 +270,21 @@ final class SceneUIView: UIView {
         stage.sublayers?.forEach { $0.removeFromSuperlayer() }
         nemo = nil
         nemoPieces = []
-        copyLayers = []
-        for index in copies {
-            let copy = CALayer()
-            copy.anchorPoint = .zero
-            copy.bounds = CGRect(origin: .zero, size: SceneFile.size)
+        partLayers = []
+        for index in parts {
+            guard let drawn = index == 0 ? scene : index < 0 ? sides?.left : sides?.right else { continue }
+            let part = CALayer()
+            part.anchorPoint = .zero
+            part.bounds = CGRect(origin: .zero, size: SceneFile.size)
             // Side by side, nothing may reach over into the neighbour.
-            copy.masksToBounds = copies.count > 1
-            if !index.isMultiple(of: 2) { copy.setAffineTransform(CGAffineTransform(scaleX: -1, y: 1)) }
-            var sideSky: CALayer?
-            var nodes = scene.file.nodes
-            if index != 0 {
-                nodes.removeAll { $0.once == true }
-                if let sides = scene.sides, !nodes.isEmpty {
-                    // Plain sky with the sun's rays instead of the first piece (sky and sun).
-                    nodes.removeFirst()
-                    let sky = CALayer()
-                    sky.contents = sides
-                    stage.addSublayer(sky)
-                    sideSky = sky
-                }
-            }
-            stage.addSublayer(copy)
-            copyLayers.append((index, copy, sideSky))
-            build(nodes, in: copy, scene: scene, insideNemo: false, withNemo: index == 0)
+            part.masksToBounds = parts.count > 1
+            // On the widest screens the side parts go round again, without the lighthouse and such.
+            let nodes = abs(index) > 1 ? drawn.file.nodes.filter { $0.once != true } : drawn.file.nodes
+            stage.addSublayer(part)
+            partLayers.append((index, part))
+            build(nodes, in: part, scene: drawn, insideNemo: false)
         }
-        placeCopies()
+        placeParts()
         CATransaction.commit()
         if isSick {
             isSick = false
@@ -276,7 +292,7 @@ final class SceneUIView: UIView {
         }
     }
 
-    private func build(_ nodes: [SceneFile.Node], in parent: CALayer, scene: LoadedScene, insideNemo: Bool, withNemo: Bool = true) {
+    private func build(_ nodes: [SceneFile.Node], in parent: CALayer, scene: LoadedScene, insideNemo: Bool) {
         let atlas = scene.file.atlas
         for node in nodes {
             if let src = node.src, src.count == 4, atlas.count == 2 {
@@ -289,7 +305,6 @@ final class SceneUIView: UIView {
                 if insideNemo { nemoPieces.append(piece) }
                 continue
             }
-            if !withNemo && node.nemo == true && !node.hasNemoInside { continue }
             let group = CALayer()
             group.anchorPoint = .zero
             group.bounds = CGRect(origin: .zero, size: SceneFile.size)
@@ -310,7 +325,7 @@ final class SceneUIView: UIView {
                 nemo = turning
                 build(children, in: turning, scene: scene, insideNemo: true)
             } else {
-                build(children, in: group, scene: scene, insideNemo: insideNemo, withNemo: withNemo)
+                build(children, in: group, scene: scene, insideNemo: insideNemo)
             }
         }
     }
