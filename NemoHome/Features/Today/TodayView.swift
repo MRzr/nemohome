@@ -650,7 +650,11 @@ struct SearchView: View {
                     Section("Věrnostní karty") {
                         ForEach(found.cards) { item in
                             Button { card = item } label: {
-                                Label(item.name, systemImage: "wallet.pass.fill").contentShape(Rectangle())
+                                HStack(spacing: 12) {
+                                    CardBadge(card: item, height: 36).frame(width: 56)
+                                    Text(item.name)
+                                }
+                                .contentShape(Rectangle())
                             }
                         }
                     }

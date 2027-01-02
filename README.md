@@ -19,6 +19,12 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.34.1 – Loga obchodů na věrnostních kartách
+
+- Karta ukazuje logo obchodu na velké bílé ploše. Logo se pozná podle názvu karty (`LoyaltyCard.store`), takže se doplní samo u nových i starých karet a nic se neukládá. Neznámý obchod má dál první písmeno.
+- Text na dlaždici i na celé obrazovce je tmavý nebo bílý podle toho, co se na barvě karty lépe čte.
+- Loga jsou v `Assets.xcassets/shop-*`. Nové se přidá skriptem `tools/shops/render.js` a klíčem `logo` v `LoyaltyStores`.
+
 ### Verze 0.34.0 – Předsevzetí: rozdělení, termíny, ohlédnutí
 
 - Roční číselný cíl se sám rozdělí na čtvrtletí, čtvrtletní na měsíce (`GoalSplit`). Nic se neukládá; co se nestihlo, se rozpočítá do zbytku, kdo je napřed, má zbytek lehčí.

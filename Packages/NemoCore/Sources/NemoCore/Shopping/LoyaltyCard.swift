@@ -78,6 +78,20 @@ public struct LoyaltyCard: Identifiable, Codable, Hashable, Sendable {
 
     public var kind: Category { category ?? .other }
 
+    /// The known shop behind the card's name: its logo shows on the tile without being stored anywhere.
+    public var store: LoyaltyStores.Store? { LoyaltyStores.store(named: name) }
+
+    /// Whether dark text reads better than white on the card's colour lightened by `white` (0…1).
+    public func needsDarkText(lightenedBy white: Double) -> Bool {
+        guard let rgb = UInt32(colorHex.replacingOccurrences(of: "#", with: ""), radix: 16) else { return false }
+        let parts = [rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255].map { byte -> Double in
+            let c = Double(byte) / 255 * (1 - white) + white
+            return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+        }
+        // Above this luminance black has the higher contrast.
+        return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2] > 0.18
+    }
+
     public var isSharedWithHousehold: Bool { shared != false }
 
     public init(id: UUID = UUID(), name: String, colorHex: String = "#5B8DEF", code: String? = nil,
@@ -127,23 +141,28 @@ public enum LoyaltyStores {
         public let name: String
         public let colorHex: String
         public let category: LoyaltyCard.Category
+        /// Words that give the shop away on a photo of its card.
         let keys: [String]
+        /// Short or common words that only count in the card's name, not in the text on a photo.
+        var nameKeys: [String] = []
+        /// The shop's logo in the app's assets ("shop-lidl"), when the app has one.
+        public var logo: String? = nil
     }
 
     public static let all: [Store] = [
         Store(name: "Albert", colorHex: "#00A0E2", category: .supermarket, keys: ["albert"]),
-        Store(name: "Lidl", colorHex: "#0050AA", category: .supermarket, keys: ["lidl"]),
-        Store(name: "Kaufland", colorHex: "#E10915", category: .supermarket, keys: ["kaufland"]),
+        Store(name: "Lidl", colorHex: "#0050AA", category: .supermarket, keys: ["lidl"], logo: "shop-lidl"),
+        Store(name: "Kaufland", colorHex: "#E10915", category: .supermarket, keys: ["kaufland"], logo: "shop-kaufland"),
         Store(name: "Billa", colorHex: "#FFD400", category: .supermarket, keys: ["billa"]),
-        Store(name: "Tesco", colorHex: "#00539F", category: .supermarket, keys: ["tesco", "clubcard"]),
-        Store(name: "Penny", colorHex: "#CD1414", category: .supermarket, keys: ["penny"]),
-        Store(name: "Globus", colorHex: "#E2001A", category: .supermarket, keys: ["globus"]),
-        Store(name: "dm", colorHex: "#002D72", category: .drugstore, keys: ["dm drogerie", "dm-drogerie", "active beauty"]),
-        Store(name: "Rossmann", colorHex: "#C3002F", category: .drugstore, keys: ["rossmann"]),
+        Store(name: "Tesco", colorHex: "#00539F", category: .supermarket, keys: ["tesco", "clubcard"], logo: "shop-tesco"),
+        Store(name: "Penny", colorHex: "#CD1414", category: .supermarket, keys: ["penny"], logo: "shop-penny"),
+        Store(name: "Globus", colorHex: "#E2001A", category: .supermarket, keys: ["globus"], logo: "shop-globus"),
+        Store(name: "dm", colorHex: "#002D72", category: .drugstore, keys: ["dm drogerie", "dm-drogerie", "active beauty"], nameKeys: ["dm"], logo: "shop-dm"),
+        Store(name: "Rossmann", colorHex: "#C3002F", category: .drugstore, keys: ["rossmann"], logo: "shop-rossmann"),
         Store(name: "Teta", colorHex: "#E4007C", category: .drugstore, keys: ["teta"]),
-        Store(name: "Dr.Max", colorHex: "#E30613", category: .pharmacy, keys: ["dr.max", "dr max", "drmax"]),
+        Store(name: "Dr.Max", colorHex: "#E30613", category: .pharmacy, keys: ["dr.max", "dr max", "drmax"], nameKeys: ["dr. max"]),
         Store(name: "Benu", colorHex: "#00A651", category: .pharmacy, keys: ["benu"]),
-        Store(name: "IKEA", colorHex: "#0058A3", category: .home, keys: ["ikea"]),
+        Store(name: "IKEA", colorHex: "#0058A3", category: .home, keys: ["ikea"], logo: "shop-ikea"),
         Store(name: "Decathlon", colorHex: "#0082C3", category: .other, keys: ["decathlon"]),
         Store(name: "Hornbach", colorHex: "#F7A600", category: .home, keys: ["hornbach"]),
         Store(name: "OBI", colorHex: "#FF7E21", category: .home, keys: ["obi"]),
@@ -153,29 +172,47 @@ public enum LoyaltyStores {
         Store(name: "Sephora", colorHex: "#000000", category: .fashion, keys: ["sephora"]),
         Store(name: "Notino", colorHex: "#1D1D1B", category: .fashion, keys: ["notino"]),
         Store(name: "Douglas", colorHex: "#9BDCD2", category: .fashion, keys: ["douglas"]),
-        Store(name: "Rohlik", colorHex: "#4CAF50", category: .supermarket, keys: ["rohlik"]),
+        Store(name: "Rohlik", colorHex: "#4CAF50", category: .supermarket, keys: ["rohlik"], nameKeys: ["rohlik.cz"]),
         Store(name: "Makro", colorHex: "#003D7C", category: .supermarket, keys: ["makro"]),
         Store(name: "Coop", colorHex: "#E2001A", category: .supermarket, keys: ["coop"]),
-        Store(name: "Flying Tiger", colorHex: "#E2001A", category: .home, keys: ["flying tiger"]),
-        Store(name: "H&M", colorHex: "#E50010", category: .fashion, keys: ["h&m"]),
+        Store(name: "Flying Tiger", colorHex: "#E2001A", category: .home, keys: ["flying tiger"], nameKeys: ["tiger"]),
+        Store(name: "H&M", colorHex: "#E50010", category: .fashion, keys: ["h&m"], nameKeys: ["hm", "h & m"], logo: "shop-hm"),
         Store(name: "CCC", colorHex: "#E30613", category: .fashion, keys: ["ccc"]),
         Store(name: "Tescoma", colorHex: "#E2001A", category: .home, keys: ["tescoma"]),
         Store(name: "Pilulka", colorHex: "#00A99D", category: .pharmacy, keys: ["pilulka"]),
+        Store(name: "JYSK", colorHex: "#143C8A", category: .home, keys: ["jysk"]),
+        Store(name: "Action", colorHex: "#0071CE", category: .home, keys: [], nameKeys: ["action"]),
+        Store(name: "Alza", colorHex: "#1E5A0F", category: .other, keys: ["alza", "alza.cz"]),
+        Store(name: "C&A", colorHex: "#0A3C8C", category: .fashion, keys: ["c&a"]),
+        Store(name: "Deichmann", colorHex: "#00754A", category: .fashion, keys: ["deichmann"]),
+        Store(name: "New Yorker", colorHex: "#1D1D1B", category: .fashion, keys: ["new yorker"]),
+        Store(name: "Yves Rocher", colorHex: "#00694B", category: .fashion, keys: ["yves rocher"]),
+        Store(name: "Intersport", colorHex: "#004B93", category: .fashion, keys: ["intersport"]),
     ]
 
     /// The shop whose name appears in the recognised text (whole words only), else nil.
     public static func guess(in texts: [String]) -> Store? {
-        let words = " " + texts.joined(separator: " ")
+        let words = searchable(texts.joined(separator: " "))
+        return all.first { store in store.keys.contains { words.contains(" " + $0 + " ") } }
+    }
+
+    /// The shop a card with this name belongs to ("Lidl Plus" → Lidl, "dm" → dm).
+    public static func store(named name: String) -> Store? {
+        let words = searchable(name)
+        return guess(in: [name]) ?? all.first { store in store.nameKeys.contains { words.contains(" " + $0 + " ") } }
+    }
+
+    private static func searchable(_ text: String) -> String {
+        " " + text
             .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "cs_CZ"))
             .lowercased()
             .map { $0.isLetter || $0.isNumber || "&.-".contains($0) ? $0 : " " }
             .reduce(into: "") { $0.append($1) } + " "
-        return all.first { store in store.keys.contains { words.contains(" " + $0 + " ") } }
     }
 
     /// A pleasant colour for a shop we don't know, stable for its name.
     public static func color(for name: String) -> String {
-        if let store = guess(in: [name]) { return store.colorHex }
+        if let store = store(named: name) { return store.colorHex }
         let palette = ["#5B8DEF", "#F06292", "#4DB6AC", "#FFB74D", "#9575CD", "#81C784", "#E57373", "#64B5F6"]
         let sum = name.unicodeScalars.reduce(0) { $0 + Int($1.value) }
         return palette[sum % palette.count]

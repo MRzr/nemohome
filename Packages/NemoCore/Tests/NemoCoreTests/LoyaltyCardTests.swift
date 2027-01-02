@@ -21,6 +21,34 @@ final class LoyaltyCardTests: XCTestCase {
         XCTAssertEqual(LoyaltyStores.color(for: "Lidl Plus"), "#0050AA")
     }
 
+    func testCardFindsItsShopByName() {
+        XCTAssertEqual(LoyaltyCard(name: "Lidl Plus").store?.name, "Lidl")
+        XCTAssertEqual(LoyaltyCard(name: "DM").store?.name, "dm")
+        XCTAssertEqual(LoyaltyCard(name: "Dr. Max").store?.name, "Dr.Max")
+        XCTAssertEqual(LoyaltyCard(name: "Rohlík").store?.name, "Rohlik")
+        XCTAssertEqual(LoyaltyCard(name: "Action").store?.name, "Action")
+        XCTAssertNil(LoyaltyCard(name: "Květinářství Růža").store)
+        XCTAssertNil(LoyaltyStores.guess(in: ["Call to action", "500 dm"]), "common words on a photo are not a shop")
+    }
+
+    /// A logo named in the list but missing in the app would leave an empty white plate.
+    func testEveryLogoIsInTheApp() {
+        var repo = URL(fileURLWithPath: #filePath)
+        for _ in 0..<5 { repo.deleteLastPathComponent() }
+        let assets = repo.appendingPathComponent("NemoHome/Resources/Assets.xcassets")
+        let logos = LoyaltyStores.all.compactMap(\.logo)
+        XCTAssertFalse(logos.isEmpty)
+        for logo in logos {
+            let file = assets.appendingPathComponent("\(logo).imageset/logo.png")
+            XCTAssertTrue(FileManager.default.fileExists(atPath: file.path), "\(logo) is missing")
+        }
+    }
+
+    func testTextOnTheCardColourStaysReadable() {
+        XCTAssertTrue(LoyaltyCard(name: "Billa", colorHex: "#FFD400").needsDarkText(lightenedBy: 0.28))
+        XCTAssertFalse(LoyaltyCard(name: "Sephora", colorHex: "#000000").needsDarkText(lightenedBy: 0.28))
+    }
+
     func testCanDrawCode() {
         XCTAssertTrue(LoyaltyCard(name: "A", code: "4006381333931", symbology: .ean13).canDrawCode)
         XCTAssertFalse(LoyaltyCard(name: "A", code: "123", symbology: .ean13).canDrawCode)
