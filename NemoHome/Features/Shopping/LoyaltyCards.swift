@@ -144,7 +144,7 @@ struct LoyaltyCardsSection: View {
             }
             .padding(.horizontal, 12).padding(.vertical, 7)
             .foregroundStyle(selected ? .white : .primary)
-            .background(selected ? AnyShapeStyle(Theme.brand.gradient) : AnyShapeStyle(Theme.card), in: Capsule())
+            .glass(selected ? AnyShapeStyle(Theme.brand.gradient) : AnyShapeStyle(Theme.card), in: Capsule(), solid: selected ? 1 : 0.82)
         }
         .buttonStyle(.plain)
     }

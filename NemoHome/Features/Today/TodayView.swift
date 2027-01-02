@@ -232,7 +232,7 @@ struct TodayView: View {
                 }
                 .font(.footnote.weight(.medium))
                 .padding(.horizontal, 14).frame(minHeight: 36)
-                .background(Theme.card, in: Capsule())
+                .glass(Theme.card, in: Capsule(), lift: false)
                 .foregroundStyle(Theme.text)
             }
             .accessibilityLabel("Řazení")
@@ -258,7 +258,7 @@ struct TodayView: View {
                 .font(.footnote.weight(.medium))
                 .lineLimit(1)
                 .padding(.horizontal, 14).frame(minHeight: 36)
-                .background(on ? Theme.selected : Theme.card, in: Capsule())
+                .glass(on ? Theme.selected : Theme.card, in: Capsule(), solid: on ? 1 : 0.82, lift: false)
                 .foregroundStyle(on ? Theme.onSelected : Theme.text)
         }
         .buttonStyle(.plain)
@@ -374,7 +374,8 @@ struct TodayView: View {
                     .accessibilityAddTraits(.isHeader)
                 dayLine(.leading)
                     .padding(.bottom, 12)
-                SceneView(environment: Look.shared.environment, time: Look.shared.time, pokes: nemo.pokes, isSick: nemo.isSick)
+                SceneView(environment: Look.shared.environment, time: Look.shared.time, pokes: nemo.pokes, isSick: nemo.isSick,
+                          framing: .card)
                     .frame(height: UIDevice.current.userInterfaceIdiom == .pad ? 340 : 190)
                     .clipShape(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
                     .contentShape(Rectangle())
@@ -428,8 +429,8 @@ struct TodayView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 34, style: .continuous))
-            .shadow(color: .black.opacity(0.14), radius: 12, y: 6)
+            // Lies partly over the scene, so it lets less through.
+            .glass(Theme.card, in: RoundedRectangle(cornerRadius: 34, style: .continuous), solid: 0.92)
     }
 
     @ViewBuilder private var counts: some View {

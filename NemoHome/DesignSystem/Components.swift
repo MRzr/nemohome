@@ -10,8 +10,7 @@ struct Card<Content: View>: View {
         VStack(alignment: .leading, spacing: 0) { content }
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
-            .softShadow()
+            .glass(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
     }
 }
 
@@ -259,24 +258,10 @@ extension View {
         case .bottom: EdgeInsets()
         case .single: EdgeInsets(top: 14, leading: 18, bottom: 14, trailing: 18)
         }
-        let top: CGFloat = part == .title || part == .single ? Theme.corner : 0
-        let bottom: CGFloat = part == .bottom || part == .single ? Theme.corner : 0
         return self
             .listRowSeparator(.hidden)
             .listRowInsets(insets)
-            .listRowBackground(
-                ZStack {
-                    UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: bottom,
-                                           bottomTrailingRadius: bottom, topTrailingRadius: top, style: .continuous)
-                        .fill(Theme.card)
-                    if part == .row {
-                        RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous)
-                            .fill(Theme.inset)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 3)
-                    }
-                }
-            )
+            .listRowBackground(CardRowBackground(part: part))
     }
 }
 
@@ -304,8 +289,11 @@ extension CardTitle where Trailing == EmptyView {
 
 /// The closing row of a card.
 struct CardBottom: View {
+    /// As high as its corners are round.
+    static let height: CGFloat = 18
+
     var body: some View {
-        Color.clear.frame(height: 10).cardRow(.bottom).accessibilityHidden(true)
+        Color.clear.frame(height: Self.height).cardRow(.bottom).accessibilityHidden(true)
     }
 }
 

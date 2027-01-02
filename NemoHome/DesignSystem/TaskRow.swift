@@ -261,6 +261,8 @@ struct HabitCard: View {
                 .accessibilityLabel(status == .done ? "Zrušit splnění \(habit.name)" : "Splnit \(habit.name)")
                 Spacer(minLength: 0)
                 HabitIcon(icon: habit.emoji, color: Theme.text.opacity(0.75), font: .title3)
+                    .frame(width: 40, height: 40)
+                    .glass(Theme.card, in: Circle(), solid: 0.5)
                     .accessibilityHidden(true)
             }
             Spacer(minLength: 0)
@@ -277,7 +279,7 @@ struct HabitCard: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, minHeight: isWide ? 104 : 138, alignment: .topLeading)
-        .background(Theme.habitGradient(colorIndex), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .glass(Theme.habitGradient(colorIndex), in: RoundedRectangle(cornerRadius: 24, style: .continuous), solid: 1)
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 24, style: .continuous))
         .onTapGesture { editing = true }

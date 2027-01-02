@@ -92,8 +92,8 @@ struct RootView: View {
                         .symbolEffect(.bounce, value: quickAdd)
                         .foregroundStyle(Theme.ink)
                         .frame(width: 58, height: 58)
-                        .background(Theme.peach, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                        .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
+                        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        .glassButton(Theme.peach, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                 }
                 .accessibilityLabel("Přidat")
                 .padding(.trailing, 20)

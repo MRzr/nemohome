@@ -62,7 +62,7 @@ struct SceneSettingsView: View {
                                 .font(.footnote.weight(.bold))
                                 .foregroundStyle(Theme.accent)
                                 .frame(width: 28, height: 28)
-                                .background(Theme.card, in: Circle())
+                                .glass(Theme.card, in: Circle())
                                 .padding(10)
                         }
                     }

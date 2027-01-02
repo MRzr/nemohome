@@ -189,7 +189,7 @@ struct RoomTile: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, minHeight: 110, alignment: .topLeading)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+        .glass(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }
@@ -480,6 +480,14 @@ struct MembersView: View {
             .filter { $0.isOpen && !$0.isUndated }
             .sorted { $0.effectiveDate < $1.effectiveDate }
         List {
+            Section {
+                Text("Co je dnes potřeba a kdo to má na starosti")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.muted)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 6, bottom: 0, trailing: 6))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+            }
             if let fish = store.fishForMe.first {
                 Section {
                     ReceivedFishRow(nudge: fish).cardRow(.single)
@@ -489,38 +497,38 @@ struct MembersView: View {
                 guard let task = store.task(for: $0) else { return false }
                 return task.kind == .home && task.assigneeIDs.isEmpty
             }, today: today) {
-                HStack(spacing: 8) {
-                    Image(systemName: "square.grid.2x2").foregroundStyle(Theme.accent)
-                    Text("Kdokoli").font(.serif(26)).foregroundStyle(Theme.text)
-                }
+                Image(systemName: "person.2.fill")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.accent)
+                    .frame(width: 36, height: 36)
+                    .background(Theme.inset, in: Circle())
+                Text("Kdokoli").font(.serif(26)).foregroundStyle(Theme.text)
             }
             ForEach(orderedMembers) { member in
                 memberSection(key: member.id, tasks: open.filter { store.task(for: $0)?.isAssigned(to: member.id) == true },
                               today: today) {
-                    HStack(spacing: 8) {
-                        MemberAvatar(member: member, size: 26)
-                        Text(member.displayName + (store.isMe(member) ? " (ty)" : "")).font(.serif(26)).foregroundStyle(Theme.text)
-                        if !store.isMe(member) {
-                            Spacer()
-                            FishMenu(member: member)
-                        }
-                    }
+                    MemberAvatar(member: member, size: 36)
+                    Text(member.displayName + (store.isMe(member) ? " (ty)" : "")).font(.serif(26)).foregroundStyle(Theme.text)
+                    if !store.isMe(member) { FishMenu(member: member) }
                 }
             }
             Section {
                 // Buttons + navigationDestination: a plain NavigationLink here didn't react to taps.
-                if occasionsOn {
-                    Button { showOccasions = true } label: {
-                        LinkRow(title: "Narozeniny a výročí", symbol: "gift").frame(minHeight: 38)
+                HStack(spacing: 10) {
+                    if occasionsOn {
+                        Button { showOccasions = true } label: { LinkTile(title: "Narozeniny a výročí", symbol: "gift") }
                     }
+                    Button { showInvite = true } label: { LinkTile(title: "Pozvat do domácnosti", symbol: "person.badge.plus") }
                 }
-                Button { showInvite = true } label: {
-                    LinkRow(title: "Pozvat do domácnosti", symbol: "person.badge.plus").frame(minHeight: 38)
-                }
+                .buttonStyle(.plain)
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
             }
-            .listRowBackground(Theme.card)
         }
-        .contentMargins(.bottom, 90, for: .scrollContent)
+        .contentMargins(.top, 4, for: .scrollContent)
+        // Enough to scroll the last row clear of the tab bar and the + button.
+        .contentMargins(.bottom, 130, for: .scrollContent)
         .nemoListStyle(background: ownBackground, rowHeight: 8)
         .listSectionSpacing(14)
         .navigationDestination(isPresented: $showOccasions) { OccasionsView() }
@@ -528,17 +536,20 @@ struct MembersView: View {
     }
 }
 
-/// A list row that looks like a NavigationLink (label + chevron) but is a plain button.
-private struct LinkRow: View {
+/// A small glass button at the end of the page.
+private struct LinkTile: View {
     let title: String
     let symbol: String
 
     var body: some View {
-        HStack {
-            Label(title, systemImage: symbol).foregroundStyle(.primary)
-            Spacer()
-            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+        HStack(spacing: 8) {
+            Image(systemName: symbol).foregroundStyle(Theme.accent)
+            Text(title).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
         }
+        .font(.subheadline)
+        .padding(.horizontal, 10)
+        .frame(maxWidth: .infinity, minHeight: 56)
+        .glass(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .contentShape(Rectangle())
     }
 }
@@ -550,30 +561,52 @@ extension MembersView {
         let todays = tasks.filter { $0.effectiveDate <= today }
         let future = tasks.filter { $0.effectiveDate > today }
         let expanded = showingFuture.contains(key)
+        // One line per person; only real tasks take more room.
         Section {
-            header().frame(maxWidth: .infinity, alignment: .leading).cardRow(.title)
-            if todays.isEmpty {
-                EmptyHint(text: "Dnes nic 🎉", symbol: "sun.max").frame(minHeight: 38).cardRow(.row)
-            }
-            ForEach(todays) { TaskRow(occurrence: $0, showDate: $0.effectiveDate != today).frame(minHeight: 38).cardRow(.row) }
-            if expanded {
-                ForEach(future) { TaskRow(occurrence: $0, showDate: true).frame(minHeight: 38).cardRow(.row) }
-                if future.isEmpty { EmptyHint(text: "Ani v dalších dnech nic není").frame(minHeight: 38).cardRow(.row) }
-            }
-            if todays.isEmpty || expanded {
+            HStack(spacing: 10) {
+                header()
+                Spacer(minLength: 4)
+                if !todays.isEmpty {
+                    Text("\(todays.count)")
+                        .font(.footnote.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(Theme.onSelected)
+                        .frame(minWidth: 26, minHeight: 26)
+                        .background(Theme.selected, in: Capsule())
+                        .accessibilityLabel(Czech.count(todays.count, "úkol dnes", "úkoly dnes", "úkolů dnes"))
+                } else {
+                    Text("Dnes volno").font(.subheadline).foregroundStyle(Theme.muted).lineLimit(1)
+                }
                 Button {
                     withAnimation {
                         if expanded { showingFuture.remove(key) } else { showingFuture.insert(key) }
                     }
                 } label: {
-                    Label(expanded ? "Skrýt budoucí úkoly" : "Zobrazit budoucí úkoly?",
-                          systemImage: expanded ? "chevron.up" : "calendar.badge.clock")
-                        .font(.subheadline)
-                        .frame(minHeight: 32)
+                    HStack(spacing: 4) {
+                        Image(systemName: "calendar")
+                        Image(systemName: "chevron.down")
+                            .font(.caption2.weight(.bold))
+                            .rotationEffect(.degrees(expanded ? 180 : 0))
+                    }
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.accent)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 36)
+                    .glass(Theme.card, in: Capsule(), lift: false)
+                    .contentShape(Capsule())
                 }
-                .cardRow(.plain)
+                .buttonStyle(.plain)
+                .accessibilityLabel(expanded ? "Skrýt další dny" : "Zobrazit další dny")
             }
-            CardBottom()
+            .cardRow(todays.isEmpty && !expanded ? .single : .title)
+            if !todays.isEmpty || expanded {
+                ForEach(todays) { TaskRow(occurrence: $0, showDate: $0.effectiveDate != today).frame(minHeight: 38).cardRow(.row) }
+                if expanded {
+                    Text("Další dny").font(.footnote.weight(.semibold)).foregroundStyle(Theme.muted).cardRow(.plain)
+                    ForEach(future) { TaskRow(occurrence: $0, showDate: true).frame(minHeight: 38).cardRow(.row) }
+                    if future.isEmpty { EmptyHint(text: "Ani v dalších dnech nic není").frame(minHeight: 38).cardRow(.row) }
+                }
+                CardBottom()
+            }
         }
     }
 }
