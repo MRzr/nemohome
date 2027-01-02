@@ -94,6 +94,26 @@ final class PlannerTests: XCTestCase {
         XCTAssertTrue(planner.occurrences.isEmpty)
     }
 
+    /// "Zpět" after "Odložit" puts back the planner from before it: nothing of the move may stay stored.
+    func testUndoingPostponeLeavesNoTrace() throws {
+        let sample = SampleData.make(today: LocalDate(2027, 1, 2))
+        var state = NemoState(planner: sample.planner, household: sample.household, members: sample.members,
+                              rooms: sample.rooms, categories: sample.categories,
+                              notificationSettings: NotificationSettings())
+        let before = state.planner
+        let stored = try RecordCodec.records(from: state)
+        let occ = try XCTUnwrap(state.planner.overdueOccurrences(today: LocalDate(2027, 1, 2)).first)
+        try state.planner.postpone(occ.id, to: LocalDate(2027, 1, 5), by: me, now: now)
+        let moved = try RecordCodec.records(from: state)
+        XCTAssertFalse(RecordCodec.changes(from: stored, to: moved).upserts.isEmpty)
+        state.planner = before
+        let undone = try RecordCodec.records(from: state)
+        XCTAssertTrue(RecordCodec.changes(from: stored, to: undone).upserts.isEmpty)
+        XCTAssertTrue(RecordCodec.changes(from: stored, to: undone).deletions.isEmpty)
+        XCTAssertEqual(state.planner.occurrence(occ.id)?.effectiveDate, occ.effectiveDate)
+        XCTAssertEqual(state.planner.occurrence(occ.id)?.postponeCount, 0)
+    }
+
     func testDuplicate() throws {
         var planner = Planner()
         let (task, _) = makeWeeklyChore(&planner)

@@ -568,9 +568,8 @@ extension MembersView {
                         .background(Theme.selected, in: Capsule())
                         .accessibilityLabel(Czech.count(todays.count, "úkol dnes", "úkoly dnes", "úkolů dnes"))
                 } else {
-                    // Shorter, or nothing at all, before it would cut off the name or end in dots.
+                    // The same word for everyone; nothing at all before it would cut off the name or end in dots.
                     ViewThatFits(in: .horizontal) {
-                        Text("Dnes volno")
                         Text("Volno")
                         Color.clear.frame(width: 0, height: 0)
                     }

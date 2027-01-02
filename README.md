@@ -19,6 +19,13 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.36.2 – Sakury bez opakování, odložení jen dopředu
+
+- Sakury pod Fudži mají po stranách vlastní věci (kapří praporce, ostrůvek s borovicí, plachetnice, slunečník s lavicí), pagoda, brána torii i čajovna jsou jen jednou. Nemo skáče níž, aby nepřelétl kartu s datem.
+- „Odložit na datum“ a přetažení v kalendáři nabízí jen dnešek a pozdější dny. Přesun na stejný den nic nehlásí.
+- Scéna se po spuštění načítá hned při startu aplikace a díly se čtou najednou. Časy jsou v logu (kategorie `scene`).
+- Domov › Členové: u všech stejné „Volno“.
+
 ### Verze 0.36.1 – Hodiny nad otevřenou stránkou
 
 - Na otevřeném Duu zůstávaly hodiny a Wi-Fi bílé i nad světlou stránkou otevřenou přes celý displej. Teď se barva řídí tím, co je pod nimi: každá stránka s `SeaBackground` to ohlásí a věrnostní karta má barvu podle sebe (`clockOverPage`).

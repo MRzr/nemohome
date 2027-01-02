@@ -19,7 +19,8 @@ struct TaskActions: ViewModifier {
         content
             .contextMenu { menu }
             .sheet(isPresented: $pickingDate) {
-                DatePickSheet(title: "Odložit na", initial: max(store.today, occurrence.effectiveDate).adding(days: 1)) {
+                DatePickSheet(title: "Odložit na", initial: max(store.today, occurrence.effectiveDate).adding(days: 1),
+                              earliest: store.today) {
                     store.postpone(occurrence, to: $0)
                 }
             }

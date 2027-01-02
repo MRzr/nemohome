@@ -10,6 +10,9 @@ struct NemoHomeApp: App {
     init() {
         Look.registerFonts()
         Look.applyControlAppearance()
+        // The scene is read while the rest of the app starts, so it is there with the first page.
+        let scene = Look.sceneName(Look.shared.environment, Look.shared.time)
+        Task.detached(priority: .userInitiated) { _ = await SceneLoader.shared.scene(scene) }
     }
 
     var body: some Scene {
