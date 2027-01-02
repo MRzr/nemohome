@@ -133,7 +133,7 @@ private struct MoreRow: View {
             if let detail { Text(detail).foregroundStyle(.secondary) }
             Chevron()
         }
-        .frame(minHeight: 38)
+        .frame(minHeight: Theme.rowHeight)
         .contentShape(Rectangle())
     }
 }

@@ -19,6 +19,12 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.32.5 – Hladká krajina a záhlaví
+
+- Na širokých obrazovkách na sebe zrcadlené kopie krajiny navazují bez švu: terén končí u krajů vodorovně a kopie se stýkají přesně mezi pixely.
+- V záhlaví ostatních záložek je Nemo níž, pod hodinami a tlačítky.
+- Řádky v kartách jsou stejně vysoké se štítkem i bez něj (`Theme.rowHeight`).
+
 ### Verze 0.32.4 – Vyšší řádky
 
 - Řádky v kartách (návyky, úkoly doma, připomínky, seznam pro uklízečku, Domov › Členové, Další) jsou vyšší a mají víc místa kolem textu i mezi názvem a štítky.

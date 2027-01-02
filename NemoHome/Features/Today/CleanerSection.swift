@@ -119,7 +119,7 @@ struct CleanerSection: View {
                     .fontWeight(.semibold)
             }
         }
-        .frame(minHeight: 38)
+        .frame(minHeight: Theme.rowHeight)
         .alert("Upravit úkol", isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) {
             TextField("Úkol", text: $editedText)
             Button("Uložit") {
@@ -159,7 +159,7 @@ struct CleanerSection: View {
             }
             .buttonStyle(.plain)
         }
-        .frame(minHeight: 38)
+        .frame(minHeight: Theme.rowHeight)
         .swipeActions(edge: .trailing) {
             Button(role: .destructive) { withAnimation { store.deleteCleanerTask(task.id) } } label: {
                 Label("Smazat", systemImage: "trash")

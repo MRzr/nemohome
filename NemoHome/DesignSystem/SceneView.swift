@@ -99,20 +99,39 @@ struct SceneFraming: Equatable {
     /// How much of its height is visible, and where the visible part ends.
     let height: CGFloat
     let bottom: CGFloat
+    /// How much it may grow to fill a slightly wider view, instead of adding mirrored copies.
+    var enlarging: CGFloat = 1.25
 
     /// Dnes: nearly all of it, with the sky for the greeting.
     static let hero = SceneFraming(height: 372, bottom: 430)
     /// The card on Dnes on its side and on iPad.
     static let card = SceneFraming(height: 215, bottom: 430)
-    /// Headers of the other tabs: Nemo, the ground below him for the title, and what is around.
-    static let header = SceneFraming(height: 190, bottom: 412)
-    static let lowHeader = SceneFraming(height: 140, bottom: 412)
+    /// Headers of the other tabs: Nemo under the clock and the buttons, the ground below him for the title.
+    static func header(_ environment: SceneEnvironment, low: Bool) -> SceneFraming {
+        low ? SceneFraming(height: 135, bottom: nemoBottom(environment) + 40, enlarging: 1.06)
+            : SceneFraming(height: 231, bottom: nemoBottom(environment) + 55, enlarging: 1.06)
+    }
+
+    /// Where Nemo ends in each drawing.
+    private static func nemoBottom(_ environment: SceneEnvironment) -> CGFloat {
+        switch environment {
+        case .utes: 323
+        case .jezero: 352
+        case .zatoka: 330
+        case .jezirko: 338
+        }
+    }
 }
 
 final class SceneUIView: UIView {
     /// Holds the scene and, on wide screens, its mirrored copies (without Nemo) at the sides.
     private let stage = CALayer()
     private var copies = 0...0
+    private var copyLayers: [(index: Int, scene: CALayer, sky: CALayer?)] = []
+    /// What is left out at both sides of every copy: the pieces end softly there.
+    private static let trim: CGFloat = 1.5
+    /// From one copy to the next, in the drawing's points.
+    private var pitch = SceneFile.size.width - 2 * trim
     var framing = SceneFraming.hero {
         didSet { if framing != oldValue { setNeedsLayout() } }
     }
@@ -145,21 +164,32 @@ final class SceneUIView: UIView {
         let fitting = bounds.width / size.width
         // A little too narrow: enlarge. Much too narrow (iPad, unfolded or turned iPhone): mirrored
         // copies continue the landscape at the sides, so the sky and Nemo are never cut off.
-        if fitting > scale && fitting < scale * 1.25 { scale = fitting }
+        if fitting > scale && fitting < scale * framing.enlarging { scale = fitting }
         let width = size.width * scale
-        let x = width >= bounds.width - 0.5 ? (bounds.width - width) / 2
-            : min(bounds.width - width, max(0, bounds.width * 0.62 - 245 * scale))
-        let left = max(0, Int((x / width).rounded(.up)))
-        let right = max(0, Int(((bounds.width - x - width) / width).rounded(.up)))
+        var x = (bounds.width - width) / 2
+        var left = 0, right = 0
+        if width < bounds.width - 0.5 {
+            // Copies meet exactly between two pixels; anything else shows as a thin line.
+            let pixel = 1 / max(1, traitCollection.displayScale)
+            let step = ((size.width - 2 * Self.trim) * scale / pixel).rounded() * pixel
+            x = min(bounds.width - width, max(0, bounds.width * 0.62 - 245 * scale))
+            let edge = ((x + Self.trim * scale) / pixel).rounded() * pixel
+            x = edge - Self.trim * scale
+            pitch = step / scale
+            left = max(0, Int((edge / step).rounded(.up)))
+            right = max(0, Int(((bounds.width - edge - step) / step).rounded(.up)))
+        }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         stage.setAffineTransform(CGAffineTransform(scaleX: scale, y: scale))
         stage.position = CGPoint(x: x, y: bounds.height - framing.bottom * scale)
-        CATransaction.commit()
         if copies != -left...right {
             copies = -left...right
             rebuild()
+        } else {
+            placeCopies()
         }
+        CATransaction.commit()
     }
 
     override func didMoveToWindow() {
@@ -191,6 +221,21 @@ final class SceneUIView: UIView {
         }
     }
 
+    /// Puts the copies side by side, every other one mirrored, so the landscape goes on without a seam.
+    private func placeCopies() {
+        guard copyLayers.count > 1 else { return }
+        let height = SceneFile.size.height, all = SceneFile.size.width * 5
+        for (index, scene, sky) in copyLayers {
+            let x = Self.trim + CGFloat(index) * pitch
+            scene.bounds = CGRect(x: Self.trim, y: 0, width: pitch, height: height)
+            scene.position = CGPoint(x: index.isMultiple(of: 2) ? x : x + pitch, y: 0)
+            let shown = min(2, max(-2, index))
+            sky?.frame = CGRect(x: x, y: 0, width: pitch, height: height)
+            sky?.contentsRect = CGRect(x: (2 * SceneFile.size.width + Self.trim + CGFloat(shown) * pitch) / all, y: 0,
+                                       width: pitch / all, height: 1)
+        }
+    }
+
     private func rebuild() {
         guard let scene else { return }
         CATransaction.begin()
@@ -198,20 +243,15 @@ final class SceneUIView: UIView {
         stage.sublayers?.forEach { $0.removeFromSuperlayer() }
         nemo = nil
         nemoPieces = []
+        copyLayers = []
         for index in copies {
             let copy = CALayer()
             copy.anchorPoint = .zero
             copy.bounds = CGRect(origin: .zero, size: SceneFile.size)
             // Side by side, nothing may reach over into the neighbour.
             copy.masksToBounds = copies.count > 1
-            // Overlaps its neighbour a little, so no line shows between them.
-            let x = CGFloat(index) * (SceneFile.size.width - 1)
-            if index.isMultiple(of: 2) {
-                copy.position = CGPoint(x: x, y: 0)
-            } else {
-                copy.position = CGPoint(x: x + SceneFile.size.width, y: 0)
-                copy.setAffineTransform(CGAffineTransform(scaleX: -1, y: 1))
-            }
+            if !index.isMultiple(of: 2) { copy.setAffineTransform(CGAffineTransform(scaleX: -1, y: 1)) }
+            var sideSky: CALayer?
             var nodes = scene.file.nodes
             if index != 0 {
                 nodes.removeAll { $0.once == true }
@@ -219,15 +259,16 @@ final class SceneUIView: UIView {
                     // Plain sky with the sun's rays instead of the first piece (sky and sun).
                     nodes.removeFirst()
                     let sky = CALayer()
-                    sky.frame = CGRect(x: x, y: 0, width: SceneFile.size.width, height: SceneFile.size.height)
                     sky.contents = sides
-                    sky.contentsRect = CGRect(x: CGFloat(min(2, max(-2, index)) + 2) / 5, y: 0, width: 0.2, height: 1)
                     stage.addSublayer(sky)
+                    sideSky = sky
                 }
             }
             stage.addSublayer(copy)
+            copyLayers.append((index, copy, sideSky))
             build(nodes, in: copy, scene: scene, insideNemo: false, withNemo: index == 0)
         }
+        placeCopies()
         CATransaction.commit()
         if isSick {
             isSick = false
@@ -407,11 +448,11 @@ private struct SceneHeader: ViewModifier {
                         let shape = UnevenRoundedRectangle(bottomLeadingRadius: low ? 20 : 34,
                                                            bottomTrailingRadius: low ? 20 : 34, style: .continuous)
                         SceneView(environment: look.environment, time: look.time, pokes: nemo.pokes, isSick: nemo.isSick,
-                                  framing: low ? .lowHeader : .header)
+                                  framing: .header(look.environment, low: low))
                             .overlay {
                                 // The ground gets darker under the title, so the white name is readable everywhere.
-                                LinearGradient(stops: [.init(color: shade.opacity(0), location: 0.42),
-                                                       .init(color: shade.opacity(0.66), location: 0.78),
+                                LinearGradient(stops: [.init(color: shade.opacity(0), location: 0.5),
+                                                       .init(color: shade.opacity(0.64), location: 0.76),
                                                        .init(color: shade.opacity(0.72), location: 1)],
                                                startPoint: .top, endPoint: .bottom)
                             }
