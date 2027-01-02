@@ -1,62 +1,77 @@
-import sys
-from PIL import Image, ImageDraw, ImageFilter
-S = 2048
-img = Image.new("RGB", (S, S))
-# Vertical sea gradient
-top, bot = (126, 200, 227), (38, 110, 168)
-px = img.load()
-for y in range(S):
-    t = y / (S - 1)
-    c = tuple(int(top[i] + (bot[i] - top[i]) * t) for i in range(3))
-    for x in range(S):
-        px[x, y] = c
-d = ImageDraw.Draw(img, "RGBA")
-# House silhouette in the background
-hc = (255, 255, 255, 70)
-d.polygon([(430, 980), (1024, 470), (1618, 980)], fill=hc)          # roof
-d.rectangle([560, 960, 1488, 1640], fill=hc)                        # body
-d.rectangle([1290, 560, 1400, 800], fill=hc)                        # chimney
-d.rounded_rectangle([930, 1300, 1118, 1640], radius=40, fill=(38, 110, 168, 90))   # door
-d.rounded_rectangle([660, 1080, 860, 1260], radius=30, fill=(38, 110, 168, 70))    # window
-d.rounded_rectangle([1188, 1080, 1388, 1260], radius=30, fill=(38, 110, 168, 70))
-# Fish in front (clownfish orange, white stripes)
-fish = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-f = ImageDraw.Draw(fish)
-orange, dark = (247, 135, 52, 255), (40, 40, 60, 255)
-# Big fish: about 1.45x the first version, so it reads well even as a small icon.
-k = 1.45
-cx, cy = 900, 1200
-rx, ry = int(430 * k), int(280 * k)
-def K(v):
-    return int(v * k)
-f.polygon([(cx + rx - K(60), cy), (cx + rx + K(260), cy - K(230)), (cx + rx + K(200), cy), (cx + rx + K(260), cy + K(230))], fill=orange)  # tail
-f.polygon([(cx - K(120), cy - ry + K(30)), (cx + K(60), cy - ry - K(150)), (cx + K(230), cy - ry + K(40))], fill=orange)                   # top fin
-f.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=orange)                                                                              # body
-# white stripes clipped to body
-stripes = Image.new("L", (S, S), 0)
-sd = ImageDraw.Draw(stripes)
-sd.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=255)
-band = Image.new("L", (S, S), 0)
-bd = ImageDraw.Draw(band)
-for x0 in (cx - K(230), cx + K(90)):
-    bd.rounded_rectangle([x0, cy - ry - 10, x0 + K(110), cy + ry + 10], radius=K(50), fill=255)
-from PIL import ImageChops
-m = ImageChops.multiply(stripes, band)
-white = Image.new("RGBA", (S, S), (255, 255, 255, 255))
-fish.paste(white, (0, 0), m)
-f = ImageDraw.Draw(fish)
-f.ellipse([cx - K(300), cy - K(90), cx - K(190), cy + K(20)], fill=(255, 255, 255, 255))   # eye white
-f.ellipse([cx - K(270), cy - K(65), cx - K(205), cy], fill=dark)                           # pupil
+#!/usr/bin/env python3
+"""Draws the app icon in the style of the scenes: Nemo in front of his little house.
 
-# soft shadow under the fish
-shadow = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-ImageDraw.Draw(shadow).ellipse([cx - rx + 40, cy + ry - 10, cx + rx + 120, cy + ry + 90], fill=(10, 40, 80, 70))
-shadow = shadow.filter(ImageFilter.GaussianBlur(30))
-img = img.convert("RGBA")
-img.alpha_composite(shadow)
-img.alpha_composite(fish)
-# bubbles
-d = ImageDraw.Draw(img, "RGBA")
-for (bx, by, r) in [(300, 760, 46), (230, 610, 32), (290, 480, 20)]:
-    d.ellipse([bx - r, by - r, bx + r, by + r], outline=(255, 255, 255, 200), width=10)
-img.convert("RGB").resize((1024, 1024), Image.LANCZOS).save(sys.argv[1] + "/NemoHome/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png")
+    python3 tools/make_icon.py OUT_DIR
+
+writes AppIcon-1024.svg (day), AppIcon-dark-1024.svg (night) and AppIcon-tinted-1024.svg
+(greyscale). tools/scenes/icon.js turns them into the PNGs of the asset catalogue.
+"""
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).parent / "scenes"))
+import scenes as S
+
+COLOURS = dict(
+    den=dict(sky=[(0, "#62b4e6"), (.45, "#a9daf0"), (.72, "#fdeecb")], ray="#fffbe0", rays=.26,
+             back="#9bd0b4", hill="#6fb97c", sea=[(0, "#63c3d8"), (1, "#1f7f9f")], foam="#ffffff",
+             wall="#fff3e2", shade="#f0dcc4", roof="#d4604a", roof2="#a8432f", glass="#9fd0ea", pine="#3f8f5c"),
+    noc=dict(sky=[(0, "#11133c"), (.45, "#29337c"), (.75, "#5568b0")], ray="#fbf0c4", rays=0,
+             back="#35397a", hill="#2b3570", sea=[(0, "#3d4f9c"), (1, "#171f58")], foam="#cfdaff",
+             wall="#b9b3d6", shade="#9a94c2", roof="#8a4560", roof2="#63304c", glass="#ffd777", pine="#1f2a5c"),
+)
+
+
+def rays(cx, cy, c, o):
+    import math
+    out = ""
+    for a in range(-90 - 171, 91, 18):
+        p, q = math.radians(a), math.radians(a + 8)
+        out += (f'<path d="M{cx} {cy}L{cx+1300*math.cos(p):.0f} {cy+1300*math.sin(p):.0f} '
+                f'{cx+1300*math.cos(q):.0f} {cy+1300*math.sin(q):.0f}z" fill="{c}" opacity="{o}"/>')
+    return out
+
+
+def icon(t):
+    c = COLOURS[t]
+    night = t == "noc"
+    sky, d1 = S.grad(*c["sky"])
+    sea, d2 = S.grad(*c["sea"])
+    x = d1 + d2 + f'<rect width="1024" height="1024" fill="url(#{sky})"/>'
+    if night:
+        x += "".join(f'<circle cx="{a}" cy="{b}" r="{r}" fill="#fff4d8" opacity=".9"/>' for a, b, r in
+                     [(120, 330, 6), (210, 130, 8), (345, 215, 5), (70, 190, 5), (700, 90, 6), (60, 520, 5), (610, 180, 5), (430, 80, 6)])
+        x += S.glow(868, 170, 200, "#fbf0c4", .5) + '<circle cx="868" cy="170" r="70" fill="#fbf0c4"/><circle cx="846" cy="154" r="15" fill="#e9dba6"/><circle cx="888" cy="194" r="10" fill="#e9dba6"/>'
+    else:
+        x += rays(512, 430, c["ray"], c["rays"]) + S.glow(512, 400, 560, "#fffbe0", .8)
+    # Shore
+    x += f'<path d="M0 600C150 490 300 530 440 570S800 490 1024 560V860H0z" fill="{c["back"]}"/>'
+    x += S.pine(104, 700, 270, c["pine"]) + S.pine(930, 700, 300, c["pine"])
+    x += f'<path d="M0 690C250 620 760 620 1024 690V900H0z" fill="{c["hill"]}"/>'
+    # House: one big simple shape, its walls stay pale so that the orange fish stands out
+    if night:
+        x += S.glow(512, 470, 440, "#ffcf70", .4)
+    win = lambda a: (f'<rect x="{a}" y="428" width="92" height="92" rx="10" fill="{c["glass"]}"/>'
+                     f'<path d="M{a+46} 428v92M{a} 474h92" stroke="{c["shade"]}" stroke-width="10"/>')
+    x += f'''<path d="M282 150h80v190h-80z" fill="{c["roof2"]}"/><rect x="268" y="134" width="108" height="36" rx="10" fill="{c["roof2"]}"/>
+<path d="M254 370h516v360H254z" fill="{c["wall"]}"/><path d="M254 370h516v40H254z" fill="{c["shade"]}"/>
+<path d="M512 112 842 372H182z" fill="{c["roof"]}" stroke="{c["roof"]}" stroke-width="34" stroke-linejoin="round"/>
+<path d="M512 95 859 372q-4 17-17 17H512z" fill="{c["roof2"]}" opacity=".3"/>
+<circle cx="512" cy="272" r="50" fill="{c["glass"]}" stroke="{c["wall"]}" stroke-width="17"/><path d="M512 226v92M466 272h92" stroke="{c["wall"]}" stroke-width="10"/>{win(290)}{win(642)}'''
+    # Nemo swims at the surface: water behind him, a wave in front of him
+    wave = lambda y, h: f"M0 {y}q64-{h} 128 0t128 0 128 0 128 0 128 0 128 0 128 0 128 0V1024H0z"
+    x += f'<path d="{wave(735, 26)}" fill="{S.lt(c["sea"][0][1], .22)}"/>'
+    x += f'<g transform="translate(82 462) scale(4.25) rotate(-3 100 62)">{S.fish("den" if not night else "noc")}</g>'
+    x += f'<path d="{wave(862, 34)}" fill="url(#{sea})"/><path d="{wave(862, 34).split("V")[0]}" fill="none" stroke="{c["foam"]}" stroke-width="11" opacity=".75"/>'
+    x += f'<g stroke="{c["foam"]}" stroke-width="13" stroke-linecap="round" opacity=".5"><path d="M120 935h130M760 930h150M420 965h190"/></g>'
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">{x}</svg>'
+
+
+if __name__ == "__main__":
+    out = pathlib.Path(sys.argv[1])
+    out.mkdir(parents=True, exist_ok=True)
+    day, night = icon("den"), icon("noc")
+    (out / "AppIcon-1024.svg").write_text(day)
+    (out / "AppIcon-dark-1024.svg").write_text(night)
+    (out / "AppIcon-tinted-1024.svg").write_text(
+        night.replace('height="1024">', 'height="1024"><g style="filter:grayscale(1) contrast(1.15)">', 1).replace("</svg>", "</g></svg>"))
