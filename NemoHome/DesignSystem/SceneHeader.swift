@@ -1,8 +1,8 @@
 import SwiftUI
 
 extension View {
-    /// The tab's header: its name under Nemo in the same living scene as on Dnes. It slides up with the
-    /// page until only a low strip with the name is left. `isTyping` leaves just the strip right away.
+    /// The tab's header: its name under Nemo in the same living scene as on Dnes. Once the page is
+    /// scrolled past it, only a low strip with the name is left. `isTyping` leaves just the strip right away.
     func sceneHeader(_ title: String, isTyping: Bool = false) -> some View {
         modifier(SceneHeader(title: title, isTyping: isTyping, accessory: EmptyView(), hasAccessory: false))
     }
@@ -12,26 +12,41 @@ extension View {
         modifier(SceneHeader(title: title, isTyping: false, accessory: accessory(), hasAccessory: true))
     }
 
-    /// On every scrolling page under a `sceneHeader`: the header follows how far it is scrolled.
+    /// On every scrolling page under a `sceneHeader`, so the header knows how far it is scrolled.
     func drivesSceneHeader() -> some View { modifier(HeaderDriver()) }
 }
 
-/// How far the header is slid up. Kept apart from the pages, so scrolling redraws only the header.
+/// Whether the header is whole or only a strip. Nothing in between: a page that can only be scrolled a
+/// little would otherwise stop with half a header and Nemo under the clock.
 @MainActor
 @Observable
 final class HeaderState {
     /// By scrolling page (two side by side in landscape): the header follows the one scrolled furthest.
-    fileprivate var offsets: [UUID: CGFloat] = [:]
+    @ObservationIgnored private var offsets: [UUID: CGFloat] = [:]
+    fileprivate private(set) var collapsed = false
+    /// Something is under the header already.
+    fileprivate private(set) var scrolled = false
     fileprivate var typing = false
     /// Height of the header under the navigation bar, and where that starts on the screen.
     fileprivate var height: CGFloat = 122
     fileprivate var top: CGFloat = 0
+    /// The closed Duo: the buttons are in a rail at the side and there is no bar at the top for the name.
+    fileprivate var hasRail = false
 
-    /// Only a few points stay under the navigation bar.
-    fileprivate var longest: CGFloat { max(0, height - 6) }
-    fileprivate var shrink: CGFloat { typing ? longest : min(longest, max(0, offsets.values.max() ?? 0)) }
-    /// 0 = whole header, 1 = strip.
-    fileprivate var progress: Double { longest > 0 ? shrink / longest : 0 }
+    fileprivate var isStrip: Bool { collapsed || typing }
+    /// What stays visible of the header. Under a navigation bar only a few points below it.
+    private var strip: CGFloat { hasRail ? max(top + 6, 58) : top + 6 }
+    fileprivate var longest: CGFloat { max(0, height + top - strip) }
+    fileprivate var shrink: CGFloat { isStrip ? longest : 0 }
+
+    fileprivate func scroll(_ id: UUID, to offset: CGFloat?) {
+        offsets[id] = offset
+        let furthest = offsets.values.max() ?? 0
+        if scrolled != (furthest > 2) { scrolled = furthest > 2 }
+        // The page slides under the whole header first, so nothing jumps when the strip takes over.
+        let collapse = collapsed ? furthest > 30 : furthest >= max(longest, 60)
+        if collapse != collapsed { withAnimation(.snappy) { collapsed = collapse } }
+    }
 }
 
 private struct HeaderDriver: ViewModifier {
@@ -43,10 +58,10 @@ private struct HeaderDriver: ViewModifier {
         content
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, offset in
                 last = offset
-                header?.offsets[id] = offset
+                header?.scroll(id, to: offset)
             }
-            .onAppear { header?.offsets[id] = last }
-            .onDisappear { header?.offsets[id] = nil }
+            .onAppear { header?.scroll(id, to: last) }
+            .onDisappear { header?.scroll(id, to: nil) }
     }
 }
 
@@ -89,8 +104,8 @@ private struct SceneHeader<Accessory: View>: ViewModifier {
     }
 }
 
-/// Moves the header up with the page. The room it takes stays the same while scrolling, so the page
-/// doesn't jump; only while typing does it really get smaller.
+/// Moves the header up. The room it takes stays the same while scrolling, so the page doesn't jump;
+/// only while typing does it really get smaller.
 private struct SlidesUp: ViewModifier {
     let header: HeaderState
 
@@ -108,7 +123,7 @@ private struct StripTitle: View {
     let header: HeaderState
 
     var body: some View {
-        let shown = header.progress > 0.75
+        let shown = header.isStrip && !header.hasRail
         Text(title)
             .font(.serif(23))
             .lineLimit(1)
@@ -129,7 +144,8 @@ private struct AccessoryPlate: View {
                                .init(color: Theme.backgroundTop.opacity(0), location: 1)],
                        startPoint: .top, endPoint: .bottom)
             .padding(.top, -40)
-            .opacity(min(1, header.progress * 4))
+            .opacity(header.scrolled || header.isStrip ? 1 : 0)
+            .animation(.easeOut(duration: 0.15), value: header.scrolled)
     }
 }
 
@@ -143,7 +159,7 @@ private struct HeaderScene: View {
         let look = Look.shared
         let low = verticalSize == .compact
         let shade = Color(hex: "#141A3C")
-        let progress = header.progress
+        let progress: Double = header.isStrip ? 1 : 0
         Text(title)
             .font(.serif(low ? 30 : 42, relativeTo: .largeTitle))
             .lineLimit(1)
@@ -151,15 +167,27 @@ private struct HeaderScene: View {
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .foregroundStyle(.white)
             .shadow(color: shade.opacity(0.6), radius: 5, y: 1)
-            .opacity(1 - min(1, progress * 1.6))
+            .opacity(1 - progress)
             .accessibilityAddTraits(.isHeader)
             .padding(.horizontal, 20)
             .padding(.bottom, low ? 2 : 8)
             .frame(maxWidth: .infinity, minHeight: low ? 46 : 122, alignment: .bottomLeading)
+            .overlay(alignment: .bottom) {
+                if header.hasRail {
+                    Text(title)
+                        .font(.serif(23))
+                        .lineLimit(1)
+                        .foregroundStyle(look.sceneText)
+                        .padding(.bottom, 10)
+                        .opacity(progress)
+                        .accessibilityHidden(!header.isStrip)
+                }
+            }
             .contentShape(Rectangle())
             .onTapGesture { nemo.tap() }
             .sensoryFeedback(.impact(flexibility: .soft), trigger: nemo.pokes)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { header.height = $0 }
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.trailing } action: { header.hasRail = !low && $0 > 40 }
             .background(alignment: .bottom) {
                 let shape = UnevenRoundedRectangle(bottomLeadingRadius: low ? 20 : 34,
                                                    bottomTrailingRadius: low ? 20 : 34, style: .continuous)

@@ -501,7 +501,7 @@ struct MembersView: View {
                               today: today) {
                     MemberAvatar(member: member, size: 36)
                     Text(member.displayName + (store.isMe(member) ? " (ty)" : "")).font(.serif(26)).foregroundStyle(Theme.text)
-                        .lineLimit(1).minimumScaleFactor(0.75)
+                        .lineLimit(1).minimumScaleFactor(0.75).layoutPriority(1)
                     if !store.isMe(member) { FishMenu(member: member) }
                 }
             }
@@ -568,7 +568,15 @@ extension MembersView {
                         .background(Theme.selected, in: Capsule())
                         .accessibilityLabel(Czech.count(todays.count, "úkol dnes", "úkoly dnes", "úkolů dnes"))
                 } else {
-                    Text("Dnes volno").font(.subheadline).foregroundStyle(Theme.muted).lineLimit(1)
+                    // Shorter, or nothing at all, before it would cut off the name or end in dots.
+                    ViewThatFits(in: .horizontal) {
+                        Text("Dnes volno")
+                        Text("Volno")
+                        Color.clear.frame(width: 0, height: 0)
+                    }
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(1)
                 }
                 Button {
                     withAnimation {
