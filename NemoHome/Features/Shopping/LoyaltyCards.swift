@@ -55,7 +55,7 @@ struct LoyaltyCardsSection: View {
     @State private var adding = false
     @State private var deleting: LoyaltyCard?
 
-    private let columns = [GridItem(.adaptive(minimum: 82, maximum: 120), spacing: 10)]
+    private let columns = [GridItem(.adaptive(minimum: 104, maximum: 160), spacing: 10)]
 
     var body: some View {
         let cards = store.visibleLoyaltyCards
@@ -105,7 +105,7 @@ struct LoyaltyCardsSection: View {
                             Text("Karta").font(.footnote.weight(.semibold))
                         }
                         .foregroundStyle(Theme.brand)
-                        .frame(maxWidth: .infinity, minHeight: 104)
+                        .frame(maxWidth: .infinity, minHeight: LoyaltyCardTile.height)
                         .background {
                             RoundedRectangle(cornerRadius: 22, style: .continuous)
                                 .strokeBorder(Theme.brand.opacity(0.55), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
@@ -150,8 +150,9 @@ struct LoyaltyCardsSection: View {
     }
 }
 
-/// One card as a soft rounded tile in the shop's colour, with a round badge and the name.
+/// One card as a soft rounded tile in the shop's colour, with the shop's logo and the name.
 struct LoyaltyCardTile: View {
+    static let height: CGFloat = 128
     let card: LoyaltyCard
     let action: () -> Void
 
@@ -159,17 +160,17 @@ struct LoyaltyCardTile: View {
         let base = Color(hex: card.colorHex)
         Button(action: action) {
             VStack(spacing: 8) {
-                CardBadge(card: card, size: 48)
+                CardBadge(card: card, height: 72)
                 Text(card.name)
                     .font(.footnote.weight(.bold))
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.18), radius: 1, y: 1)
+                    .foregroundStyle(card.needsDarkText(lightenedBy: 0.28) ? Color.black.opacity(0.85) : .white)
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
                     .minimumScaleFactor(0.8)
+                    .frame(maxHeight: .infinity)
             }
             .padding(8)
-            .frame(maxWidth: .infinity, minHeight: 104)
+            .frame(maxWidth: .infinity, minHeight: Self.height)
             .background {
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
                     .fill(LinearGradient(colors: [base.mix(with: .white, by: 0.38), base.mix(with: .white, by: 0.18)],
@@ -178,7 +179,7 @@ struct LoyaltyCardTile: View {
             }
             .overlay(alignment: .topTrailing) {
                 if !card.isSharedWithHousehold {
-                    Image(systemName: "lock.fill").font(.caption2).foregroundStyle(.white.opacity(0.85)).padding(8)
+                    Image(systemName: "lock.fill").font(.caption2).foregroundStyle(.black.opacity(0.55)).padding(14)
                 }
             }
         }
@@ -187,20 +188,30 @@ struct LoyaltyCardTile: View {
     }
 }
 
-/// The round badge like a shop logo: the shop's first letter in its colour on a white disc.
+/// The shop's logo on a white plate as wide as it is given; a shop without a logo gets its first
+/// letter in its colour.
 struct CardBadge: View {
     let card: LoyaltyCard
-    var size: CGFloat = 48
+    var height: CGFloat = 72
 
     var body: some View {
-        ZStack {
-            Circle().fill(.white.opacity(0.3)).frame(width: size + 10, height: size + 10)
-            Text(String(card.name.trimmingCharacters(in: .whitespaces).prefix(1)).uppercased())
-                .font(.system(size: size * 0.52, weight: .black, design: .rounded))
-                .foregroundStyle(Color(hex: card.colorHex).mix(with: .black, by: 0.08))
-                .frame(width: size, height: size)
-                .background(Circle().fill(.white))
-        }
+        RoundedRectangle(cornerRadius: height * 0.22, style: .continuous)
+            .fill(.white)
+            .frame(maxWidth: .infinity)
+            .frame(height: height)
+            .overlay {
+                if let logo = card.store?.logo {
+                    Image(logo)
+                        .resizable()
+                        .scaledToFit()
+                        .padding(height * 0.13)
+                } else {
+                    Text(String(card.name.trimmingCharacters(in: .whitespaces).prefix(1)).uppercased())
+                        .font(.system(size: height * 0.58, weight: .black, design: .rounded))
+                        .foregroundStyle(Color(hex: card.colorHex).mix(with: .black, by: 0.08))
+                }
+            }
+            .accessibilityHidden(true)
     }
 }
 
@@ -213,11 +224,12 @@ struct LoyaltyCardDetail: View {
 
     var body: some View {
         let base = Color(hex: card.colorHex)
+        let ink = card.needsDarkText(lightenedBy: 0.2) ? Color.black.opacity(0.85) : .white
         NavigationStack {
             ScrollView {
                 VStack(spacing: 20) {
-                    CardBadge(card: card, size: 72)
-                    Text(card.name).font(.largeTitle.weight(.bold)).foregroundStyle(.white)
+                    CardBadge(card: card, height: 110).frame(width: 200)
+                    Text(card.name).font(.largeTitle.weight(.bold)).foregroundStyle(ink)
                     VStack(spacing: 10) {
                         if card.canDrawCode {
                             BarcodeView(card: card)
@@ -247,7 +259,7 @@ struct LoyaltyCardDetail: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button { dismiss() } label: { Image(systemName: "xmark.circle.fill").font(.title2) }
-                        .tint(.white)
+                        .tint(ink)
                         .accessibilityLabel("Zavřít")
                 }
             }
@@ -515,7 +527,7 @@ struct LoyaltyCardEditor: View {
                     HStack {
                         Spacer()
                         LoyaltyCardTile(card: card) {}
-                            .frame(width: 130)
+                            .frame(width: 150)
                             .allowsHitTesting(false)
                         Spacer()
                     }
@@ -524,7 +536,7 @@ struct LoyaltyCardEditor: View {
                 Section("Karta") {
                     TextField("Obchod (např. Albert)", text: $card.name)
                         .onChange(of: card.name) { _, name in
-                            guard isNew, let shop = LoyaltyStores.guess(in: [name]) else { return }
+                            guard isNew, let shop = LoyaltyStores.store(named: name) else { return }
                             card.colorHex = shop.colorHex
                             if card.category == nil { card.category = shop.category }
                         }
