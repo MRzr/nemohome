@@ -37,48 +37,53 @@ struct MoreView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .cardRow(.single)
                 }
-                .listRowBackground(Theme.card)
                 Section {
-                    Button { open = .habits } label: {
-                        MoreRow(title: "Návyky", symbol: "leaf.fill", color: Theme.habit,
-                                detail: store.activeHabits.isEmpty ? nil : "\(store.activeHabits.count)")
-                    }
-                    if occasionsOn {
-                        Button { open = .occasions } label: {
-                            MoreRow(title: "Narozeniny a výročí", symbol: "gift.fill", color: .pink,
-                                    detail: store.occasions.isEmpty ? nil : "\(store.occasions.count)")
+                    CardTitle(emoji: "🐚", title: "Funkce").cardRow(.title)
+                    Group {
+                        Button { open = .habits } label: {
+                            MoreRow(title: "Návyky", symbol: "leaf.fill", color: Theme.habit,
+                                    detail: store.activeHabits.isEmpty ? nil : "\(store.activeHabits.count)")
+                        }
+                        if occasionsOn {
+                            Button { open = .occasions } label: {
+                                MoreRow(title: "Narozeniny a výročí", symbol: "gift.fill", color: .pink,
+                                        detail: store.occasions.isEmpty ? nil : "\(store.occasions.count)")
+                            }
+                        }
+                        if togetherOn {
+                            Button { open = .together } label: {
+                                MoreRow(title: "Dny spolu", symbol: "heart.fill", color: .red, detail: togetherDetail)
+                            }
+                        }
+                        if checkupsOn {
+                            Button { open = .checkups } label: {
+                                MoreRow(title: "Preventivní prohlídky", symbol: "stethoscope", color: .red,
+                                        detail: checkupsDetail)
+                            }
+                        }
+                        // Without the shopping list the cards have a tab of their own.
+                        if cardsOn && shoppingOn {
+                            Button { open = .cards } label: {
+                                MoreRow(title: "Věrnostní karty", symbol: "wallet.pass.fill", color: Theme.personal, detail: nil)
+                            }
+                        }
+                        // With goals on, statistics are a page in Cíle.
+                        if !goalsOn {
+                            Button { open = .statistics } label: {
+                                MoreRow(title: "Statistiky", symbol: "chart.bar.fill", color: Theme.home, detail: nil)
+                            }
                         }
                     }
-                    if togetherOn {
-                        Button { open = .together } label: {
-                            MoreRow(title: "Dny spolu", symbol: "heart.fill", color: .red, detail: togetherDetail)
-                        }
-                    }
-                    if checkupsOn {
-                        Button { open = .checkups } label: {
-                            MoreRow(title: "Preventivní prohlídky", symbol: "stethoscope", color: .red,
-                                    detail: checkupsDetail)
-                        }
-                    }
-                    // Without the shopping list the cards have a tab of their own.
-                    if cardsOn && shoppingOn {
-                        Button { open = .cards } label: {
-                            MoreRow(title: "Věrnostní karty", symbol: "wallet.pass.fill", color: Theme.personal, detail: nil)
-                        }
-                    }
-                    // With goals on, statistics are a page in Cíle.
-                    if !goalsOn {
-                        Button { open = .statistics } label: {
-                            MoreRow(title: "Statistiky", symbol: "chart.bar.fill", color: Theme.home, detail: nil)
-                        }
-                    }
-                } header: {
-                    Text("Funkce").font(.serif(25)).foregroundStyle(Theme.text).textCase(nil)
+                    .cardRow(.row)
+                    CardBottom()
                 }
-                .listRowBackground(Theme.card)
             }
-            .nemoListStyle()
+            .contentMargins(.top, 4, for: .scrollContent)
+            .contentMargins(.bottom, 90, for: .scrollContent)
+            .nemoListStyle(rowHeight: 8)
+            .listSectionSpacing(14)
             .buttonStyle(.plain)
             .sceneHeader("Další")
             .navigationDestination(item: $open) { destination in
@@ -128,6 +133,7 @@ private struct MoreRow: View {
             if let detail { Text(detail).foregroundStyle(.secondary) }
             Chevron()
         }
+        .frame(minHeight: 38)
         .contentShape(Rectangle())
     }
 }

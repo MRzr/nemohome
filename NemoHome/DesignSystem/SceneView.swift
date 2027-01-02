@@ -15,6 +15,8 @@ struct SceneFile: Decodable, Sendable {
         var matrices: [[CGFloat]]?
         var opacities: [Double]?
         var nemo: Bool?
+        /// The moon and glows that must not repeat in the mirrored copies.
+        var once: Bool?
         var children: [Node]?
 
         /// Where the node's pieces are while nothing moves.
@@ -39,7 +41,13 @@ struct SceneFile: Decodable, Sendable {
 final class LoadedScene: @unchecked Sendable {
     let file: SceneFile
     let image: CGImage
-    init(file: SceneFile, image: CGImage) { self.file = file; self.image = image }
+    /// The sky from two scene widths to the left to two to the right, where the scene has a sun.
+    let sides: CGImage?
+    init(file: SceneFile, image: CGImage, sides: CGImage?) {
+        self.file = file
+        self.image = image
+        self.sides = sides
+    }
 }
 
 /// Reads and decodes scenes off the main thread; keeps the last one ready.
@@ -53,13 +61,14 @@ actor SceneLoader {
               let path = Bundle.main.path(forResource: "scene-" + name, ofType: "webp"),
               let picture = UIImage(contentsOfFile: path),
               let image = (picture.preparingForDisplay() ?? picture).cgImage else { return nil }
-        let scene = LoadedScene(file: file, image: image)
+        let sides = Bundle.main.path(forResource: "sides-" + name, ofType: "webp").flatMap { UIImage(contentsOfFile: $0)?.cgImage }
+        let scene = LoadedScene(file: file, image: image, sides: sides)
         last = (name, scene)
         return scene
     }
 }
 
-/// The moving scene at the top of Dnes. Everything is animated by Core Animation, so it costs the
+/// The moving scene at the top of every tab. Everything is animated by Core Animation, so it costs the
 /// app almost nothing. With Reduce Motion the scene stands still.
 struct SceneView: UIViewRepresentable {
     let environment: SceneEnvironment
@@ -67,12 +76,14 @@ struct SceneView: UIViewRepresentable {
     /// Goes up with every tap on Nemo: he does a somersault.
     var pokes = 0
     var isSick = false
+    var framing = SceneFraming.hero
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeUIView(context: Context) -> SceneUIView { SceneUIView() }
 
     func updateUIView(_ view: SceneUIView, context: Context) {
         view.backgroundColor = UIColor(Color.dynamic(light: LookPalette.of(time).sky, dark: LookPalette.of(time).sky))
+        view.framing = framing
         view.show(Look.sceneName(environment, time), moving: !reduceMotion)
         view.poke(pokes)
         view.setSick(isSick)
@@ -83,8 +94,28 @@ struct SceneView: UIViewRepresentable {
     }
 }
 
+/// Which part of the drawing a view shows, in the drawing's own points.
+struct SceneFraming: Equatable {
+    /// How much of its height is visible, and where the visible part ends.
+    let height: CGFloat
+    let bottom: CGFloat
+
+    /// Dnes: nearly all of it, with the sky for the greeting.
+    static let hero = SceneFraming(height: 372, bottom: 430)
+    /// The card on Dnes on its side and on iPad.
+    static let card = SceneFraming(height: 215, bottom: 430)
+    /// Headers of the other tabs: Nemo, the ground below him for the title, and what is around.
+    static let header = SceneFraming(height: 190, bottom: 412)
+    static let lowHeader = SceneFraming(height: 140, bottom: 412)
+}
+
 final class SceneUIView: UIView {
+    /// Holds the scene and, on wide screens, its mirrored copies (without Nemo) at the sides.
     private let stage = CALayer()
+    private var copies = 0...0
+    var framing = SceneFraming.hero {
+        didSet { if framing != oldValue { setNeedsLayout() } }
+    }
     private var shown: String?
     private var moving = true
     private var scene: LoadedScene?
@@ -101,7 +132,6 @@ final class SceneUIView: UIView {
         isUserInteractionEnabled = false
         isAccessibilityElement = false
         stage.anchorPoint = .zero
-        stage.bounds = CGRect(origin: .zero, size: SceneFile.size)
         layer.addSublayer(stage)
     }
 
@@ -109,15 +139,33 @@ final class SceneUIView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        // Fills the whole view; whatever doesn't fit is cut from the sky (Nemo is near the bottom).
-        let scale = max(bounds.width / SceneFile.size.width, bounds.height / SceneFile.size.height)
-        guard scale > 0 else { return }
+        guard bounds.width > 0, bounds.height > 0 else { return }
+        let size = SceneFile.size
+        var scale = bounds.height / framing.height
+        let fitting = bounds.width / size.width
+        // A little too narrow: enlarge. Much too narrow (iPad, unfolded or turned iPhone): mirrored
+        // copies continue the landscape at the sides, so the sky and Nemo are never cut off.
+        if fitting > scale && fitting < scale * 1.25 { scale = fitting }
+        let width = size.width * scale
+        let x = width >= bounds.width - 0.5 ? (bounds.width - width) / 2
+            : min(bounds.width - width, max(0, bounds.width * 0.62 - 245 * scale))
+        let left = max(0, Int((x / width).rounded(.up)))
+        let right = max(0, Int(((bounds.width - x - width) / width).rounded(.up)))
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         stage.setAffineTransform(CGAffineTransform(scaleX: scale, y: scale))
-        stage.position = CGPoint(x: (bounds.width - SceneFile.size.width * scale) / 2,
-                                 y: bounds.height - SceneFile.size.height * scale)
+        stage.position = CGPoint(x: x, y: bounds.height - framing.bottom * scale)
         CATransaction.commit()
+        if copies != -left...right {
+            copies = -left...right
+            rebuild()
+        }
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        // Coming back from another tab or screen: start the movement again in case it was dropped.
+        if window != nil { rebuild() }
     }
 
     func show(_ name: String, moving: Bool) {
@@ -150,7 +198,36 @@ final class SceneUIView: UIView {
         stage.sublayers?.forEach { $0.removeFromSuperlayer() }
         nemo = nil
         nemoPieces = []
-        build(scene.file.nodes, in: stage, scene: scene, insideNemo: false)
+        for index in copies {
+            let copy = CALayer()
+            copy.anchorPoint = .zero
+            copy.bounds = CGRect(origin: .zero, size: SceneFile.size)
+            // Side by side, nothing may reach over into the neighbour.
+            copy.masksToBounds = copies.count > 1
+            // Overlaps its neighbour a little, so no line shows between them.
+            let x = CGFloat(index) * (SceneFile.size.width - 1)
+            if index.isMultiple(of: 2) {
+                copy.position = CGPoint(x: x, y: 0)
+            } else {
+                copy.position = CGPoint(x: x + SceneFile.size.width, y: 0)
+                copy.setAffineTransform(CGAffineTransform(scaleX: -1, y: 1))
+            }
+            var nodes = scene.file.nodes
+            if index != 0 {
+                nodes.removeAll { $0.once == true }
+                if let sides = scene.sides, !nodes.isEmpty {
+                    // Plain sky with the sun's rays instead of the first piece (sky and sun).
+                    nodes.removeFirst()
+                    let sky = CALayer()
+                    sky.frame = CGRect(x: x, y: 0, width: SceneFile.size.width, height: SceneFile.size.height)
+                    sky.contents = sides
+                    sky.contentsRect = CGRect(x: CGFloat(min(2, max(-2, index)) + 2) / 5, y: 0, width: 0.2, height: 1)
+                    stage.addSublayer(sky)
+                }
+            }
+            stage.addSublayer(copy)
+            build(nodes, in: copy, scene: scene, insideNemo: false, withNemo: index == 0)
+        }
         CATransaction.commit()
         if isSick {
             isSick = false
@@ -158,7 +235,7 @@ final class SceneUIView: UIView {
         }
     }
 
-    private func build(_ nodes: [SceneFile.Node], in parent: CALayer, scene: LoadedScene, insideNemo: Bool) {
+    private func build(_ nodes: [SceneFile.Node], in parent: CALayer, scene: LoadedScene, insideNemo: Bool, withNemo: Bool = true) {
         let atlas = scene.file.atlas
         for node in nodes {
             if let src = node.src, src.count == 4, atlas.count == 2 {
@@ -171,6 +248,7 @@ final class SceneUIView: UIView {
                 if insideNemo { nemoPieces.append(piece) }
                 continue
             }
+            if !withNemo && node.nemo == true && !node.hasNemoInside { continue }
             let group = CALayer()
             group.anchorPoint = .zero
             group.bounds = CGRect(origin: .zero, size: SceneFile.size)
@@ -191,7 +269,7 @@ final class SceneUIView: UIView {
                 nemo = turning
                 build(children, in: turning, scene: scene, insideNemo: true)
             } else {
-                build(children, in: group, scene: scene, insideNemo: insideNemo)
+                build(children, in: group, scene: scene, insideNemo: insideNemo, withNemo: withNemo)
             }
         }
     }
@@ -268,7 +346,7 @@ final class SceneUIView: UIView {
 
 // MARK: - Still strips
 
-/// A still, wide cut of the scene: headers of the other tabs and the previews in Settings.
+/// A still, wide cut of the scene: the previews in Settings.
 struct SceneStrip: View {
     let environment: SceneEnvironment
     let time: DayTime
@@ -296,43 +374,52 @@ struct SceneStrip: View {
 }
 
 extension View {
-    /// The tab's header: its name over a still strip of the chosen scene.
+    /// The tab's header: its name under Nemo in the same living scene as on Dnes.
     func sceneHeader(_ title: String) -> some View { modifier(SceneHeader(title: title)) }
 }
 
 private struct SceneHeader: ViewModifier {
     let title: String
     @Environment(\.verticalSizeClass) private var height
+    @State private var nemo = NemoTaps()
 
     func body(content: Content) -> some View {
         let look = Look.shared
         let low = height == .compact
-        let shade: Color = look.sceneNeedsDarkText ? .white : Color(hex: "#141A3C")
+        let shade = Color(hex: "#141A3C")
         content
             .safeAreaInset(edge: .top, spacing: 0) {
                 Text(title)
                     .font(.serif(low ? 30 : 42, relativeTo: .largeTitle))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
-                    .foregroundStyle(look.sceneText)
-                    .shadow(color: shade.opacity(0.55), radius: 6, y: 1)
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                    .foregroundStyle(.white)
+                    .shadow(color: shade.opacity(0.6), radius: 5, y: 1)
                     .accessibilityAddTraits(.isHeader)
-                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 20)
-                    .padding(.bottom, low ? 6 : 16)
+                    .padding(.bottom, low ? 2 : 8)
+                    .frame(maxWidth: .infinity, minHeight: low ? 46 : 122, alignment: .bottomLeading)
+                    .contentShape(Rectangle())
+                    .onTapGesture { nemo.tap() }
+                    .sensoryFeedback(.impact(flexibility: .soft), trigger: nemo.pokes)
                     .background {
-                        SceneStrip(environment: look.environment, time: look.time)
+                        let shape = UnevenRoundedRectangle(bottomLeadingRadius: low ? 20 : 34,
+                                                           bottomTrailingRadius: low ? 20 : 34, style: .continuous)
+                        SceneView(environment: look.environment, time: look.time, pokes: nemo.pokes, isSick: nemo.isSick,
+                                  framing: low ? .lowHeader : .header)
                             .overlay {
-                                // Strong enough for the title over flowers, corals and the cottage.
-                                LinearGradient(stops: [.init(color: shade.opacity(0.7), location: 0),
-                                                       .init(color: shade.opacity(0.62), location: 0.35),
-                                                       .init(color: shade.opacity(0), location: 0.75)],
-                                               startPoint: .leading, endPoint: .trailing)
+                                // The ground gets darker under the title, so the white name is readable everywhere.
+                                LinearGradient(stops: [.init(color: shade.opacity(0), location: 0.42),
+                                                       .init(color: shade.opacity(0.66), location: 0.78),
+                                                       .init(color: shade.opacity(0.72), location: 1)],
+                                               startPoint: .top, endPoint: .bottom)
                             }
-                            .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: low ? 20 : 34,
-                                                              bottomTrailingRadius: low ? 20 : 34, style: .continuous))
+                            .clipShape(shape)
+                            .shadow(color: .black.opacity(0.16), radius: 9, y: 5)
                             .ignoresSafeArea(edges: [.top, .horizontal])
                             .allowsHitTesting(false)
+                            .accessibilityHidden(true)
                     }
                     .padding(.bottom, 10)
             }

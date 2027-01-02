@@ -175,7 +175,8 @@ struct DayCell: View {
                 .font(.callout.weight(isToday ? .bold : .regular).monospacedDigit())
                 .foregroundStyle(isSelected ? Theme.ink : isToday ? Theme.accent : inMonth ? Theme.text : Theme.muted)
                 .frame(maxWidth: 40, minHeight: 40)
-                .background(isSelected ? Theme.peach : Theme.inset, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .glass(isSelected ? Theme.peach : Theme.inset, in: RoundedRectangle(cornerRadius: 14, style: .continuous),
+                       solid: 1, lift: isSelected)
             HStack(spacing: 2) {
                 if info.habitsScheduled > 0 { dot(Theme.habit.opacity(info.habitsDone == info.habitsScheduled ? 1 : 0.4)) }
                 if info.personal > 0 { dot(Theme.personal) }

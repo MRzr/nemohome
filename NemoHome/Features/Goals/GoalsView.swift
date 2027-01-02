@@ -200,8 +200,7 @@ private struct GoalsYearHero: View {
             Spacer(minLength: 0)
         }
         .padding(18)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
-        .softShadow()
+        .glass(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
     }
 
     /// How much of the year is behind us.
@@ -275,8 +274,7 @@ struct GoalCard: View {
         }
         .foregroundStyle(.white)
         .padding(16)
-        .background(goal.gradient, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
-        .softShadow(goal.color)
+        .glass(goal.gradient, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous), solid: 1)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
@@ -343,8 +341,7 @@ private struct GoalDueRow: View {
                     .background(goal.color, in: Capsule())
             }
             .padding(12)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous))
-            .softShadow()
+            .glass(Theme.card, in: RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous))
         }
         .buttonStyle(.plain)
     }
@@ -366,7 +363,7 @@ private struct FinishedGoalRow: View {
             Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
         }
         .padding(10)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous))
+        .glass(Theme.card, in: RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous))
     }
 }
 
@@ -393,7 +390,7 @@ private struct GoalsEmptyState: View {
                             Text(template.horizon.czech).font(.caption).foregroundStyle(.secondary)
                         }
                         .padding(10)
-                        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous))
+                        .glass(Theme.card, in: RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous))
                     }
                     .buttonStyle(.plain)
                 }
@@ -874,7 +871,7 @@ struct GoalReviewSheet: View {
                                     .font(.title3)
                             }
                             .padding(14)
-                            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous))
+                            .glass(Theme.card, in: RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous)
                                 .stroke(outcome == option ? goal.color : .clear, lineWidth: 2))
                         }

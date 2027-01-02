@@ -123,12 +123,11 @@ struct ShoppingView: View {
                 }
             }
             .padding(12)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+            .glass(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
             // A tap anywhere on the field opens the keyboard. Simultaneous, so the text field still
             // gets its own tap (an .onTapGesture here swallowed it and the keyboard never came).
             .simultaneousGesture(TapGesture().onEnded { if !typing { typing = true } })
-            .softShadow()
 
             let suggestions = GroceryCatalog.suggestions(for: text, known: store.shopping)
             if !suggestions.isEmpty {
@@ -304,7 +303,7 @@ struct ShoppingView: View {
                         Text("\(category.emoji)  \(category.czech)").font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                     }
                     .padding(12)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+                    .glass(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
                 }
             }
             let hidden = ShoppingList.hidden(store.shopping)
@@ -367,15 +366,12 @@ struct ShoppingTile: View {
             .foregroundStyle(isOnList ? .white : .primary)
             .padding(8)
             .frame(maxWidth: .infinity, minHeight: 100)
-            .background {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(isOnList ? AnyShapeStyle(color.gradient) : AnyShapeStyle(Theme.card))
-            }
+            .glass(isOnList ? AnyShapeStyle(color.gradient) : AnyShapeStyle(Theme.card),
+                   in: RoundedRectangle(cornerRadius: 18, style: .continuous), solid: isOnList ? 1 : 0.82)
             .overlay {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .strokeBorder(color.opacity(isOnList ? 0 : 0.35), lineWidth: 1.5)
             }
-            .softShadow()
             .opacity(isBought ? 0.55 : 1)
             .saturation(isBought ? 0.2 : 1)
             .overlay(alignment: .topTrailing) {

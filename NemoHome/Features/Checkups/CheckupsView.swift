@@ -261,7 +261,7 @@ private struct PersonFilterBar: View {
                     Image(systemName: "plus")
                         .font(.subheadline.weight(.semibold))
                         .frame(width: 34, height: 34)
-                        .background(Theme.card, in: Circle())
+                        .glass(Theme.card, in: Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Přidat osobu")
@@ -279,7 +279,7 @@ private struct PersonFilterBar: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
             .foregroundStyle(selected ? Color.white : Color.primary)
-            .background(selected ? AnyShapeStyle(Theme.brand.gradient) : AnyShapeStyle(Theme.card), in: Capsule())
+            .glass(selected ? AnyShapeStyle(Theme.brand.gradient) : AnyShapeStyle(Theme.card), in: Capsule(), solid: selected ? 1 : 0.82)
         }
         .buttonStyle(.plain)
     }

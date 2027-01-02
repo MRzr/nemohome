@@ -33,10 +33,19 @@ enum Whimsy {
 /// The colours of the time of day with slowly rising bubbles.
 struct SeaBackground: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
+
+    private func glow(_ color: Color, at center: UnitPoint) -> some View {
+        RadialGradient(colors: [color, color.opacity(0)], center: center, startRadius: 0, endRadius: 280)
+    }
 
     var body: some View {
         ZStack {
             LinearGradient(colors: [Theme.backgroundTop, Theme.backgroundBottom], startPoint: .top, endPoint: .bottom)
+            // Soft patches of light, so the glass cards have something to let through.
+            glow(Theme.peach.opacity(scheme == .dark ? 0.16 : 0.5), at: UnitPoint(x: 0.95, y: 0.2))
+            glow(Theme.sea.opacity(scheme == .dark ? 0.2 : 0.22), at: UnitPoint(x: 0, y: 0.55))
+            glow(Theme.accent.opacity(scheme == .dark ? 0.12 : 0.16), at: UnitPoint(x: 1, y: 0.92))
             if reduceMotion {
                 bubbleLayer(time: 0)
             } else {

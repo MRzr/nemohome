@@ -99,8 +99,7 @@ extension StatisticsContent {
                     Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
                 }
                 .padding(14)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
-                .softShadow()
+                .glass(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
             }
             .buttonStyle(.plain)
             }
@@ -383,7 +382,7 @@ struct StatTile: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+        .glass(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }
