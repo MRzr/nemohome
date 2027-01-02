@@ -53,7 +53,7 @@ struct ShopWidget: Widget {
 }
 
 struct ShopWidgetView: View {
-    @Environment(\.widgetFamily) private var family
+    @Environment(\.shownFamily) private var family
     let entry: ShopEntry
 
     var body: some View {
