@@ -134,6 +134,8 @@ struct SceneFraming: Equatable {
     static func header(_ environment: SceneEnvironment, low: Bool) -> SceneFraming {
         // The whole mountain, with its summit below the clock.
         if environment == .fudzi, !low { return SceneFraming(height: 258, bottom: 378, enlarging: 1.06) }
+        // Deep water under the clock, which is white; the shallows are pale.
+        if environment == .lotos, !low { return SceneFraming(height: 262, bottom: 386, enlarging: 1.06) }
         return low ? SceneFraming(height: 135, bottom: nemoBottom(environment) + 40, enlarging: 1.06)
             : SceneFraming(height: 231, bottom: nemoBottom(environment) + 55, enlarging: 1.06)
     }
@@ -146,6 +148,8 @@ struct SceneFraming: Equatable {
         case .zatoka: 330
         case .jezirko: 338
         case .fudzi: 326
+        case .perly: 334
+        case .lotos: 340
         }
     }
 }

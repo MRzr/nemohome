@@ -1,10 +1,10 @@
 """python3 mk.py [prostředí…]: stránky se scénami do pracovní složky (kde se spustí)."""
 import os,re,sys; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-import scenes as S, live as L, fuji
+import scenes as S, live as L, fuji, perly, lotos
 f0=S.fish; ft0=S.fishtop
 S.fish=lambda *a,**k:'<g data-nemo="1">'+f0(*a,**k)+'</g>'
 S.fishtop=lambda *a,**k:'<g data-nemo="1">'+ft0(*a,**k)+'</g>'
-TOP=dict(zatoka=238,utes=238,jezirko=250,jezero=250,fudzi=238); LEFT=dict(fudzi=60)
+TOP=dict(zatoka=238,utes=238,jezirko=250,jezero=250,fudzi=238,perly=258,lotos=244); LEFT=dict(fudzi=60)
 for e in sys.argv[1:] or S.ENV:
   for t in S.T:
     for w,q in ((0,''),(-1,'-l'),(1,'-r')):

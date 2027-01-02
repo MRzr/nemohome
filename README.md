@@ -19,6 +19,13 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.37.0 – Perlové moře a Lotosová laguna
+
+- Dvě nová prostředí v Nastavení › Prostředí, každé ráno, ve dne, při západu slunce i v noci a s vlastní krajinou do stran pro otevřené Duo.
+- Perlové moře: svítící lastury s perlou, které se otevírají a zavírají, paprsky světla, stolové korály, medúzy a hejna. Vlevo sloupy chrámu a mořský koník, vpravo obří perla a želva.
+- Lotosová laguna shora: hluboká a mělká voda s odlesky, lekníny, hortenzie, kapři a kachna s káčaty. Vlevo molo s kloboukem, vpravo papírové lodičky a želva. Večer na vodě svítí lucerny.
+- Pozdrav a hodiny leží vždy na hluboké vodě, text je bílý.
+
 ### Verze 0.36.4 – „Zpět“ hned po výběru data
 
 - Úkol se přesune, až se kalendář zavře, takže hláška se „Zpět“ není pod zavírajícím se oknem a klepnutí vždy platí.
