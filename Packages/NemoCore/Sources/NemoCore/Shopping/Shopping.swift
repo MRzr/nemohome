@@ -267,6 +267,8 @@ public enum ShoppingList {
         items[i].timesBought += 1
         items[i].inCart = nil
         items[i].whenOnSale = nil
+        // The amount was for this trip only; "bez laktózy" stays for the next one.
+        items[i].note = ShoppingQuantity.withoutAmount(items[i].note)
     }
 
     /// Bought on this trip, newest at the bottom ("Koupeno" under the list).

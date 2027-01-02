@@ -130,24 +130,16 @@ struct ShoppingView: View {
             .simultaneousGesture(TapGesture().onEnded { if !typing { typing = true } })
             .softShadow()
 
-            let suggestions = GroceryCatalog.suggestions(for: text, known: store.shopping)
-            if !suggestions.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(suggestions, id: \.self) { entry in
-                            Button {
-                                withAnimation { store.addToShopping(entry) }
-                                text = ""
-                            } label: {
-                                Text("\(entry.emoji) \(entry.name)")
-                                    .font(.subheadline)
-                                    .padding(.horizontal, 12).padding(.vertical, 7)
-                                    .background(Color(hex: entry.category.colorHex).opacity(0.18), in: Capsule())
-                            }
-                            .buttonStyle(.plain)
-                        }
+            // What matches while typing: the same tiles as in the catalogue below.
+            let found = GroceryCatalog.suggestions(for: text, known: store.shopping, limit: 12)
+            if !found.isEmpty {
+                let known = Set(store.shopping.filter(\.isOnList).map(\.key))
+                LazyVGrid(columns: columns, spacing: 10) {
+                    ForEach(found, id: \.self) { entry in
+                        catalogueTile(entry, onList: known.contains(ShoppingItem.key(entry.name))) { text = "" }
                     }
                 }
+                .padding(.top, 4)
             }
         }
     }
@@ -255,31 +247,7 @@ struct ShoppingView: View {
                         })) {
                         LazyVGrid(columns: columns, spacing: 10) {
                             ForEach(entries, id: \.self) { entry in
-                                let onList = known.contains(ShoppingItem.key(entry.name))
-                                ShoppingTile(emoji: entry.emoji, name: entry.name, note: "",
-                                             color: Color(hex: category.colorHex), isOnList: onList) {
-                                    withAnimation(.spring(duration: 0.35)) {
-                                        if onList, let item = store.shopping.first(where: { $0.key == ShoppingItem.key(entry.name) }) {
-                                            store.markBought(item)
-                                        } else {
-                                            store.addToShopping(entry)
-                                        }
-                                    }
-                                }
-                                .contextMenu {
-                                    if let item = store.shopping.first(where: { $0.key == ShoppingItem.key(entry.name) }) {
-                                        menu(for: item, onList: onList)
-                                    } else {
-                                        Button {
-                                            editingCatalog = ShoppingItem(name: entry.name, emoji: entry.emoji,
-                                                                          category: entry.category, isOnList: false,
-                                                                          catalogName: entry.name)
-                                        } label: { Label("Upravit", systemImage: "pencil") }
-                                        Button(role: .destructive) {
-                                            withAnimation { store.hideFromCatalog(entry) }
-                                        } label: { Label("Smazat z nabídky", systemImage: "trash") }
-                                    }
-                                }
+                                catalogueTile(entry, onList: known.contains(ShoppingItem.key(entry.name)))
                             }
                             Button {
                                 creating = ShoppingItem(name: "", emoji: category.emoji, category: category, isOnList: true)
@@ -321,6 +289,31 @@ struct ShoppingView: View {
                         .foregroundStyle(.secondary)
                 }
                 .padding(.horizontal, 4)
+            }
+        }
+    }
+
+    /// A tile from the catalogue or the search: tap = on the list, tap again = bought.
+    private func catalogueTile(_ entry: GroceryCatalog.Entry, onList: Bool, afterTap: @escaping () -> Void = {}) -> some View {
+        let item = store.shopping.first { $0.key == ShoppingItem.key(entry.name) }
+        return ShoppingTile(emoji: entry.emoji, name: entry.name, note: "",
+                            color: Color(hex: entry.category.colorHex), isOnList: onList) {
+            withAnimation(.spring(duration: 0.35)) {
+                if onList, let item { store.markBought(item) } else { store.addToShopping(entry) }
+                afterTap()
+            }
+        }
+        .contextMenu {
+            if let item {
+                menu(for: item, onList: onList)
+            } else {
+                Button {
+                    editingCatalog = ShoppingItem(name: entry.name, emoji: entry.emoji, category: entry.category,
+                                                  isOnList: false, catalogName: entry.name)
+                } label: { Label("Upravit", systemImage: "pencil") }
+                Button(role: .destructive) {
+                    withAnimation { store.hideFromCatalog(entry) }
+                } label: { Label("Smazat z nabídky", systemImage: "trash") }
             }
         }
     }
