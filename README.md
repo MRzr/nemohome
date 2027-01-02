@@ -19,6 +19,11 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.35.3 – Další loga obchodů
+
+- Logo má 21 obchodů, nově Albert, Billa, Decathlon, OBI, Bauhaus, Pepco, Tchibo, Sephora, Douglas, Makro, Flying Tiger a Tescoma.
+- Zdroje log jsou v `tools/shops/raw`, chybějící stáhne `tools/shops/download.sh` (Wikimedia omezuje počet stažení najednou).
+
 ### Verze 0.35.2 – Čitelné popisky ve widgetech
 
 - Šedé popisky ve widgetech měly přes den kontrast jen 2,8 : 1, protože systém z `.secondary` udělal text s poloviční sytostí. Teď mají barvu `muted` podle denní doby (`WidgetCaption`).
