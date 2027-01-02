@@ -19,10 +19,14 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
-### Verze 0.31.3 – Dlaždice při hledání v nákupu
+### Verze 0.31.4 – Dlaždice při hledání v nákupu
 
 - Při psaní do pole „Potřebuji…“ se místo malých štítků ukazují dlaždice odpovídajících položek, stejné jako v nabídce (klepnutí = na seznam, barevná už na seznamu je, podržení = nabídka).
 - Množství („2 ks“, „500 g“) se po nakoupení smaže. Ostatní slova poznámky („bez laktózy“) zůstávají.
+
+### Verze 0.31.3 – Skleněná ikona
+
+- Ikona je celá ve 3D skle: lesklý Nemo, prosklený domeček a průhledná vlna, pod kterou je vidět. Platí pro denní, noční i tónovanou verzi.
 
 ### Verze 0.31.2 – Nová ikona
 
