@@ -163,7 +163,7 @@ struct LoyaltyCardTile: View {
                 CardBadge(card: card, height: 72)
                 Text(card.name)
                     .font(.footnote.weight(.bold))
-                    .foregroundStyle(card.needsDarkText(lightenedBy: 0.28) ? Color.black.opacity(0.85) : .white)
+                    .foregroundStyle(card.needsDarkText(lightenedBy: 0.2) ? Color.black.opacity(0.85) : .white)
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
                     .minimumScaleFactor(0.8)
