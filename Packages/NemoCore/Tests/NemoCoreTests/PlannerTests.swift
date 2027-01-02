@@ -102,16 +102,23 @@ final class PlannerTests: XCTestCase {
                               notificationSettings: NotificationSettings())
         let before = state.planner
         let stored = try RecordCodec.records(from: state)
-        let occ = try XCTUnwrap(state.planner.overdueOccurrences(today: LocalDate(2027, 1, 2)).first)
-        try state.planner.postpone(occ.id, to: LocalDate(2027, 1, 5), by: me, now: now)
-        let moved = try RecordCodec.records(from: state)
-        XCTAssertFalse(RecordCodec.changes(from: stored, to: moved).upserts.isEmpty)
-        state.planner = before
-        let undone = try RecordCodec.records(from: state)
-        XCTAssertTrue(RecordCodec.changes(from: stored, to: undone).upserts.isEmpty)
-        XCTAssertTrue(RecordCodec.changes(from: stored, to: undone).deletions.isEmpty)
-        XCTAssertEqual(state.planner.occurrence(occ.id)?.effectiveDate, occ.effectiveDate)
-        XCTAssertEqual(state.planner.occurrence(occ.id)?.postponeCount, 0)
+        let occurrences = state.planner.liveOccurrences.filter(\.isOpen)
+        // With a date and without one, each with a time and without it.
+        let kinds = Set(occurrences.map { "\($0.isUndated) \(state.planner.task($0.taskID)?.dueTime != nil)" })
+        XCTAssertTrue(kinds.isSuperset(of: ["false true", "false false", "true false"]))
+        for occ in occurrences {
+            for undated in [occ.isUndated, true] {
+                state.planner = before
+                if undated && !occ.isUndated { try state.planner.removeDate(occ.id, today: LocalDate(2027, 1, 2), by: nil, now: now) }
+                let start = state.planner
+                let first = undated == occ.isUndated ? stored : try RecordCodec.records(from: state)
+                try state.planner.postpone(occ.id, to: LocalDate(2027, 2, 5), by: me, now: now)
+                XCTAssertFalse(RecordCodec.changes(from: first, to: try RecordCodec.records(from: state)).upserts.isEmpty)
+                state.planner = start
+                XCTAssertTrue(RecordCodec.changes(from: first, to: try RecordCodec.records(from: state)).isEmpty)
+                XCTAssertEqual(state.planner.occurrence(occ.id)?.isUndated, undated)
+            }
+        }
     }
 
     func testDuplicate() throws {

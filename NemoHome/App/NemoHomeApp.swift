@@ -94,7 +94,8 @@ struct RootView: View {
                     .padding(.bottom, isPad ? 20 : 56)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .task(id: toast.id) {
-                        try? await Task.sleep(for: .seconds(4))
+                        // Long enough to read it, think and reach for "Zpět".
+                        try? await Task.sleep(for: .seconds(toast.canUndo ? 8 : 4))
                         if store.toast?.id == toast.id {
                             withAnimation { store.toast = nil }
                         }

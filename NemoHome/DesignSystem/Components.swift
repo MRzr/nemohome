@@ -85,7 +85,7 @@ struct Chip: View {
     }
 }
 
-/// Bottom toast with an optional Undo button. Disappears after 4 s.
+/// Bottom toast with an optional Undo button. Disappears by itself.
 struct ToastView: View {
     let toast: AppStore.Toast
     let undo: () -> Void
@@ -97,8 +97,16 @@ struct ToastView: View {
                 .lineLimit(2)
             Spacer(minLength: 0)
             if toast.canUndo {
-                Button("Zpět", action: undo)
-                    .font(.subheadline.bold())
+                // As tall as the toast and a bit wider than the word, so a finger can't miss it.
+                Button(action: undo) {
+                    Text("Zpět")
+                        .font(.subheadline.bold())
+                        .padding(.horizontal, 16)
+                        .frame(minWidth: 64, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .padding(.vertical, -12)
+                .padding(.trailing, -16)
             }
         }
         .padding(.horizontal, 16)
