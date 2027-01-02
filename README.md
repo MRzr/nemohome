@@ -19,6 +19,10 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.32.6 – Tlačítko + nahoře
+
+- Tlačítko + na Dnes a v Domově je mezi tlačítky nahoře (jako v Cílech). Neplave už nad stránkou, takže na žádné velikosti displeje nic nezakrývá.
+
 ### Verze 0.32.5 – Hladká krajina a záhlaví
 
 - Na širokých obrazovkách na sebe zrcadlené kopie krajiny navazují bez švu: terén končí u krajů vodorovně a kopie se stýkají přesně mezi pixely.

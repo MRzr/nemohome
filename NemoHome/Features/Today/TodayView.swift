@@ -306,6 +306,7 @@ struct TodayView: View {
                         .accessibilityHidden(overScene)
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
+                    AddItemButton()
                     Button { showSearch = true } label: { Image(systemName: "magnifyingglass") }
                         .tint(overScene ? Look.shared.sceneText : Theme.accent)
                         .accessibilityLabel("Hledat")

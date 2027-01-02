@@ -40,19 +40,6 @@ extension View {
                                                      lift: Bool = true) -> some View {
         background { GlassFill(tint: tint, shape: shape, solid: solid, lift: lift) }
     }
-
-    /// A floating button: the system's Liquid Glass where there is one, our glass elsewhere.
-    @ViewBuilder func glassButton<S: InsettableShape>(_ tint: Color, in shape: S) -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
-            glassEffect(.regular.tint(tint.opacity(0.85)).interactive(), in: shape)
-        } else {
-            glass(tint, in: shape, solid: 0.94)
-        }
-        #else
-        glass(tint, in: shape, solid: 0.94)
-        #endif
-    }
 }
 
 // MARK: - Glass cards made of list rows

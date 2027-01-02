@@ -57,6 +57,7 @@ struct HomeView: View {
             .animation(.spring(duration: 0.35), value: openRoom)
             .background(SeaBackground())
             .sceneHeader(store.household.name)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { AddItemButton() } }
         }
     }
 }
@@ -527,8 +528,8 @@ struct MembersView: View {
             }
         }
         .contentMargins(.top, 4, for: .scrollContent)
-        // Enough to scroll the last row clear of the tab bar and the + button.
-        .contentMargins(.bottom, 130, for: .scrollContent)
+        // Enough to scroll the last row clear of the tab bar.
+        .contentMargins(.bottom, 90, for: .scrollContent)
         .nemoListStyle(background: ownBackground, rowHeight: 8)
         .listSectionSpacing(14)
         .navigationDestination(isPresented: $showOccasions) { OccasionsView() }
