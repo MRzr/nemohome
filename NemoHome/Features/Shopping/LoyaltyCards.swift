@@ -104,7 +104,7 @@ struct LoyaltyCardsSection: View {
                             Image(systemName: "plus").font(.system(size: 24, weight: .semibold))
                             Text("Karta").font(.footnote.weight(.semibold))
                         }
-                        .foregroundStyle(Theme.brand)
+                        .foregroundStyle(Theme.brand.readable)
                         .frame(maxWidth: .infinity, minHeight: 104)
                         .background {
                             RoundedRectangle(cornerRadius: 22, style: .continuous)
@@ -560,7 +560,7 @@ struct LoyaltyCardEditor: View {
                     }
                     if card.code?.isEmpty == false && !card.canDrawCode && card.symbology != .other {
                         Text("Tohle číslo do zvoleného typu kódu nesedí. Zkontroluj ho, nebo zvol jiný typ.")
-                            .font(.footnote).foregroundStyle(.orange)
+                            .font(.footnote).foregroundStyle(Theme.postponed.readable)
                     }
                 } header: {
                     Text("Kód")

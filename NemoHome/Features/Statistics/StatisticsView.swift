@@ -241,7 +241,7 @@ private struct HabitsCard: View {
                                 if summary.currentStreak > 0 {
                                     Text("🔥 \(HabitStatsSection.streakText(summary.currentStreak, summary.streakUnit))")
                                         .font(.subheadline.monospacedDigit())
-                                        .foregroundStyle(Theme.brand)
+                                        .foregroundStyle(Theme.brand.readable)
                                 }
                             }
                             HStack(spacing: 8) {
@@ -376,7 +376,7 @@ struct StatTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label(title, systemImage: symbol).font(.caption).foregroundStyle(color)
+            Label(title, systemImage: symbol).font(.caption).foregroundStyle(color.readable)
             Text(value).font(.title2.bold().monospacedDigit())
         }
         .frame(maxWidth: .infinity, alignment: .leading)

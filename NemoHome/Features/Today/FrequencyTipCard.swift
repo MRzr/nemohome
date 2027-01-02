@@ -10,7 +10,7 @@ struct FrequencyTipCard: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Text("💡").font(.title3)
-                Text("Nápad od Nema").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.brand)
+                Text("Nápad od Nema").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.brand.readable)
             }
             Text("„\(suggestion.title)“ často odkládáš.")
                 .font(.body.weight(.medium))

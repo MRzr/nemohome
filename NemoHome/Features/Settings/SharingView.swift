@@ -48,7 +48,7 @@ struct HouseholdSharingSection: View {
                 }
             }
             if let error {
-                Text(error).font(.footnote).foregroundStyle(Theme.overdue)
+                Text(error).font(.footnote).foregroundStyle(Theme.overdue.readable)
             }
         } header: {
             Text("Sdílení přes iCloud")

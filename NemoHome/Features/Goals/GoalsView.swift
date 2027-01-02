@@ -450,7 +450,7 @@ struct GoalDetailView: View {
                 if !goal.why.isEmpty {
                     Card {
                         HStack(alignment: .top, spacing: 10) {
-                            Image(systemName: "quote.opening").foregroundStyle(goal.color)
+                            Image(systemName: "quote.opening").foregroundStyle(goal.color.readable)
                             Text(goal.why).font(.body.italic())
                         }
                     }
@@ -570,7 +570,7 @@ struct GoalDetailView: View {
                                         if let entryTags = entry.tags, !entryTags.isEmpty {
                                             Text(entryTags.joined(separator: " · "))
                                                 .font(.caption)
-                                                .foregroundStyle(goal.color)
+                                                .foregroundStyle(goal.color.readable)
                                         }
                                         if !entry.note.isEmpty {
                                             Text(entry.note).font(.caption).foregroundStyle(.secondary)
@@ -629,11 +629,11 @@ private struct GoalChart: View {
                 ForEach(Array(points.enumerated()), id: \.offset) { _, point in
                     LineMark(x: .value("Den", point.0.startOfDay()), y: .value("Hodnota", point.1),
                              series: .value("Řada", "Skutečnost"))
-                        .foregroundStyle(goal.color)
+                        .foregroundStyle(goal.color.readable)
                         .interpolationMethod(.monotone)
                         .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
                     PointMark(x: .value("Den", point.0.startOfDay()), y: .value("Hodnota", point.1))
-                        .foregroundStyle(goal.color)
+                        .foregroundStyle(goal.color.readable)
                 }
                 LineMark(x: .value("Den", goal.startsOn.startOfDay()), y: .value("Hodnota", goal.startValue),
                          series: .value("Řada", "Plán"))
@@ -721,7 +721,7 @@ struct GoalCheckInSheet: View {
                                     Button { value += 1 } label: { Image(systemName: "plus.circle.fill") }
                                 }
                                 .font(.largeTitle)
-                                .foregroundStyle(goal.color)
+                                .foregroundStyle(goal.color.readable)
                                 Text("z \(Goal.format(goal.target ?? 0)) \(goal.unit) · minule \(Goal.format(goal.currentValue))")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
@@ -867,7 +867,7 @@ struct GoalReviewSheet: View {
                                     Text("Nemo by řekl").font(.caption).foregroundStyle(.secondary)
                                 }
                                 Image(systemName: outcome == option ? "checkmark.circle.fill" : "circle")
-                                    .foregroundStyle(outcome == option ? goal.color : .secondary)
+                                    .foregroundStyle(outcome == option ? goal.color.readable : .secondary)
                                     .font(.title3)
                             }
                             .padding(14)
@@ -1177,7 +1177,7 @@ struct GoalsDueCard: View {
                         Spacer()
                         Text(review ? "Vyhodnotit" : "Check-in")
                             .font(.caption.weight(.bold))
-                            .foregroundStyle(goal.color)
+                            .foregroundStyle(goal.color.readable)
                     }
                     .contentShape(Rectangle())
                 }

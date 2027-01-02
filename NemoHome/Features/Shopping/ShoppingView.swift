@@ -156,7 +156,7 @@ struct ShoppingView: View {
         if aisles.isEmpty && store.shopping.contains(where: { $0.lastBoughtAt.map(Calendar.current.isDateInToday) ?? false }) {
             Label("Všechno nakoupeno 🎉", systemImage: "checkmark.circle.fill")
                 .font(.headline)
-                .foregroundStyle(Theme.brand)
+                .foregroundStyle(Theme.brand.readable)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
         } else if aisles.isEmpty {

@@ -71,7 +71,7 @@ struct OccasionRow: View {
                      + (occasion.years(on: next).map { " · bude \($0)" } ?? ""))
                     .font(.caption).foregroundStyle(.secondary)
                 if !occasion.giftIdea.isEmpty {
-                    Text("🎁 \(occasion.giftIdea)").font(.caption).foregroundStyle(Theme.brand)
+                    Text("🎁 \(occasion.giftIdea)").font(.caption).foregroundStyle(Theme.brand.readable)
                 }
             }
             Spacer()

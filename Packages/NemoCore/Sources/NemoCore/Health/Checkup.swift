@@ -37,9 +37,11 @@ public struct CheckupRecipients: Identifiable, Codable, Hashable, Sendable {
     }
 
     /// The members a person's reminders go to (empty = everyone).
-    public static func members(for personID: UUID, in all: [CheckupRecipients], isMember: Bool) -> [UUID] {
-        if let set = all.first(where: { $0.id == personID }) { return set.memberIDs }
-        return isMember ? [personID] : []
+    /// `active`: who is in the household now. A reminder must not go only to someone who no longer is,
+    /// because then nobody would see it.
+    public static func members(for personID: UUID, in all: [CheckupRecipients], active: [UUID]) -> [UUID] {
+        if let set = all.first(where: { $0.id == personID }) { return set.memberIDs.filter(active.contains) }
+        return active.contains(personID) ? [personID] : []
     }
 }
 
@@ -303,8 +305,10 @@ public enum Checkups {
     /// - from a month before the next date (or later, if the app wasn't opened that day) a reminder
     ///   "Viki – objednat dentální hygienu" is added, once per next date;
     /// - when the next date moves (new visit, other date or interval), an old reminder still open is removed;
-    /// - an open reminder follows a renamed check-up or person.
-    /// Ticking the reminder off doesn't record the visit; a reminder ticked off or deleted isn't added again.
+    /// - an open reminder follows a renamed check-up or person;
+    /// - a check-up that is overdue (its month has passed and no visit was recorded) is reminded again: a
+    ///   reminder ticked off or deleted comes back at the start of the next month, until the visit is recorded.
+    /// Ticking the reminder off doesn't record the visit. Before the due month passes it isn't added again.
     /// Returns true when anything changed.
     @discardableResult
     public static func syncReminders(_ checkups: inout [Checkup], planner: inout Planner, today: LocalDate,
@@ -357,6 +361,21 @@ public enum Checkups {
                 changed = true
             }
 
+            if c.remindedFor == due, c.status(today: today) == .overdue, let last = c.reminderTaskID,
+               let closed = closedDay(last, planner: planner), closed < today.startOfMonth {
+                // Same id on every iPhone for the same month, like the first reminder.
+                let id = StableID.make(from: "checkup-reminder|\(c.id.uuidString)|\(due)|\(today.startOfMonth)")
+                if planner.task(id) == nil {
+                    let task = TaskItem(id: id, kind: .reminder, title: title,
+                                        notes: "Preventivní prohlídka · termín byl \(monthText(due))",
+                                        assigneeIDs: assignees(c.personID), isShared: true,
+                                        createdAt: now, createdBy: actor)
+                    planner.addTask(task, date: nil, actor: actor, now: now, today: today)
+                    changed = true
+                }
+                c.reminderTaskID = id
+            }
+
             if c != checkups[i] {
                 checkups[i] = c
                 changed = true
@@ -368,6 +387,14 @@ public enum Checkups {
     /// A deleted check-up takes its reminder along if it is still open (a ticked-off one stays in the history).
     public static func removeReminder(of checkup: Checkup, planner: inout Planner, now: Date = Date()) {
         if let id = checkup.reminderTaskID { removeIfOpen(id, planner: &planner, now: now) }
+    }
+
+    /// The day a reminder was ticked off, skipped or deleted; nil while it is open.
+    private static func closedDay(_ taskID: UUID, planner: Planner) -> LocalDate? {
+        guard let task = planner.task(taskID) else { return nil }
+        if let deleted = task.deletedAt { return LocalDate(date: deleted) }
+        guard planner.nextOpenOccurrence(of: taskID) == nil else { return nil }
+        return planner.occurrences.filter { $0.taskID == taskID }.compactMap(\.closedAt).max().map { LocalDate(date: $0) }
     }
 
     private static func removeIfOpen(_ taskID: UUID, planner: inout Planner, now: Date) {

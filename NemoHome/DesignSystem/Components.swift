@@ -78,7 +78,7 @@ struct Chip: View {
             Text(text).lineLimit(1)
         }
         .font(.caption2)
-        .foregroundStyle(color)
+        .foregroundStyle(color.readable)
         .padding(.horizontal, 7)
         .padding(.vertical, 2)
         .background(color.opacity(0.14), in: Capsule())

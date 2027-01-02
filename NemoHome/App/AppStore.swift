@@ -1570,15 +1570,14 @@ final class AppStore {
             UserDefaults.standard.set(true, forKey: "checkupTable0253")
             if checkups.isEmpty { fillInFamilyTable(); changed = true }
         }
-        let members = members
+        let active = members.filter { $0.status != .removed }.map(\.id)
         let recipients = checkupRecipients
         let names = checkupReminderNames
         let name: (UUID) -> String? = { names[$0] }
         let synced = Checkups.syncReminders(&checkups, planner: &planner, today: today,
                                             personName: name,
                                             assignees: { id in
-                                                CheckupRecipients.members(for: id, in: recipients,
-                                                                          isMember: members.contains { $0.id == id })
+                                                CheckupRecipients.members(for: id, in: recipients, active: active)
                                             },
                                             actor: me.id)
         return changed || synced
@@ -1620,7 +1619,8 @@ final class AppStore {
 
     /// The NEMO users a person's check-up reminders go to (empty = everyone).
     func checkupRecipientIDs(for personID: UUID) -> [UUID] {
-        CheckupRecipients.members(for: personID, in: checkupRecipients, isMember: members.contains { $0.id == personID })
+        CheckupRecipients.members(for: personID, in: checkupRecipients,
+                                  active: members.filter { $0.status != .removed }.map(\.id))
     }
 
     /// Chooses who gets a person's reminders; open reminders follow right away.
