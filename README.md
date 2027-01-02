@@ -19,6 +19,10 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.32.1 – Návyky zase jako seznam
+
+- Návyky na Dnes jsou řádky v kartě jako úkoly doma, včetně přejetí prstem („Na zítra“, „Přeskočit“, „Splněno“).
+
 ### Verze 0.32.0 – Živá záhlaví, 3D sklo, přehlednější Domov
 
 - Domov, Nákup, Cíle i Další mají nahoře stejnou pohyblivou scénu jako Dnes, vyšší a s celým okolím. Klepnutím Nemo udělá kotoul.

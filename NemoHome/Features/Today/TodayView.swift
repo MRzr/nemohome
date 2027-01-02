@@ -168,51 +168,18 @@ struct TodayView: View {
             Section { EmptyHint(text: emptyText(entries), symbol: "sun.max").cardRow(.single) }
         }
         ForEach(TodaySection.allCases) { group in
-            // Habit cards keep their places when ticked off; rows move to the end.
-            let items = sorted(visible.filter { section(of: $0) == group }, closedLast: group != .habits)
+            let items = sorted(visible.filter { section(of: $0) == group })
             if !items.isEmpty {
-                if group == .habits {
-                    habitSection(items)
-                } else {
-                    Section {
-                        CardTitle(emoji: group.emoji, title: group.title).cardRow(.title)
-                        ForEach(items) { row($0).frame(minHeight: 38).cardRow(.row) }
-                        CardBottom()
-                    }
+                Section {
+                    CardTitle(emoji: group.emoji, title: group.title).cardRow(.title)
+                    ForEach(items) { row($0).frame(minHeight: 38).cardRow(.row) }
+                    CardBottom()
                 }
             }
             // Her wish: right under the household chores. It has no dates, so only on today.
             if group == .home && cleanerOn && selected == store.today {
                 CleanerSection()
             }
-        }
-    }
-
-    /// Habits as coloured cards, two in a row; the last of an odd number fills the row.
-    private func habitSection(_ items: [DayEntry]) -> some View {
-        Section {
-            CardTitle(emoji: TodaySection.habits.emoji, title: TodaySection.habits.title)
-                .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.clear)
-            ForEach(Array(stride(from: 0, to: items.count, by: 2)), id: \.self) { start in
-                HStack(spacing: 10) {
-                    habitCard(items[start], index: start, isWide: start + 1 == items.count)
-                    if start + 1 < items.count {
-                        habitCard(items[start + 1], index: start + 1, isWide: false)
-                    }
-                }
-                .listRowInsets(EdgeInsets(top: 5, leading: 0, bottom: 5, trailing: 0))
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.clear)
-            }
-        }
-    }
-
-    @ViewBuilder private func habitCard(_ entry: DayEntry, index: Int, isWide: Bool) -> some View {
-        if case .habit(let habit, let day) = entry {
-            HabitCard(habit: habit, day: day, isMoved: day < selected, colorIndex: index, isWide: isWide)
-                .id(entry.id)
         }
     }
 
@@ -480,9 +447,8 @@ struct TodayView: View {
     @ViewBuilder
     private func row(_ entry: DayEntry) -> some View {
         switch entry {
-        case .habit:
-            // Habits are cards (habitSection).
-            EmptyView()
+        case .habit(let habit, let day):
+            HabitRow(habit: habit, day: day, isMoved: day < selected)
         case .task(let occ):
             TaskRow(occurrence: occ, showDate: occ.isUndated || occ.effectiveDate != selected)
                 .draggable(occ.id.uuidString)
@@ -607,10 +573,10 @@ struct TodayView: View {
         return store.room(task.roomID)?.sortIndex ?? Int.max
     }
 
-    private func sorted(_ items: [DayEntry], closedLast: Bool = true) -> [DayEntry] {
+    private func sorted(_ items: [DayEntry]) -> [DayEntry] {
         items.sorted { a, b in
             let ca = isClosed(a), cb = isClosed(b)
-            if closedLast && ca != cb { return !ca }
+            if ca != cb { return !ca }
             // Household chores are grouped by room (in the room order from Domov).
             if sort == .person {
                 let pa = ownerRank(a), pb = ownerRank(b)

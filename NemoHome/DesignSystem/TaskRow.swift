@@ -225,90 +225,82 @@ struct TaskIcon: View {
     }
 }
 
-/// A habit as a coloured card on Dnes. The circle ticks it off, a tap anywhere else opens it and
-/// a long press offers the rest (tomorrow, skip).
-struct HabitCard: View {
+/// A habit in a list, checked off exactly like a task: circle on the left, then its icon and name.
+/// Morning + evening habits fill the circle in two taps. Tapping the name opens its settings.
+struct HabitRow: View {
     @Environment(AppStore.self) private var store
     let habit: Habit
-    let day: LocalDate
+    /// The day the check-in is recorded on.
+    var day: LocalDate? = nil
+    /// Listed on Today although its day has passed undone.
     var isMoved = false
-    let colorIndex: Int
-    /// The last card of an odd number fills the whole row and is lower.
-    var isWide = false
     @State private var editing = false
 
     var body: some View {
+        let day = day ?? store.today
         let status = store.habitStatus(habit, on: day)
         let done = store.doneSlots(habit, on: day)
+        let color = Color(hex: habit.colorHex)
         let canCheck = day <= store.today
         let closed = status == .done || status == .skipped
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top) {
-                Button { store.toggleHabit(habit, on: day) } label: {
-                    Image(systemName: status == .done ? "checkmark.circle.fill"
-                          : status == .skipped ? "forward.end.circle.fill"
-                          : done > 0 ? "circle.lefthalf.filled" : "circle")
-                        .font(.title2)
-                        .foregroundStyle(status == .skipped ? Theme.muted : Theme.accent)
-                        .contentTransition(.symbolEffect(.replace))
-                        .sparkleBurst(when: status == .done, color: Color(hex: habit.colorHex))
-                        .frame(width: 44, height: 44, alignment: .topLeading)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .disabled(!canCheck)
-                .opacity(canCheck ? 1 : 0.4)
-                .accessibilityLabel(status == .done ? "Zrušit splnění \(habit.name)" : "Splnit \(habit.name)")
-                Spacer(minLength: 0)
-                HabitIcon(icon: habit.emoji, color: Theme.text.opacity(0.75), font: .title3)
-                    .frame(width: 40, height: 40)
-                    .glass(Theme.card, in: Circle(), solid: 0.5)
-                    .accessibilityHidden(true)
+        HStack(spacing: 10) {
+            Button { store.toggleHabit(habit, on: day) } label: {
+                Image(systemName: status == .done ? "checkmark.circle.fill"
+                      : status == .skipped ? "forward.end.circle.fill"
+                      : done > 0 ? "circle.lefthalf.filled" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(status == .done ? Theme.done : status == .skipped ? Theme.skipped : Theme.habit)
+                    .contentTransition(.symbolEffect(.replace))
+                    .sparkleBurst(when: status == .done, color: color)
             }
-            Spacer(minLength: 0)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(habit.name)
-                    .font(.callout.weight(.medium))
-                    .strikethrough(status == .skipped)
-                    .lineLimit(2)
-                    .foregroundStyle(Theme.text)
-                Text(detail(status: status, done: done, closed: closed))
-                    .font(.footnote)
-                    .foregroundStyle(isMoved && !closed ? Theme.warm : Theme.text.opacity(0.85))
+            .buttonStyle(.plain)
+            .disabled(!canCheck)
+            .opacity(canCheck ? 1 : 0.4)
+            .accessibilityLabel(status == .done ? "Zrušit splnění \(habit.name)" : "Splnit \(habit.name)")
+
+            Button { editing = true } label: {
+                HStack(spacing: 10) {
+                    HabitIcon(icon: habit.emoji, color: color, font: .callout)
+                        .frame(width: 28, height: 28)
+                        .background(color.opacity(0.16), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(habit.name)
+                            .strikethrough(closed)
+                            .foregroundStyle(closed ? .secondary : .primary)
+                        HStack(spacing: 6) {
+                            Chip(text: habit.timesPerDay > 1 ? "Ráno i večer \(done)/2" : habit.timing.czech,
+                                 symbol: habit.timing == .evening ? "moon.stars" : "sun.max", color: Theme.habit)
+                            if isMoved && !closed {
+                                Chip(text: "Přesunuto · " + CzechFormat.ago(day, today: store.today),
+                                     symbol: "arrow.turn.up.right", color: Theme.postponed)
+                            }
+                            if status == .skipped { Chip(text: "Přeskočeno", color: Theme.skipped) }
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            if canCheck && !closed {
+                if day == store.today {
+                    Button { store.postponeHabit(habit) } label: { Label("Na zítra", systemImage: "sunrise") }
+                        .tint(Theme.postponed)
+                }
+                Button { store.setHabit(habit, on: day, status: .skipped) } label: { Label("Přeskočit", systemImage: "forward.end") }
+                    .tint(Theme.skipped)
             }
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, minHeight: isWide ? 104 : 138, alignment: .topLeading)
-        .glass(Theme.habitGradient(colorIndex), in: RoundedRectangle(cornerRadius: 24, style: .continuous), solid: 1)
-        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .onTapGesture { editing = true }
-        .contextMenu {
+        .swipeActions(edge: .leading) {
             if canCheck {
                 Button { store.setHabit(habit, on: day, status: closed ? nil : .done) } label: {
-                    Label(closed ? "Zrušit splnění" : "Splněno", systemImage: closed ? "arrow.uturn.backward" : "checkmark")
+                    Label(closed ? "Zrušit" : "Splněno", systemImage: closed ? "arrow.uturn.backward" : "checkmark")
                 }
-                if !closed {
-                    if day == store.today {
-                        Button { store.postponeHabit(habit) } label: { Label("Na zítra", systemImage: "sunrise") }
-                    }
-                    Button { store.setHabit(habit, on: day, status: .skipped) } label: {
-                        Label("Přeskočit", systemImage: "forward.end")
-                    }
-                }
+                .tint(closed ? .gray : Theme.done)
             }
-            Divider()
-            Button { editing = true } label: { Label("Upravit", systemImage: "pencil") }
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityAction(named: "Upravit") { editing = true }
         .sheet(isPresented: $editing) { HabitFormView(existing: habit) }
-    }
-
-    private func detail(status: HabitDayStatus, done: Int, closed: Bool) -> String {
-        if status == .done { return "Splněno" }
-        if status == .skipped { return "Přeskočeno" }
-        if isMoved { return "Přesunuto · " + CzechFormat.ago(day, today: store.today) }
-        return habit.timesPerDay > 1 ? "Ráno i večer \(done)/2" : habit.timing.czech
     }
 }
