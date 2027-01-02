@@ -40,12 +40,32 @@ private struct WidgetLookModifier: ViewModifier {
             content.containerBackground(.fill.tertiary, for: .widget)
         } else {
             content
-                .foregroundStyle(look.text, look.muted)
+                .foregroundStyle(look.text)
+                .environment(\.captionColor, look.muted)
                 .environment(\.colorScheme, look.scheme)
                 .containerBackground(for: .widget) {
                     LinearGradient(colors: [look.top, look.bottom], startPoint: .top, endPoint: .bottom)
                 }
         }
+    }
+}
+
+/// Quieter text in the widgets. Not `.secondary`: that is the text at half strength, too pale by day.
+/// On the lock screen, which iOS colours itself, it stays the system's secondary style.
+struct WidgetCaption: ShapeStyle {
+    func resolve(in environment: EnvironmentValues) -> AnyShapeStyle {
+        environment.captionColor.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.secondary)
+    }
+}
+
+private struct CaptionColorKey: EnvironmentKey {
+    static var defaultValue: Color? { nil }
+}
+
+extension EnvironmentValues {
+    fileprivate var captionColor: Color? {
+        get { self[CaptionColorKey.self] }
+        set { self[CaptionColorKey.self] = newValue }
     }
 }
 
