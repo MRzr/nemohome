@@ -1,7 +1,7 @@
 import SwiftUI
 
-// The 3D glass look: a slightly see-through surface with a shine at the top, a bright rim that
-// catches the light from the top left, a darker lower edge and a soft shadow underneath.
+// The 3D glass look: a slightly see-through surface with a shine at the top, an even bright rim,
+// a darker lower edge and a soft shadow underneath.
 // Text always stands on at least four fifths of solid colour, so it stays easy to read.
 
 private extension ColorScheme {
@@ -10,11 +10,8 @@ private extension ColorScheme {
     var innerShade: Double { self == .dark ? 0.36 : 0.1 }
 }
 
-private func rim(_ scheme: ColorScheme) -> LinearGradient {
-    let s = scheme.shine
-    return LinearGradient(colors: [.white.opacity(0.95 * s), .white.opacity(0.2 * s), .white.opacity(0.65 * s)],
-                          startPoint: .topLeading, endPoint: .bottomTrailing)
-}
+/// The same all the way round, so the top and the bottom of every card match (her wish).
+private func rim(_ scheme: ColorScheme) -> Color { .white.opacity(0.8 * scheme.shine) }
 
 struct GlassFill<S: InsettableShape, Tint: ShapeStyle>: View {
     let tint: Tint
@@ -67,7 +64,7 @@ struct CardRowBackground: View {
 
     var body: some View {
         if part == .single {
-            GlassFill(tint: Theme.card, shape: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous), lift: false)
+            GlassFill(tint: Theme.card, shape: RoundedRectangle(cornerRadius: Theme.corner, style: .circular), lift: false)
         } else {
             let top: CGFloat = part == .title ? Theme.corner : 0
             let bottom: CGFloat = part == .bottom ? CardBottom.height : 0
@@ -81,7 +78,7 @@ struct CardRowBackground: View {
                                               startPoint: .top, endPoint: .bottom))
                 }
                 CardEdge(top: top, bottom: bottom)
-                    .stroke(.white.opacity(0.8 * scheme.shine), lineWidth: 1.2)
+                    .stroke(rim(scheme), lineWidth: 1.2)
                 if part == .row { inset }
             }
         }

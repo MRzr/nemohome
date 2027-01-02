@@ -93,6 +93,9 @@ struct TodayView: View {
     /// False once the list is scrolled past the scene; the navigation bar then gets its usual background.
     @State private var heroVisible = true
 
+    /// Space between the cards on Dnes (her wish: clearly apart).
+    private static let sectionGap: CGFloat = 26
+
     /// "1 položka", "3 položky", "5 položek".
     static func itemsPhrase(_ n: Int) -> String {
         switch n {
@@ -259,10 +262,12 @@ struct TodayView: View {
                     HStack(alignment: .top, spacing: 24) {
                         List { topSections }
                             .nemoListStyle(background: false, rowHeight: 8)
+                            .listSectionSpacing(Self.sectionGap)
                             .containerRelativeFrame(.horizontal) { width, _ in width * 0.42 }
                         List { daySections(entries: entries, visible: visible) }
                             .contentMargins(.bottom, 90, for: .scrollContent)
                             .nemoListStyle(background: false, rowHeight: 8)
+                            .listSectionSpacing(Self.sectionGap)
                     }
                     .background(SeaBackground())
                 } else {
@@ -273,7 +278,7 @@ struct TodayView: View {
                     .contentMargins(.top, 0, for: .scrollContent)
                     .contentMargins(.bottom, 90, for: .scrollContent)
                     .nemoListStyle(background: false, rowHeight: 8)
-                    .listSectionSpacing(14)
+                    .listSectionSpacing(Self.sectionGap)
                     .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, offset in
                         hero.offset = offset
                         let visible = offset < hero.height - 120
@@ -380,7 +385,7 @@ struct TodayView: View {
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity)
             // Lies partly over the scene, so it lets less through.
-            .glass(Theme.card, in: RoundedRectangle(cornerRadius: 34, style: .continuous), solid: 0.92)
+            .glass(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous), solid: 0.92)
     }
 
     @ViewBuilder private var counts: some View {
