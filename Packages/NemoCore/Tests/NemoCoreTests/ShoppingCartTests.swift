@@ -29,6 +29,24 @@ final class ShoppingCartTests: XCTestCase {
         XCTAssertFalse(ShoppingList.text(items).contains("slevě"))
     }
 
+    func testAmountIsClearedWhenBought() {
+        var items: [ShoppingItem] = []
+        let milk = ShoppingList.add("Mléko", note: "2 ks, bez laktózy", to: &items, by: nil)!
+        ShoppingList.markBought(milk, in: &items)
+        ShoppingList.putBack(milk, in: &items, by: nil)
+        XCTAssertEqual(items[0].note, "bez laktózy")
+
+        for note in ["", "2×", "2x", "3", "500 g", "0,5 kg", "1/2 l", "2-3 ks", "1 balení", "cca 130 g", "2 ks + 100 g"] {
+            XCTAssertEqual(ShoppingQuantity.withoutAmount(note), "", note)
+        }
+        XCTAssertEqual(ShoppingQuantity.withoutAmount("1 l bez laktózy"), "bez laktózy")
+        XCTAssertEqual(ShoppingQuantity.withoutAmount("bio, 500 g"), "bio")
+        XCTAssertEqual(ShoppingQuantity.withoutAmount("2 velké"), "velké")
+        for note in ["3,5 % tuku", "3,5% tuku", "bez laktózy, bio", "pro Matěje"] {
+            XCTAssertEqual(ShoppingQuantity.withoutAmount(note), note)
+        }
+    }
+
     func testQuantityPresetsAndSteps() {
         XCTAssertEqual(ShoppingQuantity.apply(preset: "500 g", to: "2× bez laktózy"), "500 g bez laktózy")
         XCTAssertEqual(ShoppingQuantity.step("500 g", by: 1), "600 g")
