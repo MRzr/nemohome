@@ -19,6 +19,10 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.36.4 – „Zpět“ hned po výběru data
+
+- Úkol se přesune, až se kalendář zavře, takže hláška se „Zpět“ není pod zavírajícím se oknem a klepnutí vždy platí.
+
 ### Verze 0.36.3 – Spolehlivější „Zpět“
 
 - Hláška se „Zpět“ zůstává 8 s (dřív 4 s), tlačítko je větší a po vrácení se ukáže „Vráceno zpět“. Stejný přesun dvakrát za sebou už nepřepíše stav, ke kterému se „Zpět“ vrací.
