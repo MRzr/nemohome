@@ -48,6 +48,25 @@ public enum ShoppingQuantity {
         return format(amount: next, unit: parsed.unit, rest: parsed.rest)
     }
 
+    /// The note without its amounts, for when the thing is bought: "2 ks" → "", "1 l bez laktózy" →
+    /// "bez laktózy", "bio, 500 g" → "bio". Percentages ("3,5 % tuku") are not amounts.
+    public static func withoutAmount(_ note: String) -> String {
+        let units = (Array(measures.keys) + ["x", "balení", "balíček", "balíčky", "balíčků", "krabice", "krabic",
+                                             "lahev", "láhev", "lahve", "láhve", "lahví", "plechovka", "plechovky", "plechovek"])
+            .sorted { $0.count > $1.count }.map { NSRegularExpression.escapedPattern(for: $0) }.joined(separator: "|")
+        let number = #"(?:[1-9]\d*(?:[.,/]\d+)?|0[.,]\d+|[½¼¾])"#
+        let amount = #"^(?:cca\s+)?"# + number + #"(?:\s*[-–]\s*"# + number + #")?(?:\s*(?:"# + units + #"))?(?=\s|$)(?!\s*%)\s*"#
+        // Parts are divided by commas (not decimal ones, "0,5 kg") and by " + " from adding amounts up.
+        return note.replacingOccurrences(of: #",(?!\d)|\s\+\s"#, with: "\n", options: .regularExpression)
+            .components(separatedBy: "\n")
+            .map { part in
+                part.trimmingCharacters(in: .whitespaces)
+                    .replacingOccurrences(of: amount, with: "", options: [.regularExpression, .caseInsensitive])
+            }
+            .filter { !$0.isEmpty }
+            .joined(separator: ", ")
+    }
+
     // MARK: - Adding amounts up
 
     /// Units that can be added up, with their size in the base unit (g, ml, ks). Spoons, cups,

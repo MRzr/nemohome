@@ -26,6 +26,15 @@ statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve 
 - Karty, tlačítka, dny v kalendáři a dlaždice mají vzhled 3D skla (`Glass.swift`); tlačítko + je na iOS 26 systémové Liquid Glass. S „Omezit průhlednost“ jsou karty plné.
 - Domov › Členové: kdo dnes nic nemá, zabírá jeden řádek „Dnes volno“; u ostatních je počet úkolů. Budoucí úkoly otevírá tlačítko s kalendářem u jména.
 
+### Verze 0.31.4 – Dlaždice při hledání v nákupu
+
+- Při psaní do pole „Potřebuji…“ se místo malých štítků ukazují dlaždice odpovídajících položek, stejné jako v nabídce (klepnutí = na seznam, barevná už na seznamu je, podržení = nabídka).
+- Množství („2 ks“, „500 g“) se po nakoupení smaže. Ostatní slova poznámky („bez laktózy“) zůstávají.
+
+### Verze 0.31.3 – Skleněná ikona
+
+- Ikona je celá ve 3D skle: lesklý Nemo, prosklený domeček a průhledná vlna, pod kterou je vidět. Platí pro denní, noční i tónovanou verzi.
+
 ### Verze 0.31.2 – Nová ikona
 
 - Ikona aplikace odpovídá novému vzhledu: Nemo ze scén plave před domečkem. V tmavém režimu plochy je noční verze se svítícími okny, k tónovaným ikonám šedá předloha.
