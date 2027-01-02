@@ -533,6 +533,8 @@ final class AppStore {
 
     func task(_ id: UUID) -> TaskItem? { planner.task(id) }
     func task(for occ: TaskOccurrence) -> TaskItem? { planner.task(occ.taskID) }
+    /// Who has this occurrence: with taking turns only the person who is up (see `ChoreRotation`).
+    func assigneeIDs(for occ: TaskOccurrence) -> [UUID] { planner.assigneeIDs(for: occ) }
     func room(_ id: UUID?) -> Room? { id.flatMap { id in rooms.first { $0.id == id } } }
     func member(_ id: UUID?) -> HouseholdMember? { id.flatMap { id in members.first { $0.id == id } } }
     func category(_ id: UUID?) -> NemoCore.Category? { id.flatMap { id in categories.first { $0.id == id } } }
@@ -677,6 +679,12 @@ final class AppStore {
 
     func updateTask(_ task: TaskItem) {
         perform("Uloženo") { try $0.updateTask(task, today: today, by: me.id) }
+    }
+
+    /// "Předat": the current turn goes to the next person and the order goes on from them.
+    func passTurn(_ taskID: UUID) {
+        guard let next = member(planner.nextInTurn(of: taskID)) else { return }
+        perform("Na řadě je \(next.displayName)") { $0.passTurn(of: taskID) }
     }
 
     func deleteTask(_ taskID: UUID) {
@@ -1145,7 +1153,7 @@ final class AppStore {
     func endVacation() {
         guard let v = notificationSettings.vacation else { return }
         notificationSettings.vacation = nil
-        perform(nil) { $0.endVacation(v, today: today) }
+        perform(nil) { $0.endVacation(v, today: today, actor: me.id) }
         show("Vítej zpátky! 🐠", undo: false)
     }
 

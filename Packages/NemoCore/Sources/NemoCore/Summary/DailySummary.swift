@@ -31,7 +31,7 @@ public struct DailySummary: Sendable, Hashable {
         func mine(_ occ: TaskOccurrence) -> Bool {
             guard let task = planner.task(occ.taskID) else { return false }
             // Household chores assigned to someone else are not "mine".
-            if task.kind == .home, !task.assigneeIDs.isEmpty, let memberID { return task.isAssigned(to: memberID) }
+            if task.kind == .home, !task.assigneeIDs.isEmpty, let memberID { return planner.assigneeIDs(for: occ).contains(memberID) }
             return true
         }
         let todayOpen = planner.openOccurrences(on: today).filter(mine)

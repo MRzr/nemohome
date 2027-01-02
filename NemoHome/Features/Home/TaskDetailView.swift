@@ -57,10 +57,26 @@ struct TaskDetailView: View {
                 }
                 if let time = task.dueTime, next?.isUndated != true { LabeledContent("Čas", value: time.formatted) }
                 let assignees = task.assigneeIDs.compactMap { store.member($0) }
-                if !assignees.isEmpty {
+                if let order = task.rotationOrder {
+                    if let up = store.member(store.planner.currentTurn(of: taskID)) {
+                        LabeledContent("Na řadě je") {
+                            HStack {
+                                MemberAvatar(member: up, size: 22)
+                                Text(up.displayName)
+                            }
+                        }
+                    }
+                    LabeledContent("Střídáte se",
+                                   value: order.compactMap { store.member($0)?.displayName }.joined(separator: ", "))
+                    if let following = store.member(store.planner.nextInTurn(of: taskID)) {
+                        Button { store.passTurn(taskID) } label: {
+                            Label("Na řadu dát: \(following.displayName)", systemImage: "arrow.triangle.2.circlepath")
+                        }
+                    }
+                } else if !assignees.isEmpty {
                     LabeledContent("Má na starosti") {
                         HStack {
-                            AssigneeAvatars(task: task, size: 22)
+                            AssigneeAvatars(memberIDs: task.assigneeIDs, size: 22)
                             Text(assignees.map(\.displayName).joined(separator: ", "))
                         }
                     }

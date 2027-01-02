@@ -174,7 +174,7 @@ public enum Aquarium {
             let countedSet = Set(counted)
             func mine(_ occ: TaskOccurrence) -> Bool {
                 guard let task = planner.task(occ.taskID), task.kind == .home, !task.isDeleted else { return false }
-                return task.assigneeIDs.isEmpty || memberID.map(task.isAssigned(to:)) ?? true
+                return task.assigneeIDs.isEmpty || memberID.map { planner.assigneeIDs(for: occ).contains($0) } ?? true
             }
             let lateFrom = today.adding(days: -(choreLookbackDays - 1))
             let lateUntil = today.adding(days: -choreGraceDays)

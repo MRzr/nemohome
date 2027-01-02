@@ -497,7 +497,7 @@ struct MembersView: View {
                 Text("Kdokoli").font(.serif(26)).foregroundStyle(Theme.text)
             }
             ForEach(orderedMembers) { member in
-                memberSection(key: member.id, tasks: open.filter { store.task(for: $0)?.isAssigned(to: member.id) == true },
+                memberSection(key: member.id, tasks: open.filter { store.assigneeIDs(for: $0).contains(member.id) },
                               today: today) {
                     MemberAvatar(member: member, size: 36)
                     Text(member.displayName + (store.isMe(member) ? " (ty)" : "")).font(.serif(26)).foregroundStyle(Theme.text)

@@ -84,6 +84,11 @@ extension NemoState {
         set(&household.ownerMemberID, m(household.ownerMemberID))
         for i in planner.tasks.indices {
             set(&planner.tasks[i].assigneeIDs, m(planner.tasks[i].assigneeIDs))
+            if var rotation = planner.tasks[i].rotation {
+                rotation.memberIDs = m(rotation.memberIDs)
+                for j in rotation.away.indices { rotation.away[j].memberID = m(rotation.away[j].memberID) }
+                set(&planner.tasks[i].rotation, rotation)
+            }
             set(&planner.tasks[i].createdBy, m(planner.tasks[i].createdBy))
         }
         for i in planner.occurrences.indices { set(&planner.occurrences[i].closedBy, m(planner.occurrences[i].closedBy)) }

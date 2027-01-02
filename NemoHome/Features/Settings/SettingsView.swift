@@ -491,7 +491,7 @@ struct VacationSection: View {
         } header: {
             Text("Režim dovolená")
         } footer: {
-            Text("Návyky se na dny dovolené pozastaví: série nespadne a do statistik se ty dny nepočítají. Domácí úkoly z té doby počkají na den po návratu a neberou se jako odložené. Když jedeš jen ty, vyber „Jen moje“: posunou se úkoly, které máš na starosti jen ty, a ostatní zůstanou doma, jak jsou. Na dovolené chodí jen připomínky s nastavenou hodinou.")
+            Text("Návyky se na dny dovolené pozastaví: série nespadne a do statistik se ty dny nepočítají. Domácí úkoly z té doby počkají na den po návratu a neberou se jako odložené. Když jedeš jen ty, vyber „Jen moje“: posunou se úkoly, které máš na starosti jen ty, a ostatní zůstanou doma, jak jsou. Kde se střídáte, tě zatím zastoupí další v pořadí. Na dovolené chodí jen připomínky s nastavenou hodinou.")
         }
         .confirmationDialog("Ukončit dovolenou? Návyky se od dneška zase počítají. Přesunuté úkoly zůstanou, kde jsou.",
                             isPresented: $confirmEnd, titleVisibility: .visible) {

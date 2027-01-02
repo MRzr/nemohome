@@ -8,7 +8,7 @@ import Foundation
 /// stays in plain Swift and is fully unit-tested.
 public struct StoredRecord: Hashable, Sendable {
     public enum Kind: String, CaseIterable, Sendable {
-        case household, member, room, category, task, occurrence, event, habit, habitCompletion, settings, nudge, shopping, occasion, loyaltyCard, goal, checkup, checkupPerson, healthInfo, checkupRecipients, togetherDate, cleanerTask, goalExtras, goalReflection
+        case household, member, room, category, task, occurrence, event, habit, habitCompletion, settings, nudge, shopping, occasion, loyaltyCard, goal, checkup, checkupPerson, healthInfo, checkupRecipients, togetherDate, cleanerTask, goalExtras, goalReflection, choreRotation
     }
 
     public var id: UUID
@@ -62,7 +62,12 @@ public enum RecordCodec {
             stamped.sortIndex = index
             try add(stamped, c.id, .category, false)
         }
-        for t in state.planner.tasks { try add(t, t.id, .task, sharedTasks.contains(t.id)) }
+        for t in state.planner.tasks {
+            var plain = t
+            plain.rotation = nil
+            try add(plain, t.id, .task, sharedTasks.contains(t.id))
+            if let rotation = StoredRotation(t) { try add(rotation, t.id, .choreRotation, sharedTasks.contains(t.id)) }
+        }
         for o in state.planner.occurrences { try add(o, o.id, .occurrence, sharedTasks.contains(o.taskID)) }
         for e in state.planner.events { try add(e, e.id, .event, sharedTasks.contains(e.taskID)) }
         for h in state.planner.habits { try add(h, h.id, .habit, false) }
@@ -97,9 +102,11 @@ public enum RecordCodec {
             }
         }
         guard let household = decode(Household.self, .household).first else { return nil }
+        let rotations = Dictionary(decode(StoredRotation.self, .choreRotation).map { ($0.id, $0.rotation) }, uniquingKeysWith: { a, _ in a })
         let planner = Planner(
             // The store has no order; sort so lists and lookups behave the same after every load.
-            tasks: decode(TaskItem.self, .task).sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) },
+            tasks: decode(TaskItem.self, .task).map { var t = $0; t.rotation = rotations[t.id]; return t }
+                .sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) },
             occurrences: decode(TaskOccurrence.self, .occurrence)
                 .sorted { ($0.scheduledDate, $0.id.uuidString) < ($1.scheduledDate, $1.id.uuidString) },
             events: decode(OccurrenceEvent.self, .event).sorted { $0.timestamp < $1.timestamp },
@@ -144,11 +151,18 @@ public enum RecordCodec {
         let oldByKey = Dictionary(old.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
         let newKeys = Set(new.map(\.key))
         let upserts = new.filter { oldByKey[$0.key] != $0 }
-        // iCloud may bring a goal's extras before the goal itself: then they wait, not get deleted.
-        let deletions = old.filter { record in
-            !newKeys.contains(record.key)
-                && !(record.kind == .goalExtras && oldByKey["\(StoredRecord.Kind.goal.rawValue)/\(record.id.uuidString)"] == nil)
+        // iCloud may bring a goal's extras (a chore's rotation) before the goal (chore) itself:
+        // then they wait, not get deleted.
+        func waits(_ record: StoredRecord) -> Bool {
+            let owner: StoredRecord.Kind
+            switch record.kind {
+            case .goalExtras: owner = .goal
+            case .choreRotation: owner = .task
+            default: return false
+            }
+            return oldByKey["\(owner.rawValue)/\(record.id.uuidString)"] == nil
         }
+        let deletions = old.filter { !newKeys.contains($0.key) && !waits($0) }
         return RecordChanges(upserts: upserts, deletions: deletions)
     }
 }
