@@ -94,7 +94,7 @@ struct CardRowBackground: View {
                                                  startPoint: .center, endPoint: .bottom), lineWidth: 1)
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 3)
+            .padding(.vertical, 4)
     }
 }
 

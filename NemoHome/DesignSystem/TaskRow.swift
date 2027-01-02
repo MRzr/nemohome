@@ -156,7 +156,7 @@ struct TaskRow: View {
             } label: {
                 HStack(spacing: 10) {
                     if showIcon, let task { TaskIcon(task: task) }
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 5) {
                         Text(store.title(of: occurrence))
                             .strikethrough(closed)
                             .foregroundStyle(closed ? .secondary : .primary)
@@ -263,7 +263,7 @@ struct HabitRow: View {
                     HabitIcon(icon: habit.emoji, color: color, font: .callout)
                         .frame(width: 28, height: 28)
                         .background(color.opacity(0.16), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 5) {
                         Text(habit.name)
                             .strikethrough(closed)
                             .foregroundStyle(closed ? .secondary : .primary)

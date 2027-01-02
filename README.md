@@ -19,6 +19,10 @@ Specifikace (Fáze 1): https://claude.ai/artifact/2LFPG92SXbqTHpT8897Rfz
 Už ve Fázi 2 funguje skutečná logika: opakování, odkládání, přeskakování, historie, streaky,
 statistiky, koš, export CSV. Data se ukládají do JSON souboru v telefonu (ve Fázi 3 je nahradí Core Data).
 
+### Verze 0.32.4 – Vyšší řádky
+
+- Řádky v kartách (návyky, úkoly doma, připomínky, seznam pro uklízečku, Domov › Členové, Další) jsou vyšší a mají víc místa kolem textu i mezi názvem a štítky.
+
 ### Verze 0.32.3 – Stejné rámečky, větší mezery
 
 - Karty mají nahoře i dole stejně zakulacené rohy a stejně světlý okraj, na všech stránkách (`Theme.corner`).
